@@ -1,0 +1,3 @@
+- https://www.reddit.com/r/recruitinghell
+- https://www.reddit.com/r/jobs
+- https://www.reddit.com/r/careerguidance
