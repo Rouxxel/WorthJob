@@ -1,12 +1,15 @@
 
 # WorthJob — Product Requirements Document (PRD)
 
-**Version:** 2.0  
+**Version:** 2.1  
 **Product:** WorthJob  
 **Product type:** AI-powered career decision-support tool  
 **Primary interface:** Chrome Extension  
 **Backend:** FastAPI  
+**Database and file storage:** Supabase (managed PostgreSQL + Supabase Storage)  
 **Target:** Hackathon MVP, with a roadmap for further development
+
+**Change log:** 2.1 — "PostgreSQL" now specifically means **Supabase** (managed PostgreSQL). CV documents are stored in a private Supabase Storage bucket. Supabase security requirements added (§13.5, §15.4, §17, §24).
 
 ---
 
@@ -982,11 +985,11 @@ This is important because CV parsing can produce errors.
 
 ## 12.4 Storage
 
-Store original CVs in private, durable object storage.
+Store original CVs in private, durable object storage: a **private Supabase Storage bucket** in the WorthJob Supabase project, accessed only by the backend.
 
-Do not store PDF binaries in PostgreSQL or depend on Railway's ephemeral filesystem.
+Do not store PDF binaries in database tables or depend on an application host's ephemeral filesystem.
 
-PostgreSQL should store:
+The Supabase PostgreSQL database should store:
 
 - Storage key.
 - Filename.
@@ -1062,6 +1065,25 @@ Do not use it for every job URL.
 
 Do not bypass authentication, access restrictions, or anti-bot protections.
 
+## 13.5 Supabase
+
+Supabase is the data platform for WorthJob.
+
+Use Supabase for:
+
+- **PostgreSQL database** — all persistent application data (§15.4).
+- **Storage** — the private bucket for CV documents (§12.4).
+
+Requirements:
+
+- The FastAPI backend is the **only** component that talks to Supabase. The Chrome extension never receives Supabase URLs, keys or credentials and never calls Supabase directly.
+- Database credentials and Storage access keys stay in backend environment variables.
+- WorthJob tables must not be reachable through Supabase's public Data API (see §17).
+- Choose the project region with GDPR in mind (an EU region is preferred) and review Supabase's data-processing terms.
+- Respect the plan's connection limits; use the connection method Supabase recommends for a persistent backend.
+
+Supabase Auth, Realtime and Edge Functions are not required for the MVP. Authentication remains part of the FastAPI backend unless a later decision changes this.
+
 ---
 
 # 14. Investigation Pipeline
@@ -1104,12 +1126,12 @@ Suggested architecture:
 
 - Chrome Extension — user interaction.
 - FastAPI — API and orchestration.
-- PostgreSQL — persistent application data.
-- Private object storage — CV documents.
+- Supabase PostgreSQL — persistent application data.
+- Supabase Storage (private bucket) — CV documents.
 - Gemini — AI analysis.
 - Tavily — independent research.
 - Optional Apify — supplementary retrieval.
-- Railway — application hosting.
+- Railway — application hosting (post-MVP; during the MVP the API runs locally and connects to Supabase).
 
 ## 15.2 Backend Organization
 
@@ -1168,7 +1190,13 @@ A content script is not necessary for the MVP.
 
 ## 15.4 Database
 
-Suggested PostgreSQL tables:
+The database is the WorthJob project's **Supabase PostgreSQL** instance.
+
+- Create WorthJob tables in a dedicated schema that is not exposed through the Supabase Data API.
+- Enable Row Level Security on every table as defence in depth, with no policies for the `anon` and `authenticated` roles.
+- Version every schema change as a migration; plain SQL migration files are kept in the repository's root `migrations/` folder.
+
+Suggested tables:
 
 - users
 - user_profiles
@@ -1294,6 +1322,7 @@ Requirements:
 - Provide report deletion.
 - Establish retention and deletion policies.
 - Review GDPR obligations and external provider data-processing terms.
+- Supabase: keep WorthJob tables out of the public Data API, enable Row Level Security on every table, keep the CV bucket private, keep all Supabase credentials on the backend only, and require SSL for database connections.
 
 Historical reports should use the profile snapshots associated with the original investigation.
 
@@ -1441,7 +1470,7 @@ Reddit integration is not required to satisfy MVP acceptance criteria.
 
 | Time | Work |
 |---|---|
-| 0–3 hours | Inspect existing templates, configure Railway, PostgreSQL, authentication and models |
+| 0–3 hours | Inspect existing templates, configure Supabase (database and Storage), authentication and models |
 | 3–6 hours | Implement extension login, URL input, Analyze and API integration |
 | 6–10 hours | Implement extraction, Gemini, Tavily and Trust Engine |
 | 10–14 hours | Implement CV upload, parsing and questionnaire |
@@ -1489,6 +1518,8 @@ Longer-term success should be measured by whether WorthJob consistently helps us
 | Reddit access restrictions | Use approved access methods and respect platform terms |
 | API quota exhaustion | Rate limits, graceful errors and provider abstraction |
 | CV data exposure | Private storage, minimal processing and deletion controls |
+| Supabase misconfiguration exposes data through the Data API | Dedicated non-exposed schema, Row Level Security on all tables, private bucket, no Supabase keys in the extension |
+| Supabase plan limits (connections, storage, inactive-project pausing) | Small connection pool, monitoring of usage, keep the project active during testing, upgrade the plan before public launch |
 | Unsafe URL retrieval | SSRF prevention, redirect validation and timeouts |
 | Overly complicated product | Keep one primary workflow: paste URL, investigate, understand the recommendation |
 

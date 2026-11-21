@@ -1,8 +1,8 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.1 (adds CI/CD, testing strategy, environment variables and local-first deployment)
+**Version:** 1.2 (adds Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
 **Status:** Proposed
-**Based on:** `documentation/PRD.md` (v2.0), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
+**Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
 ---
@@ -43,7 +43,7 @@
 - Phases 0–10 make up the **MVP (P0)**. Phase 11 is **P1**. Phases 12–13 are **P2/P3** and are not required for the MVP acceptance criteria (PRD §21).
 - If time runs short, follow the PRD fallback (§22): ship the **Trust Engine and a complete URL-to-report workflow** first. Phase order already reflects this, because Phase 5 (Trust) comes before Phases 6–7 (CV, Fit, Alignment).
 - Anything that changes a decision in this plan should be recorded as an ADR (see [§5.3](#53-architecture-decision-records-adrs)), and this plan should be updated.
-- **Deployment target (current): local only.** Everything is deployed and tested on the developer machine (`docker compose` or `python main.py` + unpacked extension) and in GitHub Actions CI. Cloud hosting (Railway, as suggested in PRD §15.1) is deferred to Phase 11 and must not block the MVP (ADR-012).
+- **Deployment target (current): local only.** The API and extension are deployed and tested on the developer machine (`docker compose` or `python main.py` + unpacked extension) and in GitHub Actions CI. **The database and CV storage are the existing Supabase project** (ADR-015); automated tests and CI use a throwaway local Postgres container and never touch the Supabase project. Cloud hosting (Railway, as suggested in PRD §15.1) is deferred to Phase 11 and must not block the MVP (ADR-012).
 - **CI/CD is part of the foundation** (Phase 0), not a late addition. Every phase adds unit tests that must pass in CI before the phase is considered done (§4.8, §4.9).
 
 ---
@@ -63,10 +63,11 @@
 | Alignment | Never invent salary/culture data; unknowns labelled as unknown; dealbreakers surfaced. | 6.3 |
 | Recommendation | Weights 40/35/25 (adjustable). Trust acts as a **safety gate**: critical fraud means **Do Not Apply**. Five labels. Full explainability. | 10 |
 | Report | Overview, recommendation, three assessments, (optional) community, next steps from actual gaps. | 11 |
-| CV | PDF only, validated, text extracted with pypdf, structured by Gemini, user review/edit, stored in private object storage (not PostgreSQL, not Railway's ephemeral disk). | 12 |
+| CV | PDF only, validated, text extracted with pypdf, structured by Gemini, user review/edit, stored in a private Supabase Storage bucket (not in database tables, not on an ephemeral disk). | 12 |
 | AI | Gemini with Pydantic-validated structured JSON, timeouts, retries, quota handling, provider abstraction. Tavily for independent research. Apify optional fallback only. | 13 |
 | Pipeline | 15-stage pipeline; manual job-description fallback; disclose missing evidence. | 14 |
-| Architecture | Single FastAPI service (no microservices), PostgreSQL, object storage, Railway. | 15 |
+| Architecture | Single FastAPI service (no microservices), Supabase (PostgreSQL + Storage), Railway hosting later. | 13.5, 15 |
+| Supabase | Backend-only access; WorthJob tables not exposed through the Data API; RLS on every table; private bucket; EU region preferred. | 13.5, 15.4, 17 |
 | API | Auth, profile, CV, investigations, reports, feedback, analytics endpoints. | 16 |
 | Security | Hashing, per-user access control, SSRF protection (DNS + redirect validation, private IP blocking), size/time limits, rate limiting, no secrets/CV in logs, GDPR, deletion. | 17 |
 | Analytics | 9 named events, key metrics, test-account separation, 3 feedback questions. | 18 |
@@ -148,18 +149,20 @@ These decisions resolve gaps the PRD leaves open. Each one becomes an ADR file i
 | ID | Decision | Rationale | Alternatives considered |
 |---|---|---|---|
 | ADR-001 | **Build the backend from the Python template, keeping its conventions** (config-driven routers, one endpoint per file, model split). Map PRD §15.2 names onto the template layout (see §3.2). | Consistent with the existing template and team conventions. | Use the PRD's `app/` layout verbatim. Rejected because it conflicts with the template. |
-| ADR-002 | **PostgreSQL + SQLAlchemy 2.x (async) + Alembic migrations, psycopg (v3) driver.** JSONB for preferences, snapshots and engine outputs. | PRD §15.4 asks for JSONB and separate jobs/investigations. Alembic gives reproducible schema changes. | SQLModel, raw SQL. |
+| ADR-002 | **Supabase PostgreSQL + SQLAlchemy 2.x (async) + Alembic migrations, psycopg (v3) driver.** JSONB for preferences, snapshots and engine outputs. Migrations live in the root `migrations/` folder (ADR-014). | PRD §15.4 asks for JSONB and separate jobs/investigations. Alembic gives reproducible schema changes. | SQLModel, raw SQL. |
 | ADR-003 | **Investigations run as in-process asyncio background tasks** with state persisted in the `investigations` table. A concurrency semaphore limits parallel runs. On startup, stale `running` investigations are marked `failed`. | No microservices for the MVP (PRD §15.1). Persisted status makes polling reliable (PRD §19). Upgrade path: an `arq`/Redis worker, since the template already ships Redis. | Celery (too heavy); synchronous request (would time out). |
 | ADR-004 | **Use the side panel as the main UI.** Full report, onboarding (CV and questionnaire) and settings are **extension pages opened in a tab** (`report.html`, `onboarding.html`, `options.html`). | No separate web frontend to build or host. The PRD's "report preview or link" becomes a link to `report.html?id=…`. | A hosted web app for reports (more work, extra auth surface). |
 | ADR-005 | **Auth: email + password, Argon2id hashing, short-lived JWT access tokens (PyJWT)**, sent as `Authorization: Bearer`. The token is stored in `chrome.storage.local`. Refresh tokens are P1. | Simple, stateless, works from the extension. | Cookies/sessions (awkward cross-origin from an extension), OAuth (P2). |
 | ADR-006 | **LLMs extract signals; deterministic code computes scores and labels.** Gemini returns structured findings (each with type, evidence references and confidence). Engines in Python convert them into 0–100 scores with documented formulas. | Explainable, testable, tunable weights (PRD §10.1), and resistant to LLM score drift. Safety gate enforced in code. | Let the LLM output the final scores (opaque, non-deterministic). |
 | ADR-007 | **Provider abstraction** (`LLMProvider`, `ResearchProvider`, `StorageProvider`, `RetrievalProvider` protocols) with real and fake implementations. | PRD §13.1 asks for provider abstraction. Fakes enable offline tests and demos. | Direct SDK calls. |
-| ADR-008 | **CV storage behind a `StorageProvider`.** The **local filesystem backend** (using `secure_file_io`, private folder mounted as a Docker volume) is the default for the current local deployment. An **S3-compatible private bucket** (for example a Railway bucket, Cloudflare R2 or AWS S3) via `boto3` is added with the cloud phase. | PRD §12.4: durable, private, not PostgreSQL, not ephemeral disk. A named Docker volume is durable locally. | Postgres `bytea` (explicitly forbidden). |
+| ADR-008 | **CV storage behind a `StorageProvider`.** The default backend is a **private Supabase Storage bucket** (`cv-documents`) reached through Supabase's S3-compatible API with `boto3` and server-side S3 access keys (`supabase_storage.py`). The **local filesystem backend** (`local_storage.py`, using `secure_file_io`) is used by tests, CI and offline development. | PRD §12.4: durable, private, not in database tables, not ephemeral disk. Same Supabase project as the database, so there's one data platform to secure and one data-processing agreement. | Postgres `bytea` (explicitly forbidden); AWS S3/R2 (an extra vendor). |
 | ADR-009 | **Every AI finding carries an epistemic type:** `verified_fact`, `ai_interpretation`, `community_opinion` or `unknown`. | PRD §10.4 and §21.10: distinguish evidence from assumptions. | Free text. |
 | ADR-010 | **Redis stays optional and disabled for the MVP.** It is enabled in P1 for research caching (PRD §20 P1). | Fewer moving parts during the hackathon. | — |
 | ADR-011 | **Untrusted content is never rendered as HTML** in the extension (only `textContent`/DOM APIs), and LLM prompts treat job pages as untrusted data (prompt-injection defence). | Job pages and LLM output are attacker-controllable. | — |
-| ADR-012 | **Local-first deployment.** The MVP runs on the developer machine via `docker compose` (API + PostgreSQL, optional Redis), with CV storage on a local private folder (`STORAGE_BACKEND=local`). The cloud (Railway + S3-compatible bucket) is a later phase; the code stays cloud-ready through env-driven settings and the `StorageProvider` abstraction. | Faster iteration, no hosting cost, no third-party data hosting during development. | Deploy to Railway from day one (PRD §15.1; deferred). |
-| ADR-013 | **CI/CD with GitHub Actions.** CI runs lint, unit tests, integration tests (PostgreSQL service container), migration checks, extension tests, Docker build and security scans on every push/PR. CI uses **fake AI/research providers and never needs real API keys**. "CD" for now means producing **versioned release artifacts** (Docker image + extension zip) that are deployed **locally**; no automatic deployment to a server. | Repeatable quality gate; no secrets in CI; matches ADR-012. | Manual testing only; external CI services. |
+| ADR-012 | **Local-first deployment.** The API runs on the developer machine via `docker compose` (API, optional Redis) or `python main.py`, and connects to the **hosted Supabase project** for the database and CV storage (ADR-015). Hosting the API in the cloud (Railway) is a later phase; the code stays cloud-ready through env-driven settings. | Faster iteration, no hosting cost, no third-party data hosting during development. | Deploy to Railway from day one (PRD §15.1; deferred). |
+| ADR-014 | **All SQL lives in the root `migrations/` folder.** Every `.sql` file the project generates (schema migrations exported from Alembic, plus synthetic seed data) is saved in `migrations/` at the repository root, never inside `backend/`. Alembic's environment and revision scripts live there too (`migrations/alembic/`), so the folder is the single home for schema history. Each Alembic revision is exported as `NNNN_<slug>.up.sql` and `NNNN_<slug>.down.sql`, and CI checks that the exports stay in sync. | One reviewable, tool-independent record of the schema. A DBA or reviewer can read or apply plain SQL without Python. | Alembic-only (no SQL files), or SQL kept under `backend/src/resources/db/`. |
+| ADR-015 | **Supabase is the data platform** (PRD §13.5): its PostgreSQL database for all application data and its Storage for CVs. Security posture: (1) the FastAPI backend is the only client; the extension never gets Supabase URLs or keys; (2) WorthJob tables live in a dedicated `worthjob` schema that is **not** in the Data API's exposed schemas; (3) **RLS is enabled on every table** with no policies for `anon`/`authenticated` (deny by default), as defence in depth; (4) the CV bucket is private; (5) SSL is required. Connections: the API uses the **session pooler** (works on IPv4-only networks and supports prepared statements); migrations and `pg_dump` use the **direct connection** where IPv6 is available, otherwise the session pooler. Supabase Auth, Realtime and Edge Functions are not used in the MVP. Supabase CLI migrations (`supabase/migrations/`) are **not** used, so there is only one migration history (root `migrations/`, ADR-014). | The user's chosen platform. One managed vendor for database and files. | Self-hosted Postgres; Supabase Auth instead of custom JWT auth (Open Question 10). |
+| ADR-013 | **CI/CD with GitHub Actions.** CI runs lint, unit tests, integration tests (a throwaway `supabase/postgres` service container matching the project's Postgres version, never the hosted Supabase project), migration checks, extension tests, Docker build and security scans on every push/PR. CI uses **fake AI/research providers and never needs real API keys**. "CD" for now means producing **versioned release artifacts** (Docker image + extension zip) that are deployed **locally**; no automatic deployment to a server. | Repeatable quality gate; no secrets in CI; matches ADR-012. | Manual testing only; external CI services. |
 
 ---
 
@@ -188,7 +191,18 @@ WorthJob/
 │   ├── check_no_template_refs.mjs  # Fails if template/example/demo leftovers appear (§4.10)
 │   ├── template_refs_allowlist.txt # Justified exceptions (e.g. prompt templates, .env.example)
 │   ├── ci_local.sh / ci_local.ps1  # Run the same checks as CI locally (Unix / Windows)
+│   ├── export_sql_migrations.sh / .ps1  # Export Alembic revisions to migrations/NNNN_*.up/down.sql
 │   └── deploy_local.sh / deploy_local.ps1  # Build + start the local stack, run migrations, seed
+├── migrations/                   # ALL .sql files + Alembic environment (ADR-014, §4.11)
+│   ├── README.md                 # Naming, commands, rules
+│   ├── 0001_initial_schema.up.sql
+│   ├── 0001_initial_schema.down.sql
+│   ├── …                         # One up/down pair per Alembic revision
+│   ├── seeds/                    # Synthetic local/demo seed data only (*.sql), never real personal data
+│   └── alembic/
+│       ├── env.py                # Imports backend ORM metadata; reads DATABASE_URL
+│       ├── script.py.mako
+│       └── versions/             # 0001_initial_schema.py, 0002_….py
 ├── backend/                      # Renamed (git mv) from python_rest_api_template, de-templated (§4.10)
 ├── extension/                    # Renamed (git mv) from sidepanel_template, de-templated (§4.10)
 ├── documentation/
@@ -223,12 +237,12 @@ WorthJob/
 ```
 backend/
 ├── main.py                                   # App, lifespan (DB init, stale-run recovery), CORS, routers
-├── alembic.ini
+├── alembic.ini                               # script_location = ../migrations/alembic (ADR-014)
 ├── requirements.txt                          # UTF-8, pinned
 ├── requirements-dev.txt                      # pytest, pytest-asyncio, pytest-cov, respx, ruff, pip-audit
 ├── pyproject.toml                            # pytest markers (unit/integration/live), coverage + ruff config
-├── DOCKERFILE, docker-compose.yml            # Postgres enabled; Redis optional
-├── docker-compose.test.yml                   # Ephemeral Postgres for local integration tests
+├── DOCKERFILE, docker-compose.yml            # API (+ optional Redis); database is Supabase, so no Postgres service
+├── docker-compose.test.yml                   # Throwaway supabase/postgres container for local integration tests only
 ├── .env.example                              # Every variable documented (see §4.7)
 ├── src/
 │   ├── core_specs/
@@ -265,9 +279,9 @@ backend/
 │   │   │   ├── engine.py                      # Async engine/session factory
 │   │   │   ├── orm/                           # SQLAlchemy ORM tables (PRD "models/")
 │   │   │   ├── repositories/                  # Per-aggregate data access, enforcing user_id scoping
-│   │   │   └── migrations/                    # Alembic versions (replaces migrations_cmds/)
+│   │   │   └── (no migrations here)           # Schema history lives in root migrations/ (ADR-014)
 │   │   ├── cache/                             # Template Redis (optional)
-│   │   ├── storage/                           # StorageProvider: s3_storage.py, local_storage.py
+│   │   ├── storage/                           # StorageProvider: supabase_storage.py (S3 API), local_storage.py
 │   │   └── mock_db_jsons/                     # Fixtures for local demo seeding
 │   ├── services/                              # Business logic (PRD "services/")
 │   │   ├── auth_service.py
@@ -330,7 +344,7 @@ extension/
 
 ### 4.1 Data model (PRD §15.4)
 
-All tables have `id UUID PK`, `created_at` and `updated_at` columns. User-owned tables have `user_id FK` and every repository query filters by it.
+All tables live in the **`worthjob` schema of the Supabase database** (not `public`), have RLS enabled (ADR-015), and have `id UUID PK`, `created_at` and `updated_at` columns. User-owned tables have `user_id FK` and every repository query filters by it. Users are WorthJob's own `worthjob.users` table, not Supabase Auth's `auth.users`.
 
 | Table | Key columns |
 |---|---|
@@ -422,8 +436,9 @@ Validation rules enforced in code (not just in prompts):
 | Rate limiting | Global IP limits (template) plus a per-user limit on `/jobs/analyze` (for example 5/min and a daily quota from config). Login brute-force limit. |
 | CV upload | `.pdf` + `application/pdf` + magic bytes `%PDF-`, ≤ 5 MB (configurable), page cap, pypdf parse in a size/time-bounded way. Encrypted or unparseable PDFs are rejected with a clear message. Stored under a random key in a private bucket. |
 | Logging | Never log CV text, prompts that contain CV data, tokens, passwords or API keys. `redaction.py` filter on `log_handler`. Errors returned to clients use generic messages and codes. |
+| Supabase | Backend-only access; `worthjob` schema not exposed through the Data API; RLS enabled on every table (CI-checked); private `cv-documents` bucket; S3 access keys and DB password only in the backend `.env`; `sslmode=require`; small pool (`DB_POOL_SIZE`); EU project region preferred; Supabase DPA reviewed before real users. |
 | Data minimization | Contact details (email, phone, address, links) are redacted from CV text before it is sent to Gemini. Protected characteristics are excluded from the candidate profile schema and from fit prompts. Only snapshots needed for analysis are sent. |
-| Secrets | Backend env only (`GEMINI_API_KEY`, `TAVILY_API_KEY`, `JWT_SECRET`, `DATABASE_URL`, `S3_*`). **Never in the extension.** `.env` stays gitignored. |
+| Secrets | Backend env only (`GEMINI_API_KEY`, `TAVILY_API_KEY`, `JWT_SECRET`, `DATABASE_URL`, `MIGRATIONS_DATABASE_URL`, `SUPABASE_STORAGE_S3_*`). **Never in the extension.** `.env` stays gitignored. |
 | CORS | Allow only `chrome-extension://<EXTENSION_ID>` origins (configurable) plus localhost in dev. |
 | Extension | Minimal permissions; MV3 CSP (no inline or remote scripts); `textContent`-only rendering. |
 | Deletion | Delete CV (object and rows), delete report, delete account (cascade). Retention policy documented. |
@@ -443,7 +458,7 @@ Pin each to a release that is **at least 7 days old** and record versions in `re
 | PDF | `pypdf` |
 | AI | `google-genai` (Gemini SDK with structured output) |
 | Research | `tavily-python` |
-| Storage | `boto3` |
+| Storage | `boto3` (Supabase Storage through its S3-compatible endpoint, path-style addressing) |
 | Uploads | `python-multipart` |
 | Dev / test | `pytest`, `pytest-asyncio`, `pytest-cov`, `respx` (httpx mocking), `freezegun` (time), `ruff` (lint + format; `pylint` kept with the template `.pylintrc`), `pip-audit`, `pre-commit` |
 | Extension tooling | Node.js LTS only (`node:test`, `node:assert`), **no npm dependencies** |
@@ -461,9 +476,13 @@ The full, commented list lives in `.env.example` (currently `python_rest_api_tem
 | `GEMINI_API_KEY` | CV parsing, job normalization, engine signals, report text | Google AI Studio (aistudio.google.com → API keys) | Phase 4 onward, when `LLM_PROVIDER=gemini` |
 | `TAVILY_API_KEY` | Independent web research | Tavily dashboard (app.tavily.com) | Phase 4 onward, when `RESEARCH_PROVIDER=tavily` |
 | `APIFY_API_TOKEN` | Optional retrieval fallback | Apify console | P1 only, when `APIFY_ENABLED=true` |
+| `DATABASE_URL` (session pooler) and `MIGRATIONS_DATABASE_URL` (direct connection) | Application database and migrations | Supabase dashboard → your project → **Connect** (replace the password placeholder; percent-encode special characters; reset the password in Database Settings if needed) | Phase 1 onward |
+| `SUPABASE_STORAGE_S3_ENDPOINT`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | CV storage | Supabase dashboard → Storage → **S3 configuration** (endpoint, region, "New access key"). Server-side only: these keys bypass RLS | Phase 6 onward |
 | `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` | Community Intelligence | Reddit developer apps, **after** Data API access approval | P2 only, when `COMMUNITY_INTEL_ENABLED=true` |
 
-**Secrets generated locally (no account needed):** `JWT_SECRET` (`python -c "import secrets; print(secrets.token_urlsafe(64))"`), `POSTGRES_PASSWORD`.
+**Secrets generated locally (no account needed):** `JWT_SECRET` (`python -c "import secrets; print(secrets.token_urlsafe(64))"`), `TEST_POSTGRES_PASSWORD` (throwaway local test database).
+
+**Not needed:** the Supabase anon/publishable key and the service_role/secret key. WorthJob never uses the Supabase Data API or client libraries, and the extension never talks to Supabase.
 
 **Rules:**
 
@@ -478,7 +497,7 @@ All workflows use pinned action versions (full commit SHA or major tag), `permis
 
 | Workflow | Trigger | Jobs | Required check? |
 |---|---|---|---|
-| `ci-backend.yml` | push, PR (`backend/**`) | **lint**: `ruff check`, `ruff format --check`, `pylint`. **unit**: `pytest -m unit --cov` (no network, no DB; coverage gate). **integration**: PostgreSQL service container → `alembic upgrade head` → `pytest -m integration` → `alembic downgrade base` (migration reversibility). **docker**: `docker build` of the production image + container smoke test (`GET /health`) + check that the image contains no `.env` (T12). **hygiene**: `check_no_template_refs.mjs backend` (§4.10). | Yes |
+| `ci-backend.yml` | push, PR (`backend/**`, `migrations/**`) | **lint**: `ruff check`, `ruff format --check`, `pylint`. **unit**: `pytest -m unit --cov` (no network, no DB; coverage gate). **integration**: PostgreSQL service container → `alembic upgrade head` → `pytest -m integration` → `alembic downgrade base` (migration reversibility). **migrations-sql** (§4.11): re-export SQL from Alembic and fail if `migrations/*.sql` differs (`git diff --exit-code migrations/`); apply the `*.up.sql` files with `psql` to a second empty database and compare its `pg_dump --schema-only` with the Alembic-built schema; fail if any `.sql` file exists outside `migrations/`. **docker**: `docker build` of the production image + container smoke test (`GET /health`) + check that the image contains no `.env` (T12). **hygiene**: `check_no_template_refs.mjs backend` (§4.10). | Yes |
 | `ci-extension.yml` | push, PR (`extension/**`) | `node scripts/check_no_template_refs.mjs extension` (§4.10), `node scripts/check_manifest.mjs` (valid MV3, permission allowlist, no remote code, no `<all_urls>`/`cookies`/`tabs`), `node --test tests/` | Yes |
 | `ci-docs.yml` | push, PR (`**/*.md`) | Markdown lint and relative-link check (keeps the doc set from §5.1 consistent) | Yes |
 | `security.yml` | PR + weekly schedule | `gitleaks` secret scan, `pip-audit -r requirements.txt`, CodeQL (Python + JavaScript) | Yes (secret scan); advisory (others) |
@@ -488,10 +507,11 @@ All workflows use pinned action versions (full commit SHA or major tag), `permis
 **CD for the current local deployment:** a release is deployed by downloading the artifacts (or checking out the tag) and running `scripts/deploy_local.(sh|ps1)`, which:
 
 1. Checks that `.env` exists and has the required variables.
-2. Runs `docker compose up -d --build` (API + PostgreSQL; Redis only if enabled).
-3. Runs `alembic upgrade head` inside the API container.
-4. Optionally seeds demo/test data (`--seed`).
-5. Waits for `GET /health` to return `200` and prints the extension loading instructions.
+2. Checks that the Supabase database is reachable (`DATABASE_URL`) and the CV bucket exists and is private.
+3. Runs `docker compose up -d --build` (API; Redis only if enabled).
+4. Runs `alembic upgrade head` against Supabase (`MIGRATIONS_DATABASE_URL`) inside the API container (the root `migrations/` folder is copied into the image, see §4.11).
+5. Optionally seeds demo/test data (`--seed`).
+6. Waits for `GET /health` to return `200` and prints the extension loading instructions.
 
 **Local parity:** `scripts/ci_local.(sh|ps1)` runs the same lint, unit, integration (via `docker-compose.test.yml`) and extension checks as CI. `pre-commit` runs `ruff` and `gitleaks` before each commit.
 
@@ -502,7 +522,7 @@ All workflows use pinned action versions (full commit SHA or major tag), `permis
 | Layer | Location | Marker | What it covers | Runs in CI |
 |---|---|---|---|---|
 | Unit (backend) | `backend/tests/unit/` | `unit` | Pure logic: validators, `url_guard`, scoring formulas, safety gate, dealbreaker rules, finding validation, redaction, schema validation, prompt rendering, provider retry logic (mocked). No network, no DB. | Every push/PR |
-| Integration (backend) | `backend/tests/integration/` | `integration` | API endpoints through `httpx.AsyncClient` against real PostgreSQL, migrations, auth/ownership, pipeline end to end with fake providers, storage with a temp directory. | Every push/PR |
+| Integration (backend) | `backend/tests/integration/` | `integration` | API endpoints through `httpx.AsyncClient` against a throwaway `supabase/postgres` container (same Postgres major version as the Supabase project), migrations, auth/ownership, pipeline end to end with fake providers, storage with a temp directory. | Every push/PR |
 | Unit (extension) | `extension/tests/` | — | `lib/api.js` (token header, 401 handling, error mapping), `poller.js` (backoff, terminal states), `render.js` (escapes HTML, `textContent` only), `storage.js`, URL input validation. `chrome.*` mocked. | Every push/PR |
 | Evaluation | `backend/tests/eval/` | `eval` | Engine output vs. labelled job-ad fixtures (recorded LLM outputs). | Nightly / manual |
 | Live (optional) | `backend/tests/live/` | `live` | Smoke tests against real Gemini/Tavily with your own keys. **Never in CI.** | Local only: `pytest -m live` |
@@ -537,9 +557,9 @@ Both projects started as generic templates. Before WorthJob code is added, **eve
 | `src/utils/secure_file_io.py` | `#Example usage` block at the end of the file. | Remove; the same behaviour is covered by unit tests. |
 | `src/utils/en_de_crypt.py`, `keys_generator.py`, `keys_generator_dtrmnstc.py` | Template RSA/Ed25519 utilities ("… in this template"), unused by WorthJob (T10). | Delete, along with the `E_PRIVATE_KEY`/`E_PRIVATE_PASSWORD`/`E_PUBLIC_KEY` variables in `.env.example`. If they are needed later, bring them back with an ADR. |
 | `src/utils/validators.py` | Docstring placeholder `example@provider.tld`; template-specific provider/TLD allowlist. | Rewritten in Phase 1 (T3/T4); docstrings use neutral wording. |
-| `src/resources/db/migrations_cmds/.gitkeep`, `src/resources/mock_db_jsons/.gitkeep`, `src/resources/.gitkeep` | Empty template placeholders. | Replace with `src/resources/db/migrations/` (Alembic) and real fixtures; delete unused placeholders. |
+| `src/resources/db/migrations_cmds/.gitkeep`, `src/resources/mock_db_jsons/.gitkeep`, `src/resources/.gitkeep` | Empty template placeholders. | Delete. Migrations and seed SQL go to the root `migrations/` folder (ADR-014); test fixtures go to `backend/tests/fixtures/`. |
 | `DOCKERFILE` | Header "Multi-stage Dockerfile for REST API Template". | "WorthJob API — multi-stage Dockerfile". |
-| `docker-compose.yml` | `container_name: rest_api_template`, `rest_api_redis`, `rest_api_postgres`; obsolete `version: "3.9"` key. | `worthjob_api`, `worthjob_redis`, `worthjob_postgres`; remove `version`. |
+| `docker-compose.yml` | `container_name: rest_api_template`, `rest_api_redis`, `rest_api_postgres`; obsolete `version: "3.9"` key. | `worthjob_api`, `worthjob_redis`; remove the commented Postgres service (the database is Supabase) and the `version` key. |
 | `.dockerignore` | Comment "keep .env for template" (and `.env` not excluded, T12). | Exclude `.env`; neutral comments. |
 | `.gitignore` | Template leftovers `example.py`, `tester.py`, and `test_*.py`/`*_test.py` (T2). | Remove those entries. |
 | `start.bat`, `start.sh` | Banners "REST API Template - Development Setup"; "Creating .env.local from template". | "WorthJob API - Development Setup"; "Creating .env from .env.example". |
@@ -576,6 +596,52 @@ Both projects started as generic templates. Before WorthJob code is added, **eve
 - It runs as a job in both `ci-backend.yml` and `ci-extension.yml`, in `scripts/ci_local.*`, and as a pre-commit hook. **A match fails the build.**
 - Phase 0 unit tests also assert that `GET /subsection/endpoint_name` and `GET /subsection/items/demo-001` return `404`, and that the OpenAPI schema has no `ExampleItem*` models or `tag_name` tags.
 
+
+### 4.11 Database migrations and SQL files (root `migrations/` folder)
+
+**Rule:** every `.sql` file that the project generates is saved in the `migrations/` folder at the repository root (ADR-014). No `.sql` files anywhere else in the repository; CI enforces this.
+
+| What | Where | Committed? |
+|---|---|---|
+| Alembic environment and revision scripts | `migrations/alembic/` (`env.py`, `script.py.mako`, `versions/NNNN_<slug>.py`) | Yes |
+| Schema migration SQL, forward | `migrations/NNNN_<slug>.up.sql` | Yes |
+| Schema migration SQL, rollback | `migrations/NNNN_<slug>.down.sql` | Yes |
+| Seed data for local development and the demo (synthetic only) | `migrations/seeds/NNNN_<slug>.sql` | Yes |
+| Database dumps and backups (`pg_dump`) | **Outside the repository** (for example `%USERPROFILE%\worthjob-backups\` or `~/worthjob-backups/`) | **Never.** They contain personal data (users, CV profiles, reports), so they are not migrations and must not be committed. |
+
+**Naming and numbering:**
+
+- Alembic revisions use sequential ids instead of random hashes: `alembic revision --autogenerate --rev-id 0002 -m "add_investigation_feedback"` gives `0002_add_investigation_feedback.py` (set `file_template = %%(rev)s_%%(slug)s` in `alembic.ini`).
+- The SQL exports use the same number and slug, so `0002_add_investigation_feedback.py` ↔ `0002_add_investigation_feedback.up.sql` / `.down.sql`.
+- Each `.sql` file starts with a header comment: revision id, previous revision, slug, generation date, and "Generated from Alembic — do not edit by hand".
+
+**Workflow for a schema change:**
+
+1. Change the ORM models in `backend/src/resources/db/orm/`.
+2. Generate the revision: `alembic revision --autogenerate --rev-id NNNN -m "<slug>"`, then review and fix the generated Python (autogenerate misses some changes, such as JSONB defaults and renamed columns).
+3. Export the SQL: `scripts/export_sql_migrations.(sh|ps1)` runs Alembic in offline mode for that revision (`alembic upgrade <prev>:<rev> --sql` and `alembic downgrade <rev>:<prev> --sql`) and writes `migrations/NNNN_<slug>.up.sql` and `.down.sql`.
+4. Apply locally: `alembic upgrade head` (or, equivalently, `psql -f migrations/NNNN_<slug>.up.sql`).
+5. Commit the Python revision **and** both `.sql` files in the same pull request, and update `DATA_MODEL.md`.
+6. Revisions are append-only once merged: never edit a merged revision or its `.sql` files; write a new revision instead.
+
+**How the folder reaches the running app:**
+
+- `backend/alembic.ini` sets `script_location = ../migrations/alembic`, and `migrations/alembic/env.py` adds `backend/` to the import path to read the ORM metadata and `MIGRATIONS_DATABASE_URL`.
+- **Supabase specifics:** migrations target the `worthjob` schema (`CREATE SCHEMA IF NOT EXISTS worthjob` in `0001`; Alembic's `version_table_schema = "worthjob"`). Every migration that creates a table also runs `ALTER TABLE … ENABLE ROW LEVEL SECURITY`. Apply migrations with `alembic upgrade head`, or paste the `*.up.sql` files into the Supabase SQL editor in order. Do not create tables through the Supabase Table Editor (that would bypass the migration history).
+- The CV bucket (`cv-documents`, private) is created once in the Supabase dashboard (documented in `DEPLOYMENT.md`) because Storage buckets aren't part of the database schema that the test container has.
+- The Docker build context becomes the repository root (`docker-compose.yml`: `context: ..`, `dockerfile: backend/DOCKERFILE`), so the image copies both `backend/` and `migrations/`. The root `.dockerignore` excludes everything else (documentation, extension, `.env`).
+- `scripts/deploy_local` runs `alembic upgrade head` in the API container and, with `--seed`, applies `migrations/seeds/*.sql` in order.
+- `release.yml` attaches a `worthjob-migrations-<version>.zip` (all `.sql` files) to every GitHub Release, so a release can be applied with plain `psql`.
+
+**CI checks (`ci-backend.yml`, job `migrations-sql`):**
+
+1. `alembic upgrade head` then `alembic downgrade base` on an empty database (reversibility).
+2. Re-run `export_sql_migrations` and fail on any difference (`git diff --exit-code migrations/`), which catches revisions committed without their SQL or SQL edited by hand.
+3. Apply every `*.up.sql` in order with `psql` to a second empty database and compare `pg_dump --schema-only` with the Alembic-built database (the SQL and Alembic histories must give the same schema).
+4. Fail if any `*.sql` file exists outside `migrations/` (`git ls-files '*.sql'`).
+5. Fail if any table in the `worthjob` schema has RLS disabled (`pg_class.relrowsecurity`) or lives in `public` (ADR-015).
+6. Seed files apply cleanly after the schema, and contain no real-looking personal data (simple pattern check for real email domains and phone numbers).
+
 ---
 
 ## 5. Documentation Strategy
@@ -592,7 +658,8 @@ Documentation is a **deliverable in every phase**, not an afterthought.
 | `documentation/ARCHITECTURE.md` | P0 → P2, P4, P8 | Components, request flow, pipeline sequence diagram (Mermaid), provider abstraction, background runner, deployment topology. |
 | `documentation/adr/NNNN-*.md` | P0 (ADR-001…011) → as needed | Context, decision, consequences, status. |
 | `documentation/DEVELOPMENT.md` | P0 → P1, P4 | Local setup (Windows and Unix), Docker Compose, env vars, seeding, fake providers, troubleshooting. |
-| `documentation/DATA_MODEL.md` | P1 → P6, P9, P12 | ER diagram (Mermaid), tables, JSONB schemas, snapshot semantics, retention. |
+| `documentation/DATA_MODEL.md` | P1 → P6, P9, P12 | ER diagram (Mermaid), tables, JSONB schemas, snapshot semantics, retention, and a migration history table (revision → `.sql` files → purpose). |
+| `migrations/README.md` | P1 → every migration | The root-folder rule (ADR-014), naming and numbering, the schema-change workflow, export and apply commands, seeds policy, and why database dumps are never stored in the repository. |
 | `documentation/API.md` | P1 → every API change | Endpoint reference (method, path, auth, request/response, errors, rate limits), error-code catalogue, link to `/docs` OpenAPI. |
 | `documentation/EXTENSION.md` | P2 → P6, P8, P9 | Pages, message flow, storage keys, permissions justification, loading unpacked, configuring the backend URL, packaging for the Web Store. |
 | `documentation/SECURITY_PRIVACY.md` | P1 → P3, P6, P10 | Threat model, SSRF design, auth, data flows to third parties, data minimization, retention/deletion, GDPR checklist, incident contacts. |
@@ -601,7 +668,7 @@ Documentation is a **deliverable in every phase**, not an afterthought.
 | `documentation/TESTING.md` | P0 → every phase | Test layers, fixtures policy (synthetic data only), how to run, eval harness, manual QA checklist. |
 | `documentation/ANALYTICS.md` | P9 | Event dictionary (name, trigger, properties, no-PII guarantee), metric definitions, test-account exclusion, admin endpoint. |
 | `documentation/CI_CD.md` | P0 → whenever a workflow changes | Each workflow (trigger, jobs, required checks), how to read failures, running CI locally (`scripts/ci_local.*`), release/tagging procedure, branch protection settings, why CI never uses real API keys. |
-| `documentation/DEPLOYMENT.md` | P0 (local) → P10 → P11 (cloud) | **Local deployment**: prerequisites (Docker Desktop, Python 3.12, Node LTS, Chrome), `.env` setup, `deploy_local` script, migrations, seeding, loading the extension and setting its ID in `ALLOWED_ORIGINS`, upgrading to a new release tag, backup/restore of the local Postgres volume and CV folder, rollback. Cloud section (Railway, bucket) added in Phase 11. |
+| `documentation/DEPLOYMENT.md` | P0 (local) → P10 → P11 (cloud) | **Local deployment**: prerequisites (Docker Desktop, Python 3.12, Node LTS, Chrome), `.env` setup, `deploy_local` script, migrations, seeding, loading the extension and setting its ID in `ALLOWED_ORIGINS`, upgrading to a new release tag, **Supabase setup** (project region, connection strings, removing `worthjob` from the Data API's exposed schemas, creating the private `cv-documents` bucket, generating S3 access keys, plan limits and inactive-project pausing), backup with `pg_dump` over `MIGRATIONS_DATABASE_URL` (written outside the repository) and restore, rollback. Cloud section (Railway API hosting) added in Phase 11. |
 | `documentation/RUNBOOK.md` | P10 | Operating procedures: quota exhaustion, provider outage, stuck investigations, key rotation, user deletion requests. |
 | `documentation/DEMO_SCRIPT.md` | P10 | Hackathon demo flow with prepared job URLs (legit, suspicious, poor fit). |
 | `documentation/user/USER_GUIDE.md` | P8 → P10 | Install, onboard, analyze, read a report, edit preferences, delete data. |
@@ -620,13 +687,13 @@ Documentation is a **deliverable in every phase**, not an afterthought.
 
 ### 5.3 Architecture Decision Records (ADRs)
 
-Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decision / Consequences / Alternatives**. ADR-001 to ADR-011 from §2 are written in Phase 0. New ADRs are needed when changing providers, scoring approach, storage, auth, or adding Reddit access.
+Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decision / Consequences / Alternatives**. ADR-001 to ADR-015 from §2 are written in Phase 0. New ADRs are needed when changing providers, scoring approach, storage, auth, or adding Reddit access.
 
 ### 5.4 Definition of Done (every task and phase)
 
 1. Code follows the template conventions (§1.3) and passes lint.
 2. Unit and integration tests are written, and **all required CI checks are green** on the pull request (§4.8). Coverage gates from §4.9 are met.
-3. `API.md` is updated for any endpoint change, `DATA_MODEL.md` for any migration, and `SCORING_METHODOLOGY.md`/`AI_PROMPTS.md` for any engine or prompt change.
+3. Any schema change ships as an Alembic revision **plus** its exported `migrations/NNNN_<slug>.up.sql`/`.down.sql` in the root `migrations/` folder (§4.11). `API.md` is updated for any endpoint change, `DATA_MODEL.md` for any migration, and `SCORING_METHODOLOGY.md`/`AI_PROMPTS.md` for any engine or prompt change.
 4. `.env.example` and `config_file.json` changes are documented in `DEVELOPMENT.md`.
 5. `CHANGELOG.md` entry added.
 6. No secrets, CV content or PII in code, fixtures, or logs.
@@ -640,7 +707,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | Phase | Name | Priority | PRD hackathon slot (§22) | Outcome |
 |---|---|---|---|---|
 | 0 | Foundation and repository setup | P0 | 0–3 h | Clean backend and extension scaffolds, CI/CD workflows, test harness, local deployment script, docs skeleton, ADRs |
-| 1 | Database, authentication and users | P0 | 0–3 h | Postgres, migrations, register/login/me |
+| 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me |
 | 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end |
 | 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback |
 | 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence |
@@ -688,7 +755,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 11. **First unit tests** (`tests/unit/`): config/data loaders resolve paths from any CWD (T6), `settings.py` rejects a missing/short `JWT_SECRET` and a real provider without a key, `/` and `/health` responses, the 429 handler format, the global error handler hides internals, and the relaxed email validator accepts `a@company.co.uk`/`name@uni-heidelberg.de` and doesn't log the address (T3/T4).
 12. The rewritten `.env.example` (§4.7) moves to `backend/.env.example` with the rename. Remove its optional RSA section together with the RSA utilities, then recreate your local `backend/.env` from it.
 13. Make `start.bat`/`start.sh` work with `.env` (the template copies `.env` to `.env.local` but `load_dotenv()` reads `.env`; standardize on `.env`).
-14. Enable the `postgres` service in `docker-compose.yml` (named volumes for Postgres data and the CV storage folder) and add `docker-compose.test.yml` (ephemeral Postgres on a different port for local integration tests).
+14. Create the root `migrations/` folder (`README.md`, `alembic/`, `seeds/`) and `scripts/export_sql_migrations.(sh|ps1)`. Change the Docker build context to the repository root so the image includes `migrations/` (with a root `.dockerignore`), see §4.11.
+15. Point `docker-compose.yml` at Supabase (no Postgres service; `env_file: .env`) and add `docker-compose.test.yml` with a throwaway `supabase/postgres` container on port 54329 for local integration tests. `/health` reports `db: ok` against Supabase.
 
 ### Extension tasks
 
@@ -717,7 +785,7 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 - `AGENTS.md` with run, test and lint commands and conventions.
 - `CHANGELOG.md` (`[0.1.0] Foundation`).
 - `documentation/ARCHITECTURE.md` (v1: component diagram, chosen stack).
-- `documentation/adr/0001…0013` (from §2).
+- `documentation/adr/0001…0015` (from §2).
 - `documentation/CI_CD.md` v1 (all workflows, required checks, local CI, release procedure).
 - `documentation/DEPLOYMENT.md` v1 (local deployment with `deploy_local`, `.env` setup, which API keys to get and when).
 - `documentation/DEVELOPMENT.md` (Windows and Unix setup, Docker Compose, loading the unpacked extension).
@@ -729,7 +797,7 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - The de-templating check (§4.10) passes in CI for `backend/` and `extension/`, and the template folders no longer exist.
-- `scripts/deploy_local` brings up API + PostgreSQL locally and `GET /health` returns `200` with `db: ok`.
+- `scripts/deploy_local` brings up the API locally, connected to the Supabase project, and `GET /health` returns `200` with `db: ok`.
 - All required CI workflows run and are green on a pull request; the first unit tests pass in both backend and extension.
 - `scripts/ci_local` reproduces the CI result on Windows and Unix.
 - Tag `v0.1.0` produces release artifacts through `release.yml`.
@@ -745,19 +813,20 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ### Backend tasks
 
-1. Enable the Postgres service in `docker-compose.yml`; add `DATABASE_URL`.
+1. Connect to Supabase: `settings.py` reads `DATABASE_URL` (session pooler) and `MIGRATIONS_DATABASE_URL` (direct connection), enforces `sslmode=require`, and sets `DB_SCHEMA=worthjob` as the `search_path`. The pool is small (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`) with `pool_pre_ping`. In the Supabase dashboard, make sure `worthjob` is **not** listed in the Data API's exposed schemas.
 2. `src/resources/db/engine.py`: async engine, session dependency `get_db`.
-3. Alembic init in `src/resources/db/migrations/`. Write the **initial migration with all MVP tables from §4.1** (empty JSONB columns are fine), so later phases only add columns.
-4. Repositories with mandatory `user_id` scoping (`UserRepository`, `ProfileRepository`, and so on).
-5. `utils/security.py`: Argon2id hash/verify, JWT encode/decode (`sub`, `exp`, `iat`, `jti`), with `JWT_SECRET` from env and a configurable TTL.
-6. Replace or relax `validate_email_format` (**T3**) and strip PII from validator logs (**T4**).
-7. Endpoints (one per file, config-driven):
+3. Alembic init with its environment in the root `migrations/alembic/` folder (`backend/alembic.ini` → `script_location = ../migrations/alembic`, sequential `--rev-id`). Write the **initial revision `0001_initial_schema` with all MVP tables from §4.1** (empty JSONB columns are fine), so later phases only add columns. Export it to `migrations/0001_initial_schema.up.sql` and `.down.sql` with `scripts/export_sql_migrations` and commit all three files (§4.11).
+4. Add `migrations/seeds/0001_dev_users.sql` (synthetic admin and test accounts with placeholder password hashes generated by a script, never real data) for local development.
+5. Repositories with mandatory `user_id` scoping (`UserRepository`, `ProfileRepository`, and so on).
+6. `utils/security.py`: Argon2id hash/verify, JWT encode/decode (`sub`, `exp`, `iat`, `jti`), with `JWT_SECRET` from env and a configurable TTL.
+7. Replace or relax `validate_email_format` (**T3**) and strip PII from validator logs (**T4**).
+8. Endpoints (one per file, config-driven):
    - `POST /auth/register`: validates email and password, creates `users` and an empty `user_profiles` row, emits `account_created`. Returns a token.
    - `POST /auth/login`: constant-time failure response; IP rate limit and a per-email lockout counter.
    - `GET /users/me`: id, email, onboarding state (`has_cv`, `preferences_completed`).
-8. `dependencies.get_current_user` and `require_admin`.
-9. Per-user limiter key function (**T5**) available to authenticated routes.
-10. Analytics helper `analytics_service.track(event, user_id, properties)` (writes to `analytics_events`; never raises into the request path).
+9. `dependencies.get_current_user` and `require_admin`.
+10. Per-user limiter key function (**T5**) available to authenticated routes.
+11. Analytics helper `analytics_service.track(event, user_id, properties)` (writes to `analytics_events`; never raises into the request path).
 
 ### Extension tasks
 
@@ -773,12 +842,13 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 - `DATA_MODEL.md` v1 (ER diagram, all tables, snapshot semantics).
 - `API.md` v1 (auth and users; error-code catalogue: `AUTH_INVALID_CREDENTIALS`, `AUTH_EMAIL_TAKEN`, `RATE_LIMITED`, …).
 - `SECURITY_PRIVACY.md` v1 (auth design, password policy, token storage rationale, logging rules).
-- `DEVELOPMENT.md`: migrations commands (`alembic upgrade head`, `alembic revision --autogenerate`).
+- `DEVELOPMENT.md`: migration commands (`alembic upgrade head`, `alembic revision --autogenerate --rev-id NNNN -m …`, `scripts/export_sql_migrations`, `psql -f migrations/…`).
+- `migrations/README.md` v1 (§4.11).
 
 ### Exit criteria
 
 - A user can register, log in and see their identity in the side panel; the token persists across panel reopen (PRD §21.1).
-- Migrations apply cleanly to an empty database in CI.
+- Migrations apply cleanly to an empty database in CI, both through Alembic and through the exported `migrations/*.sql` files, and the two give the same schema.
 
 ---
 
@@ -955,7 +1025,7 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ### Backend tasks — CV
 
-1. `StorageProvider` (`s3_storage.py`, `local_storage.py` via `secure_file_io` with an allowed root). Random storage keys (`cv/{user_id}/{uuid}.pdf`); no public URLs.
+1. `StorageProvider` (`supabase_storage.py` using `boto3` against the Supabase S3 endpoint with path-style addressing and server-side access keys; `local_storage.py` via `secure_file_io` with an allowed root for tests and CI). A one-time step creates the private `cv-documents` bucket in Supabase; on startup the API checks the bucket is reachable. Random storage keys (`cv/{user_id}/{uuid}.pdf`); no public URLs.
 2. `POST /profile/cv` (multipart): validation per §4.5, `sha256` integrity, upload, `cv_documents` row, previous CV marked inactive and deleted from storage (replacement semantics), `cv_uploaded` event.
 3. `cv_service.parse(cv_document_id)` runs as a background task:
    - `pypdf` text extraction (page and char caps); scanned or empty PDFs give a clear "We couldn't read text from this PDF" (no OCR in the MVP).
@@ -1160,12 +1230,13 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ### Local deployment tasks (current target, ADR-012)
 
-1. Production-like local stack: `docker compose up` with the production image (non-root, no `--reload`), PostgreSQL with a named volume, CV storage on a named volume mounted at `LOCAL_STORAGE_ROOT`, `APP_ENV=production`, log level `info`.
-2. `alembic upgrade head` runs automatically through `scripts/deploy_local` (and on container start, guarded so it's safe to repeat).
+1. Production-like local stack: `docker compose up` with the production image (non-root, no `--reload`), connected to the Supabase project (database + private CV bucket), `APP_ENV=production`, log level `info`. Review Supabase usage (connections, database size, storage) against the plan limits.
+2. `alembic upgrade head` runs automatically through `scripts/deploy_local` (and on container start, guarded so it's safe to repeat), using the revisions in the root `migrations/` folder.
 3. Load the extension unpacked from the release zip, copy its ID from `chrome://extensions` into `ALLOWED_ORIGINS`, and confirm `host_permissions` matches `http://localhost:8000/*`. To keep the extension ID stable across reloads, set a fixed `key` in `manifest.json` (documented in `DEPLOYMENT.md`).
 4. Real keys are set only in the local `.env` (`LLM_PROVIDER=gemini`, `RESEARCH_PROVIDER=tavily`); run `pytest -m live` once to confirm both providers work.
-5. Backup/restore drill: `pg_dump` of the local database plus a copy of the storage volume, then restore into a fresh stack.
-6. Release `v1.0.0` through `release.yml` (CD) and deploy that exact artifact locally with `scripts/deploy_local`; the demo runs from the tagged release, not from a working copy.
+5. Backup/restore drill: `pg_dump` of the Supabase `worthjob` schema over `MIGRATIONS_DATABASE_URL` plus a download of the CV bucket, then restore into a fresh Supabase project or the local test container. Also check which automatic backups your Supabase plan includes. Dumps are written **outside the repository** (they contain personal data and are not migrations, §4.11).
+6. Supabase security review: `worthjob` is not exposed through the Data API (an anonymous request to `https://<ref>.supabase.co/rest/v1/users` must fail), RLS is enabled on every table, the bucket is private, and no Supabase key appears in the extension build.
+7. Release `v1.0.0` through `release.yml` (CD) and deploy that exact artifact locally with `scripts/deploy_local`; the demo runs from the tagged release, not from a working copy.
 
 ### CI/CD tasks
 
@@ -1218,11 +1289,11 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 Only starts once the local `v1.0.0` release meets all acceptance criteria. Record the go-ahead as an ADR.
 
-1. Railway services: API (same Docker image produced by `release.yml`), managed PostgreSQL, S3-compatible private bucket (implement `s3_storage.py`; set `STORAGE_BACKEND=s3`). Env vars set in Railway, never committed.
+1. Railway service for the API only (same Docker image produced by `release.yml`). The database and CV storage stay on Supabase; decide whether production gets its **own Supabase project** separate from development (recommended). Env vars set in Railway, never committed.
 2. Extend `release.yml` with a deploy job that runs only on tags, after all required checks pass, using a GitHub **environment** (`production`) with manual approval and Railway credentials stored as environment secrets. Migrations run as the release command.
 3. Production `ALLOWED_ORIGINS` and a production extension build (`scripts/package.mjs --backend https://…`) with `host_permissions` limited to the production API origin.
 4. Reverse-proxy awareness: trust `X-Forwarded-For` only from Railway's proxy, so the per-IP limits stay meaningful (template issue T5).
-5. Migrate local data only if needed (`pg_dump`/restore, then upload the CV folder to the bucket).
+5. If production uses a new Supabase project: run `alembic upgrade head` against it, create its private bucket, and don't copy development data.
 6. Host `PRIVACY_NOTICE.md` publicly (needed for a Chrome Web Store listing), then start the RED_LINKS outreach prepared in Phase 10 and track the PRD §23 targets.
 7. Docs: cloud section in `DEPLOYMENT.md`, deploy job in `CI_CD.md`, production procedures in `RUNBOOK.md`, vendor/data-residency notes in `SECURITY_PRIVACY.md`.
 
@@ -1324,6 +1395,9 @@ Complements PRD §24 with risks specific to building the product.
 | Extension origin and CORS mismatch (ID changes between unpacked reloads, then in production) | Medium | Fixed `key` in `manifest.json` for a stable ID; `ALLOWED_ORIGINS` documented in DEPLOYMENT.md. | 0, 10, 11 |
 | CI depends on secrets or live APIs and becomes flaky | Medium | Fake providers and recorded outputs in CI; `live` tests local only; no repository secrets needed (ADR-013). | 0 onward |
 | Local-only deployment limits external user testing | Certain (by design) | Local testing with the team in Phase 10; external testing and PRD §23 metrics move to the cloud phase. | 10, 11 |
+| Supabase Data API exposes WorthJob tables | Medium | Dedicated `worthjob` schema not exposed, RLS on every table (CI check), no anon key anywhere, Phase 10 anonymous-request test. | 1, 10 |
+| Supabase plan limits (connections, size, free projects pausing after inactivity) | Medium | Small pool via the session pooler, usage review, keep the project active during testing, upgrade before public launch. | 1, 10 |
+| IPv4-only network can't reach the direct connection | Medium | Use the session pooler for `MIGRATIONS_DATABASE_URL` too (documented in `.env.example`). | 1 |
 | API keys leaked through commits or logs | Low | `.env` gitignored, `gitleaks` in pre-commit and CI, startup validation never prints values, log redaction. | 0 onward |
 | GDPR non-compliance | Medium | Privacy notice, minimization, deletion, vendor terms review before public launch. | 6, 9, 10 |
 | Reddit access not granted | Medium | Feature flag; product fully functional without it. | 12 |
@@ -1335,11 +1409,12 @@ Complements PRD §24 with risks specific to building the product.
 To resolve with the product owner (record answers as ADRs or plan updates):
 
 1. **Template authorship headers:** reused template files carry `@author Sebastian Russo` (sometimes written as `@Sebastian Russo`). The plan keeps the original author on reused files (normalized to `@author`) and uses the actual author on new files. Confirm, or replace them with a project-wide `@author WorthJob team`. *(The question of keeping the template folders is resolved: they are renamed and de-templated in Phase 0, §4.10.)*
-2. **Object storage provider (cloud phase only):** Railway bucket, Cloudflare R2 or AWS S3 (EU region preferred for GDPR)? Local deployment uses the filesystem backend.
-9. **Release images:** keep Docker images only as GitHub Release artifacts, or also push them to GitHub Container Registry (GHCR)?
+2. **Supabase project details:** which region was the project created in (an EU region is preferred for GDPR), which plan is it on (connection, storage and backup limits), and should production use a separate Supabase project? *(CV storage is resolved: a private Supabase Storage bucket, ADR-008.)*
 3. **Report location:** this plan uses extension pages (ADR-004). Is a web-hosted report needed for sharing in the MVP, or is that P1?
 4. **Account model:** is email and password enough for the hackathon, or is Google sign-in desired (P2)?
 5. **Extension distribution:** unpacked zip for testers, or Chrome Web Store (needs a hosted privacy policy and review time)?
 6. **Scoring thresholds and weights:** confirm the initial values in §4.4 before Phase 8 tuning.
 7. **Admin access:** who gets `is_admin`, and which email domains count as test accounts?
 8. **Languages:** must the MVP handle non-English job ads and CVs (PRD §1.3 mentions multiple countries)? Gemini can handle this, but the eval fixtures should then include them.
+9. **Release images:** keep Docker images only as GitHub Release artifacts, or also push them to GitHub Container Registry (GHCR)?
+10. **Supabase Auth:** keep WorthJob's own email/password + JWT auth (current plan, ADR-005), or switch to Supabase Auth (hosted sign-up, password reset, OAuth) in a later phase?
