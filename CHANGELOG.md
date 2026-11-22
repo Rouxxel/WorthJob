@@ -37,6 +37,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- **Palette:** the gray surfaces and green actions stay. An **ivory accent** (`--accent: #f4efe1`, `--accent-strong: #fffff0`) is used for headings and titles, score values, links and source chips, focus rings, secondary buttons, the current onboarding step and card edges.
 - **Onboarding layout:**
   - Card titles are now larger than the question labels, and labels have space above their inputs.
   - Steps are separated from the header, and the file picker is styled.

@@ -98,7 +98,7 @@ tr.status-unknown td.status { color: var(--text-muted); }
 .label-worth_considering .label, .label-strong_opportunity .label { color: #81c784; }
 .report details { margin: 6px 0; }
 .report summary { cursor: pointer; font-weight: 600; }
-.report summary:focus-visible, .report a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.report summary:focus-visible, .report a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .disclaimer { margin-top: 16px; }
 
 /* Readable source chips instead of [ev_n] ids */
@@ -164,4 +164,34 @@ tr.status-unknown td.status { color: var(--text-muted); }
 .feedback .chip:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* ---- Ivory accents (report) ---- */
+.report a {
+  color: var(--accent);
+}
+.score-card {
+  border-color: var(--accent-soft);
+}
+.score-value {
+  color: var(--accent-strong);
+}
+.score-title {
+  color: var(--accent);
+  opacity: 0.85;
+}
+.source-chip {
+  border-color: var(--accent-border);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.source-chip:hover {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+.report summary {
+  color: var(--accent);
+}
+table.alignment th {
+  color: var(--accent);
 }

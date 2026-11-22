@@ -177,3 +177,13 @@
   gap: 8px;
   margin: 4px 0 8px;
 }
+
+/* Ivory accent for the current step and selected option chips' outline */
+.step.active {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+.page .chip.selected {
+  border-color: var(--accent-border);
+}

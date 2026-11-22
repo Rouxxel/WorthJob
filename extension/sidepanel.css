@@ -22,6 +22,11 @@
   --border: #404040;
   --success: #7fb08a;
   --error: #d98471;
+  /* Ivory accent: headings, titles, scores, links, focus rings. Gray stays the surface, green the action. */
+  --accent: #f4efe1;
+  --accent-strong: #fffff0;
+  --accent-soft: rgba(244, 239, 225, 0.14);
+  --accent-border: rgba(244, 239, 225, 0.35);
 }
 
 * {
@@ -345,4 +350,44 @@ h1, h2, h3, .title, .card-title, .score-value, .score-title, .recommendation .la
   font-weight: 400;
   font-synthesis: none;
   letter-spacing: 0.01em;
+}
+
+/* ---- Ivory accents ---- */
+h1, h2, h3, .title, .card-title, summary.card-title {
+  color: var(--accent);
+}
+.title {
+  color: var(--accent-strong);
+}
+a {
+  color: var(--accent);
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 2px;
+}
+a:hover {
+  color: var(--accent-strong);
+  text-decoration-color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.collapsible > summary::after {
+  color: var(--accent-border);
+}
+.divider::before,
+.divider::after {
+  border-top-color: var(--accent-soft);
+}
+.card {
+  border-color: rgba(244, 239, 225, 0.08);
+}
+.btn-secondary {
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+}
+.step.active {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
 }
