@@ -14,6 +14,8 @@ Accounts in `ADMIN_EMAILS` always get the highest tier (Pro), computed at reques
 
 ## 2. MCP tier (planned): €9.99/month
 
+The detailed, phase-by-phase plan is in [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md) (phases M0–M8). It notes that MCP **sampling is deprecated** in protocol revision 2026-07-28, so "caller brings the LLM" is delivered as evidence mode and, later, bring your own key.
+
 **What it is:** programmatic access to WorthJob's **investigative work**, meaning safe retrieval and extraction, independent employer research, evidence and deterministic Trust signals. AI agents and automated job-search workflows use it through an **MCP server** (Model Context Protocol, the standard way agents call external tools), backed by a public REST API with API keys.
 
 **Why it exists:**

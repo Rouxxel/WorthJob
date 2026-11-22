@@ -6,6 +6,9 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- `documentation/MCP_IMPLEMENTATION_PLAN.md`: a phase-by-phase plan (M0–M8) for the MCP plan and public API.
+  - **Design:** API keys and a separate quota; an LLM-free evidence mode with the stable `EvidenceReportV1` contract; REST v1; an MCP server (Streamable HTTP, SDK v2); a durable job queue; then OAuth 2.1 and bring your own LLM key.
+  - **Protocol basis:** MCP revision 2026-07-28, where sampling is deprecated, so the plan doesn't rely on it.
 - **Plain-language error messages** (`extension/lib/errors.js`):
   - Every error shown in the side panel, Settings, onboarding and reports goes through one helper.
   - Messages the backend already writes for users pass through: sign-in, CV, plan limits, paste the description.
