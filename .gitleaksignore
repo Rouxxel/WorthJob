@@ -2,3 +2,6 @@
 # A UUID used as a "weak JWT_SECRET" test fixture in commit ca1ba98 (Phase 0). It is rejected by
 # settings validation and was never a usable secret; the fixture now uses a synthetic UUID.
 ca1ba98d0774db5bf879731d0424a4899d6b47c8:backend/tests/unit/test_settings.py:generic-api-key:28
+# extension/manifest.json "key" is the extension's PUBLIC RSA key (it only fixes the extension ID; Chrome
+# documents it as safe to publish). No private key was ever stored. Reviewed 2026-11-22 (Phase 10).
+900994bed870f98b50734b0a432598befc621c05:extension/manifest.json:generic-api-key:5
