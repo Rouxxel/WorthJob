@@ -86,6 +86,9 @@ def _content_type(response: httpx.Response) -> str:
 # Checked only on the first 1,500 characters of extracted text, where an ad would have its title.
 BLOCK_TEXT_MARKERS = (
     "no podemos identificar tu navegador",
+    "comprueba que javascript",
+    "habilita javascript",
+    "elemental, querido watson",
     "we can't identify your browser",
     "we can not identify your browser",
     "please enable javascript",

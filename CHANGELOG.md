@@ -24,6 +24,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- The extract fallback logged nothing when Tavily returned too little text, so InfoJobs looked as if it had never been tried. It now logs why it gave up. The browser-check detection also recognises InfoJobs' Spanish JavaScript-check page.
 - **Real CVs failed AI extraction** (`LLM_OUTPUT_INVALID` after the repair attempt): Gemini doesn't receive length limits, so long CVs produced fields over the limits and the whole profile was rejected. LLM output models now **trim** over-long text and lists (`ClampedModel`) while unknown keys, types and protected-characteristic checks stay strict. Validation failures now log field paths and error types only, never values, and a live test with a long two-page CV was added.
 - `python main.py` with a global Python crashed with `KeyError: 'asyncio:SelectorEventLoop'` (an older uvicorn). `main.py` now checks the key package versions against `requirements.txt` and stops with instructions to use the project virtualenv.
 - Running the local CI scripts **stopped the deployed API**: both compose files shared the project name `backend`, so tearing down the test database also took down the API. The files now use separate project names (`worthjob`, `worthjob-test`).

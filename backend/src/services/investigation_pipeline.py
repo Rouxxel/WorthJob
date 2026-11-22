@@ -251,6 +251,11 @@ async def _extract_fallback(job: JobOrm, reason: str) -> Optional[ExtractedJob]:
         if attempt + 1 < cfg["attempts"]:
             await asyncio.sleep(1)
     if not text or len(text) < cfg["min_chars"]:
+        log_handler.info(
+            "Extract fallback for %s: %s; asking for the description",
+            host,
+            f"too little text ({len(text)} chars)" if text else "no content returned",
+        )
         return None
     if looks_like_block_text(text):
         log_handler.info("Extract fallback for %s returned an access/browser-check page", host)
