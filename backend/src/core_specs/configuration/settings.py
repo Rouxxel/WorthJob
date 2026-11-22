@@ -243,15 +243,17 @@ def env_file_path() -> Optional[Path]:
     """
     Resolve which dotenv file to read.
 
-    ``ENV_FILE`` overrides the default ``backend/.env``; an empty ``ENV_FILE``
-    disables dotenv loading entirely (used by the test suite and CI).
+    ``ENV_FILE`` overrides the default ``backend/.env``. An empty value or
+    ``none`` disables dotenv loading entirely (used by the test suite and CI;
+    PowerShell cannot set an empty variable, so scripts there use ``none``).
 
     Returns:
         Path | None: The dotenv path, or None when disabled.
     """
     override = os.environ.get("ENV_FILE")
     if override is not None:
-        return Path(override) if override.strip() else None
+        disabled = override.strip().lower() in ("", "none")
+        return None if disabled else Path(override)
     return DEFAULT_ENV_FILE
 
 

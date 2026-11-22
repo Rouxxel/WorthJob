@@ -25,7 +25,7 @@ def test_defaults_are_safe(settings_env):
 
 @pytest.mark.parametrize(
     "secret",
-    [None, "", "too-short-secret", "12d2fd23-e02a-4e53-bf60-2bbbcd5e4c47"],
+    [None, "", "too-short-secret", "11111111-2222-4333-8444-555555555555"],
     ids=["missing", "empty", "short", "uuid"],
 )
 def test_weak_or_missing_jwt_secret_is_rejected(settings_env, secret):
@@ -35,7 +35,7 @@ def test_weak_or_missing_jwt_secret_is_rejected(settings_env, secret):
 
 
 def test_error_messages_never_contain_secret_values(settings_env):
-    leaked = "12d2fd23-e02a-4e53-bf60-2bbbcd5e4c47"
+    leaked = "11111111-2222-4333-8444-555555555555"
     with pytest.raises(SettingsError) as error:
         settings_env(JWT_SECRET=leaked, LLM_PROVIDER="gemini", GEMINI_API_KEY=None)
     message = str(error.value)
@@ -126,7 +126,7 @@ def test_derived_urls_and_lists(settings_env):
 
 
 def test_database_url_optional(settings_env):
-    settings = settings_env(DATABASE_URL=None)
+    settings = settings_env(DATABASE_URL=None, MIGRATIONS_DATABASE_URL=None)
     assert settings.sqlalchemy_database_url is None
     assert settings.sqlalchemy_migrations_url is None
 
@@ -139,6 +139,8 @@ def test_version_comes_from_repository_version_file():
 
 def test_env_file_path_rules(monkeypatch, tmp_path):
     monkeypatch.setenv("ENV_FILE", "")
+    assert settings_module.env_file_path() is None
+    monkeypatch.setenv("ENV_FILE", "None")
     assert settings_module.env_file_path() is None
     custom = tmp_path / "custom.env"
     monkeypatch.setenv("ENV_FILE", str(custom))

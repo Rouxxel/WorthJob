@@ -2,7 +2,7 @@
 
 Manifest V3 **side panel**: the main WorthJob interface. Clicking the toolbar icon opens the panel, which stays open while you browse. Vanilla HTML, CSS and ES modules; no build step and no npm runtime dependencies.
 
-> Phase 0: WorthJob shell and a connection diagnostic (`GET /health`). Sign-in, URL analysis, reports, onboarding and settings arrive in Phases 1–9 ([plan](../documentation/IMPLEMENTATION_PLAN.md)).
+> Phase 1: sign in / create account, signed-in view, sign out, and a connection diagnostic. URL analysis, reports, onboarding and settings arrive in Phases 2–9 ([plan](../documentation/IMPLEMENTATION_PLAN.md)).
 
 ## Load it
 
@@ -21,7 +21,8 @@ extension/
 ├── lib/
 │   ├── config.js            backend base URL (default + chrome.storage override), storage keys
 │   ├── storage.js           promise wrapper around chrome.storage.local
-│   └── api.js               fetch client: base URL, Bearer token, timeout, ApiError mapping
+│   ├── api.js               fetch client: base URL, Bearer token, timeout, ApiError mapping
+│   └── auth.js              sign-in state: login/register/logout, token expiry, cached user
 ├── assets/                  icons 16/32/48/128
 ├── tests/                   node:test unit tests (chrome.* mocked in tests/mocks/chrome.js)
 ├── scripts/
@@ -53,6 +54,9 @@ The URL must also be allowed by `host_permissions`.
 | Storage key | Meaning |
 |---|---|
 | `backendBaseUrl` | Optional backend override (development) |
+| `authToken` | Access token (removed on sign-out, expiry or any 401) |
+| `authExpiresAt` | Token expiry (ms since epoch) |
+| `authUser` | Cached copy of `GET /users/me` |
 
 ## Rules
 

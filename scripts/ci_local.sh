@@ -30,16 +30,16 @@ step() { echo; echo "==> $1"; }
 step "Backend lint (ruff, pylint)"
 (cd backend && "$PY" -m ruff check . && "$PY" -m ruff format --check . && "$PY" -m pylint main.py src)
 
-step "Backend unit tests + coverage gate"
-(cd backend && "$PY" -m pytest -m unit --cov -q)
+step "Backend unit tests"
+(cd backend && "$PY" -m pytest -m unit -q)
 
 if [ "$SKIP_INTEGRATION" -eq 0 ]; then
   step "Start throwaway test database"
   docker compose -f backend/docker-compose.test.yml up -d --wait
   trap 'docker compose -f backend/docker-compose.test.yml down >/dev/null 2>&1 || true' EXIT
 
-  step "Backend integration tests"
-  (cd backend && TEST_DATABASE_URL="$TEST_URL" "$PY" -m pytest -m integration -q)
+  step "Backend unit + integration tests with coverage gate"
+  (cd backend && TEST_DATABASE_URL="$TEST_URL" "$PY" -m pytest -m "unit or integration" --cov -q)
 
   step "Migrations: upgrade / downgrade / upgrade"
   (cd backend && export MIGRATIONS_DATABASE_URL="$TEST_URL" && "$PY" -m alembic upgrade head && "$PY" -m alembic downgrade base && "$PY" -m alembic upgrade head)

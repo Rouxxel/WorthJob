@@ -40,6 +40,9 @@ from src.resources.db.engine import dispose_engine
 # Endpoints imports
 from src.api_endpoints.health_endpoint import router as health_router
 from src.api_endpoints.root_endpoint import router as root_router
+from src.api_endpoints.routers.auth.login import router as auth_login_router
+from src.api_endpoints.routers.auth.register import router as auth_register_router
+from src.api_endpoints.routers.users.get_me import router as users_me_router
 
 # psycopg's async mode cannot run on Windows' default ProactorEventLoop
 if sys.platform == "win32":
@@ -101,6 +104,9 @@ def create_app() -> FastAPI:
     # Routers
     application.include_router(root_router)
     application.include_router(health_router)
+    application.include_router(auth_register_router)
+    application.include_router(auth_login_router)
+    application.include_router(users_me_router)
     return application
 
 

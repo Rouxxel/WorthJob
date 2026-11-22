@@ -13,7 +13,7 @@ Decision: ADR-013. Specification: plan §4.8.
 
 | Workflow | Trigger | Jobs | Required? |
 |---|---|---|---|
-| `ci-backend.yml` | push to `main`, PRs touching `backend/`, `migrations/`, `scripts/`, `VERSION` | **lint** (ruff check + format, pylint ≥ 9.0) · **unit** (pytest + 80% coverage, `coverage.xml` artifact) · **integration** (Postgres service) · **migrations-sql** (Alembic up/down/up, exported SQL in sync, SQL only in `migrations/`, SQL-built schema equals Alembic schema, RLS on every table, nothing in `public`, seeds apply) · **docker** (build from repo root, no `.env` in image, `/health` smoke test) · **hygiene** (no template leftovers) | Yes |
+| `ci-backend.yml` | push to `main`, PRs touching `backend/`, `migrations/`, `scripts/`, `VERSION` | **lint** (ruff check + format, pylint ≥ 9.0) · **unit** (fast, no gate) · **integration** (Postgres service; unit + integration with the 80% coverage gate, `coverage.xml` artifact) · **migrations-sql** (Alembic up/down/up, exported SQL in sync, SQL only in `migrations/`, SQL-built schema equals Alembic schema, RLS on every table, nothing in `public`, seeds apply) · **docker** (build from repo root, no `.env` in image, `/health` smoke test) · **hygiene** (no template leftovers) | Yes |
 | `ci-extension.yml` | push/PRs touching `extension/`, `VERSION` | Template hygiene, `npm run check` (MV3, permissions, CSP, version = `VERSION`), `npm test`, `npm run package` (zip artifact) | Yes |
 | `ci-docs.yml` | push/PRs touching `*.md` | `markdownlint-cli2@0.24.1`, `scripts/check_md_links.mjs` | Yes |
 | `security.yml` | every PR, push to `main`, weekly | **secret-scan** (gitleaks 8.30.1, full history, redacted) · dependency-audit (`pip-audit`) · CodeQL (Python, JS) | Secret scan: yes. Others: advisory. |
@@ -42,7 +42,7 @@ Workflow files themselves can be linted with `docker run --rm -v "${PWD}:/repo" 
 | Failing job | Usually means | Fix locally with |
 |---|---|---|
 | lint | Style or lint issue | `ruff format .` then `ruff check --fix .` |
-| unit (coverage) | New code without tests | `pytest -m unit --cov` and read the "Missing" column |
+| integration (coverage) | New code without tests | `pytest -m "unit or integration" --cov` (test DB running) and read the "Missing" column |
 | migrations-sql "outdated" | Revision committed without its SQL, or SQL edited by hand | `python scripts/export_sql_migrations.py`, commit the result |
 | migrations-sql "Tables without RLS" | A new table lacks `ENABLE ROW LEVEL SECURITY` | Add it to the revision and re-export |
 | docker ".env in image" | `.dockerignore` regression | Restore the `**/.env` exclusions |

@@ -25,7 +25,23 @@ def test_loaders_work_from_any_working_directory(tmp_path, monkeypatch):
 
 def test_config_has_only_worthjob_endpoints():
     endpoints = config_module.config_loader["endpoints"]
-    assert set(endpoints) == {"root_directory_endpoint", "health_endpoint"}
+    assert set(endpoints) == {
+        "root_directory_endpoint",
+        "health_endpoint",
+        "auth_register",
+        "auth_login",
+        "users_me",
+    }
+
+
+@pytest.mark.parametrize("name", sorted(config_module.config_loader["endpoints"]))
+def test_every_endpoint_rate_limit_parses(name):
+    """slowapi silently ignores limits it cannot parse (the original "5/m" values did nothing)."""
+    from limits import parse  # pylint: disable=import-outside-toplevel
+
+    cfg = config_module.config_loader["endpoints"][name]
+    item = parse(f"{cfg['request_limit']}/{cfg['unit_of_time_for_limit']}")
+    assert item.amount == cfg["request_limit"]
 
 
 @pytest.mark.parametrize("module", [config_module, data_module])

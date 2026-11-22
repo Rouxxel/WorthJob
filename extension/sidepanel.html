@@ -9,16 +9,45 @@
 <body>
   <header class="header">
     <img src="assets/icon-48.png" alt="" class="header-logo" width="32" height="32">
-    <div>
+    <div class="header-text">
       <h1 class="title">WorthJob</h1>
       <p class="tagline">Know if a job is worth your time.</p>
     </div>
+    <button type="button" id="logoutBtn" class="btn btn-link" hidden>Sign out</button>
   </header>
 
   <main class="main">
-    <section class="card">
-      <h2 class="card-title">Getting ready</h2>
-      <p class="muted">Sign-in and job analysis are on the way. For now you can check that the WorthJob server is reachable.</p>
+    <!-- Signed-out view -->
+    <section id="authView" class="card" hidden>
+      <div class="tabs" role="tablist">
+        <button type="button" id="tabLogin" class="tab active" role="tab" aria-selected="true">Sign in</button>
+        <button type="button" id="tabRegister" class="tab" role="tab" aria-selected="false">Create account</button>
+      </div>
+
+      <form id="authForm" class="form" novalidate>
+        <label class="field" id="nameField" hidden>
+          <span>Name <span class="muted">(optional)</span></span>
+          <input type="text" id="displayName" autocomplete="name" maxlength="120">
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input type="email" id="email" autocomplete="email" required maxlength="254">
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="password" autocomplete="current-password" required maxlength="128">
+        </label>
+        <p id="passwordHint" class="muted small" hidden>At least 8 characters with upper- and lower-case letters, a digit and a symbol.</p>
+        <button type="submit" id="authSubmit" class="btn btn-primary">Sign in</button>
+        <p id="authStatus" class="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <!-- Signed-in view -->
+    <section id="homeView" class="card" hidden>
+      <h2 class="card-title">Hi <span id="userName"></span></h2>
+      <p class="muted small" id="userEmail"></p>
+      <p class="muted">Job analysis arrives in the next update. You'll paste a job advertisement URL here and get a trust, fit and alignment report.</p>
     </section>
 
     <details class="diagnostics">

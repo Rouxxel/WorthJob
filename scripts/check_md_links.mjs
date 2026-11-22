@@ -21,7 +21,8 @@ function walk(dir) {
 
 const broken = [];
 for (const file of walk(repoRoot)) {
-  const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '');
+  // Ignore fenced code blocks and inline code spans (they are not links)
+  const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
   for (const match of text.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
     const target = match[1];
     if (/^(https?:|mailto:|#)/i.test(target)) continue;

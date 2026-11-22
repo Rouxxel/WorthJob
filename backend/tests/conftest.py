@@ -75,6 +75,14 @@ def _block_network_for_unit_tests(request, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", guarded_connect)
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """Rate-limit counters are in memory; reset them so tests stay independent."""
+    from src.utils.limiter import limiter  # pylint: disable=import-outside-toplevel
+
+    limiter.reset()
+
+
 @pytest.fixture
 def settings_env(monkeypatch):
     """

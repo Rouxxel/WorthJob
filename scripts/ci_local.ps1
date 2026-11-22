@@ -9,7 +9,8 @@ Set-Location $Root
 $Py = Join-Path $Root "backend\.venv\Scripts\python.exe"
 if (-not (Test-Path $Py)) { throw "backend\.venv not found. Run backend\start.bat (or see documentation\DEVELOPMENT.md)." }
 
-$env:ENV_FILE = ""; $env:APP_ENV = "test"; $env:LLM_PROVIDER = "fake"
+# PowerShell deletes variables set to "", so use the explicit "none" sentinel
+$env:ENV_FILE = "none"; $env:APP_ENV = "test"; $env:LLM_PROVIDER = "fake"
 $env:RESEARCH_PROVIDER = "fake"; $env:STORAGE_BACKEND = "local"
 $env:JWT_SECRET = & $Py -c "import secrets; print(secrets.token_urlsafe(48))"
 $TestUrl = "postgresql+psycopg://postgres:worthjob_test@127.0.0.1:54329/postgres"
@@ -24,17 +25,17 @@ try {
     Run { & $Py -m ruff format --check . }
     Run { & $Py -m pylint main.py src }
 
-    Step "Backend unit tests + coverage gate"
-    Run { & $Py -m pytest -m unit --cov -q }
+    Step "Backend unit tests"
+    Run { & $Py -m pytest -m unit -q }
     Pop-Location
 
     if (-not $SkipIntegration) {
         Step "Start throwaway test database"
         Run { docker compose -f backend/docker-compose.test.yml up -d --wait }
         Push-Location backend
-        Step "Backend integration tests"
+        Step "Backend unit + integration tests with coverage gate"
         $env:TEST_DATABASE_URL = $TestUrl
-        Run { & $Py -m pytest -m integration -q }
+        Run { & $Py -m pytest -m "unit or integration" --cov -q }
         Step "Migrations: upgrade / downgrade / upgrade"
         $env:MIGRATIONS_DATABASE_URL = $TestUrl
         Run { & $Py -m alembic upgrade head }

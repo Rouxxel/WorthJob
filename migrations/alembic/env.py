@@ -35,6 +35,7 @@ from sqlalchemy import create_engine, pool, text
 #Other files imports
 from src.core_specs.configuration.settings import get_settings
 from src.resources.db.base import Base
+import src.resources.db.orm  # noqa: F401  (registers every table on Base.metadata)
 
 """VARIABLES-----------------------------------------------------------"""
 settings = get_settings()

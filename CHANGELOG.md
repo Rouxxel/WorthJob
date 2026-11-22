@@ -4,6 +4,30 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - Database, authentication and users (Phase 1)
+
+### Added
+
+- ORM models for all 12 MVP tables in the `worthjob` schema, with named CHECK constraints, cascading ownership and JSONB defaults (`backend/src/resources/db/orm/`).
+- Alembic revision `0001_initial_schema` with RLS enabled on every table, including `alembic_version`, exported to `migrations/0001_initial_schema.up.sql` / `.down.sql`; synthetic seed `migrations/seeds/0001_dev_test_accounts.sql` (accounts that cannot sign in).
+- Argon2id password hashing and HS256 access tokens (`src/utils/security.py`); `UserScopedRepository` enforcing per-user access; analytics service with an event allowlist that never breaks requests.
+- `POST /auth/register`, `POST /auth/login` (generic failures, dummy-hash timing, 5-failure/15-minute lockout), `GET /users/me`; `get_db`, `get_current_user`, `require_admin` dependencies; per-user rate-limit key (T5).
+- Extension: `lib/auth.js` (token in `chrome.storage.local`, expiry handling), sign-in / create-account / signed-in views, sign-out, automatic sign-out on 401.
+- Docs: `DATA_MODEL.md`, `API.md`, `SECURITY_PRIVACY.md`.
+
+### Fixed
+
+- **Rate limits never applied:** `"5/m"`-style limits from the template are not valid for the `limits` library, and slowapi skipped them silently. All limits now use `"minute"`, and a test parses every configured limit.
+- Code coverage now traces greenlets (SQLAlchemy async), so database code paths are counted.
+- `scripts/ci_local.ps1` could read the developer's real `backend/.env`, because PowerShell deletes variables set to `""`. `ENV_FILE=none` now also disables dotenv loading, and the script uses it.
+- The Markdown link checker ignores inline code spans.
+
+### Changed
+
+- CI enforces the 80% coverage gate on the combined unit + integration run; the unit job gives fast feedback without a gate.
+- `TEST_ACCOUNT_DOMAINS` defaults to `example.com` (email validation rejects special-use domains such as `.local`).
+- Version 0.2.0 (`VERSION`, extension manifest and package).
+
 ## [0.1.0] - Foundation (Phase 0)
 
 ### Added

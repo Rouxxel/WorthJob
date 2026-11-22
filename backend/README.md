@@ -2,7 +2,7 @@
 
 FastAPI service behind the WorthJob Chrome extension. It handles authentication, investigation orchestration, the Trust / Candidate Fit / Personal Alignment engines, and reports. Data lives in **Supabase** (PostgreSQL schema `worthjob`; CVs in a private Storage bucket from Phase 6).
 
-> Phase 0: settings, health check, error model, CORS, rate limiting, database engine, test harness. Endpoints for auth, profile, CV and investigations arrive in Phases 1–9 ([plan](../documentation/IMPLEMENTATION_PLAN.md)).
+> Phases 0–1: settings, health check, error model, CORS, rate limiting, the database schema (ORM + Alembic `0001`) and accounts (register, login, current user). Profile, CV and investigation endpoints arrive in Phases 2–9 ([plan](../documentation/IMPLEMENTATION_PLAN.md)).
 
 ## Quick start
 
@@ -31,9 +31,12 @@ backend/
 │   ├── api_endpoints/             root_endpoint.py, health_endpoint.py, routers/<group>/<endpoint>.py
 │   ├── core_specs/configuration/  config_file.json + config_loader.py, settings.py (env + secrets)
 │   ├── core_specs/data/           general_data.json + data_loader.py
-│   ├── resources/db/              engine.py (async engine, health check), base.py (DeclarativeBase)
+│   ├── api_endpoints/routers/     auth/register.py, auth/login.py, users/get_me.py; dependencies.py
+│   ├── models/                    Pydantic schemas (user_models, auth_models)
+│   ├── services/                  auth_service, analytics_service
+│   ├── resources/db/              engine.py, base.py, orm/ (tables), repositories/ (user-scoped access)
 │   ├── resources/cache/           optional Redis client and cache helpers
-│   └── utils/                     custom_logger, limiter, request_limiter, errors, validators, secure_file_io
+│   └── utils/                     custom_logger, limiter (+ per-user key), request_limiter, errors, security, validators, secure_file_io
 └── tests/                         unit/ (no network, no DB) · integration/ (test DB)
 ```
 
@@ -43,7 +46,12 @@ backend/
 |---|---|---|
 | `GET` | `/` | Liveness message |
 | `GET` | `/health` | `{status, db, redis, version}`; `db` is `ok` / `unavailable` / `not_configured` |
+| `POST` | `/auth/register` | Create an account, returns an access token |
+| `POST` | `/auth/login` | Sign in, returns an access token |
+| `GET` | `/users/me` | Current user and onboarding state (Bearer token) |
 | `GET` | `/docs`, `/redoc`, `/openapi.json` | Interactive API documentation |
+
+Full reference: [API.md](../documentation/API.md).
 
 All errors use `{"error_code": "...", "message": "..."}`.
 

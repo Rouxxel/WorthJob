@@ -32,6 +32,8 @@ filterwarnings = [
 source = ["src", "main"]
 branch = true
 omit = ["src/utils/pycache_n_logs_deleter.py"]
+# SQLAlchemy async runs code inside greenlets; trace them so DB paths are counted
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 fail_under = 80

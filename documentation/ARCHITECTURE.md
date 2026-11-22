@@ -1,6 +1,6 @@
 # WorthJob — Architecture
 
-**Version:** 1 (Phase 0). Updated in Phases 2, 4 and 8 (plan §5.1).
+**Version:** 1.1 (Phase 1). Updated in Phases 2, 4 and 8 (plan §5.1).
 
 ## 1. Components
 
@@ -72,6 +72,25 @@ sequenceDiagram
 ```
 
 The full investigation pipeline (PRD §14) and its state machine are specified in plan §4.2 and added to this document in Phase 2.
+
+## 3b. Authentication flow (Phase 1)
+
+```mermaid
+sequenceDiagram
+  participant SP as Side panel (lib/auth.js)
+  participant API as FastAPI
+  participant DB as Supabase Postgres
+  SP->>API: POST /auth/login {email, password}
+  API->>DB: SELECT user by lower(email)
+  API->>API: Argon2id verify (dummy hash if unknown), lockout check
+  API-->>SP: {access_token (HS256 JWT, 24 h), user}
+  SP->>SP: store token + expiry + user in chrome.storage.local
+  SP->>API: GET /users/me (Authorization: Bearer)
+  API->>API: verify JWT (alg, iss, typ, exp), load active user
+  API-->>SP: user + onboarding; any 401 means local sign-out
+```
+
+Layers: router (one endpoint per file) → service (`auth_service`) → repositories (`UserRepository`; `UserScopedRepository` for user-owned tables) → ORM (`src/resources/db/orm/`). Details: [SECURITY_PRIVACY.md](SECURITY_PRIVACY.md), [DATA_MODEL.md](DATA_MODEL.md), [API.md](API.md).
 
 ## 4. Configuration
 

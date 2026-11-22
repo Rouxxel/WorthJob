@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.3 (Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phase 0 done; Phase 1 next (awaiting approval).
+**Version:** 1.4 (Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–1 done; Phase 2 next (awaiting approval).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -707,7 +707,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | Phase | Name | Priority | PRD hackathon slot (§22) | Outcome | Status |
 |---|---|---|---|---|---|
 | 0 | Foundation and repository setup | P0 | 0–3 h | Clean backend and extension scaffolds, CI/CD workflows, test harness, local deployment script, docs skeleton, ADRs | **Done** (2026-11-22) |
-| 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me | Not started |
+| 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me | **Done** (2026-11-22) |
 | 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end | Not started |
 | 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | Not started |
 | 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | Not started |
@@ -841,6 +841,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 1 — Database, Authentication and Users
 
+> **Status: Done (2026-11-22).** All exit criteria are met on the local stack and the throwaway test database. Applying `0001` to your Supabase project waits for the corrected `backend/.env` (Phase 0 owner actions). Completion notes are at the end of this phase.
+
 **Goal:** Persistent storage and secure accounts.
 **PRD:** §4.1 Step 1, §5.2, §15.4, §16 (Authentication), §17, §21.1.
 
@@ -882,6 +884,32 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 - A user can register, log in and see their identity in the side panel; the token persists across panel reopen (PRD §21.1).
 - Migrations apply cleanly to an empty database in CI, both through Alembic and through the exported `migrations/*.sql` files, and the two give the same schema.
+
+
+### Completion notes (Phase 1)
+
+**Delivered:**
+
+- **Schema:** 12 ORM tables (`backend/src/resources/db/orm/`). Alembic `0001_initial_schema` with named CHECK constraints, cascading ownership and **RLS on all 13 tables** (including `alembic_version`), exported to `migrations/0001_initial_schema.up.sql` / `.down.sql`. Synthetic seed accounts that cannot sign in.
+  - Verified: up/down/up, `alembic check` (no drift), the SQL-built schema is identical to the Alembic-built one, and the seed is idempotent.
+- **Backend:**
+  - Argon2id hashing and HS256 JWTs (`iss`, `typ`, `jti`; `alg=none` rejected).
+  - `UserScopedRepository`, plus an analytics service that never breaks requests.
+  - `POST /auth/register`, `POST /auth/login` (generic 401, dummy-hash timing, 5 failures → 15-minute lockout), `GET /users/me`; `get_db`, `get_current_user`, `require_admin`; per-user rate-limit key (T5).
+- **Extension:** `lib/auth.js` and sign-in / create-account / signed-in views. Sign-out happens on expiry or any 401.
+- **Tests:** 97 unit + 17 integration tests (96% combined coverage, now the CI gate) and 21 extension tests. End to end over HTTP against a real server: register → login → `/users/me`, generic failures, 409 duplicates, CORS preflight from an extension origin. Server logs contain no personal data.
+- **Docs:** `DATA_MODEL.md`, `API.md`, `SECURITY_PRIVACY.md`; ARCHITECTURE, TESTING, CI_CD, DEVELOPMENT and the READMEs updated; CHANGELOG 0.2.0.
+
+**Findings that changed the plan or docs:**
+
+1. **Rate limits had never worked:** the template's `"5/m"` strings aren't valid for the `limits` library, and slowapi ignored them silently. Every limit now uses `"minute"`, and a unit test parses every configured limit.
+2. SQLAlchemy async runs code in greenlets, so coverage now traces greenlets, and the 80% gate moved to the combined unit + integration run (CI and `ci_local`).
+3. Email validation rejects special-use domains (`.local`, `.test`), so `TEST_ACCOUNT_DOMAINS` defaults to `example.com`.
+4. GNU grep needs `^[\\](un)?restrict` (not `^\\(un)?restrict`) to drop `pg_dump`'s random `\restrict` lines in the SQL-vs-Alembic schema comparison (fixed in `ci-backend.yml`).
+5. PowerShell deletes environment variables set to `""`, so `ENV_FILE=""` didn't disable `.env` in `ci_local.ps1` (it fell back to the real `backend/.env`; it failed safely on validation, and no Supabase connection was made). `ENV_FILE=none` is now an explicit off switch, used by the PowerShell script.
+6. uvicorn's access log records client IPs and paths. Acceptable locally; reviewed in Phase 10 (`SECURITY_PRIVACY.md` §4).
+
+**Owner actions:** the Phase 0 list still applies. Once `backend/.env` is corrected, run `cd backend && alembic upgrade head` (or `scripts/deploy_local.ps1`) to create the schema in Supabase, and confirm `/health` shows `db: ok`.
 
 ---
 

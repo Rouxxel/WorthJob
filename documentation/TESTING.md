@@ -6,8 +6,8 @@ Strategy and gates: plan §4.9. This guide explains how to run and write tests.
 
 | Layer | Location | Marker / runner | Database | Network | In CI |
 |---|---|---|---|---|---|
-| Backend unit | `backend/tests/unit/` | `pytest -m unit` | none (mocked) | **blocked** (loopback only) | every push/PR |
-| Backend integration | `backend/tests/integration/` | `pytest -m integration` | throwaway `supabase/postgres` container | local only | every push/PR |
+| Backend unit | `backend/tests/unit/` | `pytest -m unit` | none (mocked) | **blocked** (loopback only) | every push/PR (fast, no gate) |
+| Backend integration | `backend/tests/integration/` | `pytest -m integration` | throwaway `supabase/postgres` container, migrated with the real Alembic revisions | local only | every push/PR (with unit tests, **coverage gate**) |
 | Extension unit | `extension/tests/*.test.mjs` | `npm test` (`node:test`) | — | mocked `fetch` | every push/PR |
 | Evaluation | `backend/tests/eval/` (Phase 5) | `pytest -m eval` | — | none (recorded outputs) | nightly / manual |
 | Live (optional) | `backend/tests/live/` | `pytest -m live` | your Supabase project | real Gemini/Tavily | **never** |
@@ -19,12 +19,12 @@ The default `pytest` run is `not live and not eval`, i.e. unit plus integration.
 
 ```bash
 cd backend
-pytest -m unit --cov                                    # coverage gate: 80% overall
+pytest -m unit                                          # fast, no database
 
 docker compose -f docker-compose.test.yml up -d --wait  # throwaway DB on 127.0.0.1:54329
 # PowerShell: $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:worthjob_test@127.0.0.1:54329/postgres"
 # bash:       export TEST_DATABASE_URL=postgresql+psycopg://postgres:worthjob_test@127.0.0.1:54329/postgres
-pytest -m integration
+pytest -m "unit or integration" --cov                  # what CI gates (80%)
 docker compose -f docker-compose.test.yml down          # data lives in tmpfs and is discarded
 
 cd ../extension && npm test
@@ -34,7 +34,7 @@ Or run everything CI runs: `scripts\ci_local.ps1` / `scripts/ci_local.sh`.
 
 ## 3. Safety rules (enforced by `backend/tests/conftest.py`)
 
-- `ENV_FILE=""`: **`backend/.env` is never read**, so tests can't reach your Supabase project or spend API quota.
+- `ENV_FILE=""` (or `ENV_FILE=none`, required in PowerShell, which deletes empty variables): **`backend/.env` is never read**, so tests can't reach your Supabase project or spend API quota.
 - `SUPABASE_*`, `GEMINI_*`, `TAVILY_*`, `APIFY_*`, `REDDIT_*`, `DATABASE_URL` and `MIGRATIONS_DATABASE_URL` are removed from the environment. Providers are forced to `fake`, storage to `local`, and Redis is off.
 - A random `JWT_SECRET` is generated for each run.
 - Tests marked `unit` that try to open a non-loopback socket fail immediately.
@@ -49,6 +49,8 @@ Or run everything CI runs: `scripts\ci_local.ps1` / `scripts/ci_local.sh`.
   - `settings_env(**vars)`: change env vars and rebuild settings for one test.
   - `storage_root`: a temporary private folder.
   - `db_app`: app wired to the test database; integration only.
+  - `api` (integration): async HTTP client for an app on the **migrated** test database. The whole schema is rebuilt with `alembic upgrade head` once per session, and every table is truncated after each test (`clean_db`).
+  - `run_sql(url, sql)` (integration): run SQL directly, for example to assert stored rows or move a lockout into the past.
 - Async tests just use `async def` (`asyncio_mode = auto`). For DB integration tests, use `httpx.AsyncClient(transport=httpx.ASGITransport(app=...))` so the engine and the request share one event loop.
 - Fixtures must be **synthetic**: no real CVs, names, emails or phone numbers. Trim saved job-ad HTML to what the test needs.
 - Mock external HTTP with `respx` (Phase 3+). Freeze time with `freezegun` for listing-age or token-expiry logic.
@@ -58,10 +60,12 @@ Or run everything CI runs: `scripts\ci_local.ps1` / `scripts/ci_local.sh`.
 
 | Scope | Gate | Enforced |
 |---|---|---|
-| `backend/src` + `main.py` overall | ≥ 80% | `[tool.coverage.report] fail_under = 80` |
+| `backend/src` + `main.py` overall, **unit + integration run** | ≥ 80% | `[tool.coverage.report] fail_under = 80`; greenlets are traced (`concurrency = ["greenlet", "thread"]`) so async SQLAlchemy paths count |
 | `services/retrieval/url_guard.py`, `services/engines/`, `recommendation_service.py` | ≥ 90% | Added with those modules (Phases 3, 5, 7, 8) |
 
 Phase 0 baseline: 71 unit tests, 94% coverage; 3 integration tests; 15 extension tests.
+
+Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tests.
 
 ## 6. Manual QA checklist (before tagging a release)
 
@@ -69,5 +73,7 @@ Phase 0 baseline: 71 unit tests, 94% coverage; 3 integration tests; 15 extension
 - [ ] The extension loads unpacked without errors (`chrome://extensions`, then check the service worker console).
 - [ ] The side panel opens from the toolbar icon. **Connection diagnostics** shows the right server URL and "Connected · database ok".
 - [ ] With the API stopped, diagnostics shows "Could not reach the WorthJob server".
+- [ ] Create an account in the side panel, close and reopen it (still signed in), sign out, and sign in again.
+- [ ] A wrong password shows the generic error; after 5 failures even the right password fails for 15 minutes.
 - [ ] No secrets appear in the browser console, API logs or `docker logs`.
 - Later phases add steps: login, analyze, report, onboarding, deletion.

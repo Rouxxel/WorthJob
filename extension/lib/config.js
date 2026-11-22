@@ -17,6 +17,9 @@ export const DEFAULT_BACKEND_BASE_URL = 'http://localhost:8000';
 /** Keys used in chrome.storage.local (documented in documentation/EXTENSION.md). */
 export const STORAGE_KEYS = Object.freeze({
   backendBaseUrl: 'backendBaseUrl',
+  authToken: 'authToken',
+  authExpiresAt: 'authExpiresAt',
+  authUser: 'authUser',
 });
 
 /** Storage keys left behind by earlier builds that are removed on install/update. */

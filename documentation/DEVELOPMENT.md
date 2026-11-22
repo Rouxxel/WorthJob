@@ -80,10 +80,10 @@ See [AGENTS.md](../AGENTS.md#commands) for the full table. The most common ones:
 ```bash
 # backend/
 ruff check . && ruff format --check . && pylint main.py src
-pytest -m unit --cov
+pytest -m unit
 docker compose -f docker-compose.test.yml up -d --wait
 set TEST_DATABASE_URL=postgresql+psycopg://postgres:worthjob_test@127.0.0.1:54329/postgres   # PowerShell: $env:TEST_DATABASE_URL="..."
-pytest -m integration
+pytest -m "unit or integration" --cov
 
 # extension/
 npm test && npm run check
@@ -100,9 +100,9 @@ The database is the Supabase project, and all SQL lives in the root `migrations/
 
 ```bash
 cd backend
-alembic revision --autogenerate --rev-id 0001 -m "initial_schema"
+alembic upgrade head            # applies 0001_initial_schema (and later revisions) to MIGRATIONS_DATABASE_URL
+alembic revision --autogenerate --rev-id 0002 -m "<slug>"   # next schema change
 python ../scripts/export_sql_migrations.py
-alembic upgrade head            # applies to MIGRATIONS_DATABASE_URL
 ```
 
 ## 6. Configuration files
@@ -123,4 +123,5 @@ alembic upgrade head            # applies to MIGRATIONS_DATABASE_URL
 | `/health` shows `db: unavailable` | Check the password and host. From Docker or IPv4-only networks, use the **session pooler** string, not `db.<ref>.supabase.co`. |
 | Local Postgres connections take about 2 minutes on Windows | Use `127.0.0.1` instead of `localhost` |
 | `Psycopg cannot use the 'ProactorEventLoop'` | Run uvicorn with `--loop asyncio:SelectorEventLoop` |
+| Sign-in always says "Invalid email or password" | The account may be locked for 15 minutes after 5 failures; seed accounts can never sign in (register your own) |
 | Extension can't reach the API | Is the API running? Is the backend URL right (diagnostics shows it)? Does `host_permissions` match? |

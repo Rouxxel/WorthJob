@@ -1,0 +1,96 @@
+# WorthJob — Data model
+
+**Version:** 1 (Phase 1). Updated in Phases 6, 9 and 12 (plan §5.1).
+
+Database: the WorthJob **Supabase** PostgreSQL project (ADR-015). All tables live in the **`worthjob` schema** (never `public`) and have **Row Level Security enabled with no policies**, so the Supabase Data API (`anon`/`authenticated` roles) can't read them. Only the backend connects, as the database owner.
+
+Source of truth: ORM models in `backend/src/resources/db/orm/` and Alembic revisions in the root [`migrations/`](../migrations/README.md) folder (ADR-014).
+
+## 1. Entity-relationship diagram
+
+```mermaid
+erDiagram
+  users ||--|| user_profiles : has
+  users ||--o{ cv_documents : uploads
+  users ||--o{ candidate_profiles : has
+  cv_documents |o--o{ candidate_profiles : "extracted from"
+  users ||--|| user_preferences : has
+  users ||--o{ investigations : runs
+  jobs ||--o{ investigations : "investigated by"
+  investigations ||--o| risk_reports : "Trust Engine"
+  investigations ||--o| fit_assessments : "Fit Engine"
+  investigations ||--o| alignment_assessments : "Alignment Engine"
+  investigations ||--o{ evidence : cites
+  users |o--o{ analytics_events : emits
+```
+
+## 2. Conventions
+
+| Rule | Detail |
+|---|---|
+| Primary keys | `id UUID`, default `gen_random_uuid()` (database-generated) |
+| Timestamps | `created_at`, `updated_at` as `timestamptz`, default `now()` (`updated_at` refreshed by the ORM) |
+| Ownership | User-owned tables have `user_id → users.id ON DELETE CASCADE`; every repository query filters by it (`UserScopedRepository`) |
+| Enumerations | Stored as `varchar` with named `CHECK` constraints (for example `ck_investigations_status`) |
+| Flexible data | `JSONB` with `'{}'` / `'[]'` defaults |
+| Scores | `smallint` 0–100 (CHECK); `overall_score numeric(5,2)` |
+| Constraint names | Fixed naming convention (`pk_`, `fk_`, `uq_`, `ix_`, `ck_` + table/column), stable across environments |
+| Soft delete | `users.deleted_at`, `investigations.deleted_at`; soft-deleted users can't sign in or use tokens |
+
+## 3. Tables
+
+### 3.1 Accounts and career context
+
+| Table | Columns (besides id/timestamps) | Notes |
+|---|---|---|
+| `users` | `email` (unique, stored lower-case), `password_hash` (Argon2id), `is_admin`, `is_test_account`, `failed_login_count`, `locked_until`, `last_login_at`, `deleted_at` | `is_admin` from `ADMIN_EMAILS`; `is_test_account` from `TEST_ACCOUNT_DOMAINS` (excluded from metrics) |
+| `user_profiles` | `user_id` (unique), `display_name`, `career_goals`, `current_priorities` JSONB, `profile_updated_at` | Created empty on registration |
+| `cv_documents` | `user_id`, `storage_key`, `original_filename`, `size_bytes`, `sha256`, `uploaded_at`, `status` (`uploaded`/`parsed`/`failed`), `is_active` | The file lives in the private Supabase bucket, never in the database (Phase 6) |
+| `candidate_profiles` | `user_id`, `cv_document_id` (`SET NULL` on CV deletion), `data` JSONB, `user_reviewed_at`, `version` | Extracted, user-reviewed profile (Phase 6) |
+| `user_preferences` | `user_id` (unique), `data` JSONB, `completed_at`, `version` | Questionnaire answers (Phase 6); `completed_at` drives `onboarding.preferences_completed` |
+
+### 3.2 Jobs and investigations
+
+| Table | Columns | Notes |
+|---|---|---|
+| `jobs` | `normalized_url` (unique), `source_url`, `domain`, `title`, `company`, `location`, `employment_type`, `work_mode`, `salary` JSONB, `description_text`, `structured` JSONB, `retrieval_method` (`fetch`/`manual`/`apify`), `content_hash`, `retrieved_at` | Shared by all users who investigate the same URL (PRD §15.4) |
+| `investigations` | `user_id`, `job_id` (`RESTRICT`), `status`, `stage`, `progress_pct` (0–100), `error_code`, `error_message_public`, `candidate_profile_snapshot` JSONB, `preferences_snapshot` JSONB, `recommendation_label`, `overall_score`, `confidence`, `weights_used`, `engine_versions`, `prompt_versions`, `started_at`, `completed_at`, `deleted_at` | Status values from plan §4.2. **Snapshots are written once and never updated**, so editing preferences or replacing a CV doesn't change historical reports (PRD §5.3). |
+| `risk_reports` | `investigation_id` (unique), `scam_risk`, `ghost_job_risk`, `transparency`, `trust_score`, `confidence`, `critical_flags`, `findings`, `verification_steps` | Trust Engine (Phase 5). Risk scores: higher = more risk |
+| `fit_assessments` | `investigation_id` (unique), `status` (`available`/`limited`/`unavailable`), `fit_score`, `confidence`, `matching_skills`, `missing_or_unverified`, `relevant_experience`, `experience_gaps`, `explanation` | Candidate Fit (Phase 7) |
+| `alignment_assessments` | `investigation_id` (unique), `alignment_score`, `confidence`, `matches`, `conflicts`, `unknowns`, `dealbreakers`, `explanation` | Personal Alignment (Phase 7) |
+| `evidence` | `investigation_id`, `source_type` (`job_page`/`official_site`/`careers_page`/`search_result`/`community`), `url`, `title`, `publisher`, `published_at`, `retrieved_at`, `summary`, `reliability` (`official`/`independent`/`anecdotal`), `position` | Links plus concise summaries only, no bulk copies of content |
+
+Allowed values (CHECK constraints): `investigations.status` is one of `queued`, `fetching`, `extracting`, `researching`, `analyzing`, `scoring`, `completed`, `needs_manual_input`, `failed`. `recommendation_label` is one of `strong_opportunity`, `worth_considering`, `proceed_with_caution`, `low_priority`, `do_not_apply`. `confidence` is one of `low`, `medium`, `high`.
+
+### 3.3 Analytics
+
+| Table | Columns | Notes |
+|---|---|---|
+| `analytics_events` | `user_id` (nullable, cascade), `anonymous_install_id`, `event_name`, `properties` JSONB, `is_test`, `occurred_at` | Event names are allowlisted (`analytics_service.EVENT_NAMES`); properties are small, non-personal scalars |
+
+Deferred tables: `investigation_feedback` (Phase 9) and `community_sources` / `community_evidence` (Phase 12).
+
+## 4. JSONB shapes
+
+Shapes are validated by Pydantic before storage and specified in the phase that writes them:
+
+- `user_preferences.data`: PRD §15.4 example (illustrative, not defaults). Specified in Phase 6.
+- `candidate_profiles.data`: experience, skills (with `source: cv|user`), `explicitly_lacking_skills`, education, certifications, languages, projects, seniority, career direction. No protected characteristics. Phase 6.
+- Engine finding objects (`findings`, `matches`, …): plan §4.3 contract (`type`, `direction`, `severity`, `confidence`, `evidence_ids`). Phases 4–7.
+
+## 5. Migration history
+
+| Revision | SQL files | Purpose |
+|---|---|---|
+| `0001` initial_schema | `migrations/0001_initial_schema.up.sql` / `.down.sql` | All 12 MVP tables, the constraints and indexes above, and RLS on every table including `alembic_version` |
+
+Seeds: `migrations/seeds/0001_dev_test_accounts.sql` adds two synthetic test accounts (`seed.admin@test.local`, `seed.user@test.local`) whose password hash is a disabled placeholder, so they can't sign in.
+
+## 6. Retention and deletion
+
+| Data | Rule (implemented in Phase 9) |
+|---|---|
+| Account deletion | Cascades to the profile, CVs (rows and storage objects), preferences, investigations, assessments, evidence and events |
+| Report deletion | Soft delete, then a hard purge of the investigation, its assessments, evidence and snapshots |
+| Failed investigations | Purged after 30 days |
+| Logs | Rotated after 14 days; never contain CV text, emails, tokens or passwords |

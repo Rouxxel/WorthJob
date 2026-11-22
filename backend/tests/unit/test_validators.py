@@ -66,7 +66,7 @@ def test_strong_password_passes():
 def test_token_and_uuid_formats():
     validators.validate_access_token_format("aaa.bbb.ccc")
     validators.validate_refresh_token_format("abcdef123456")
-    validators.validate_uuid_format("12d2fd23-e02a-4e53-bf60-2bbbcd5e4c47")
+    validators.validate_uuid_format("11111111-2222-4333-8444-555555555555")
     for func, value in [
         (validators.validate_access_token_format, "not-a-jwt"),
         (validators.validate_refresh_token_format, "short"),
