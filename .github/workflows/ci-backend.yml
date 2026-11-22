@@ -176,7 +176,8 @@ jobs:
           docker run --rm --entrypoint python -e ENV_FILE=none -e APP_ENV=test -e LLM_PROVIDER=fake -e RESEARCH_PROVIDER=fake -e STORAGE_BACKEND=local -e REDIS_ENABLED=false -e "JWT_SECRET=$SECRET" worthjob-api:ci -c "import main"
       - name: Image contains no .env file (T12)
         run: |
-          found="$(docker run --rm --entrypoint sh worthjob-api:ci -c 'find / -xdev -name ".env" -not -path "/proc/*" 2>/dev/null')"
+          # Scan as root so no directory is skipped; find exits 1 on unreadable paths, so only a hit fails the step
+          found="$(docker run --rm --user root --entrypoint sh worthjob-api:ci -c 'find / -xdev -name ".env" -not -path "/proc/*" 2>/dev/null; true')"
           [ -z "$found" ] || { echo "Found .env in image: $found"; exit 1; }
       - name: Container smoke test (GET /health)
         run: |

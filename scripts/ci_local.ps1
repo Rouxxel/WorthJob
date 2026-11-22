@@ -76,7 +76,7 @@ try {
         Step "Docker image smoke test (app imports with runtime dependencies only)"
         $smokeSecret = & $Py -c "import secrets; print(secrets.token_urlsafe(48))"
         Run { docker run --rm --entrypoint python -e ENV_FILE=none -e APP_ENV=test -e LLM_PROVIDER=fake -e RESEARCH_PROVIDER=fake -e STORAGE_BACKEND=local -e REDIS_ENABLED=false -e "JWT_SECRET=$smokeSecret" worthjob-api:ci-local -c "import main" }
-        $found = docker run --rm --entrypoint sh worthjob-api:ci-local -c 'find / -xdev -name ".env" -not -path "/proc/*" 2>/dev/null'
+        $found = docker run --rm --user root --entrypoint sh worthjob-api:ci-local -c 'find / -xdev -name ".env" -not -path "/proc/*" 2>/dev/null; true'
         if ($found) { throw "Found .env in image: $found" }
     }
 
