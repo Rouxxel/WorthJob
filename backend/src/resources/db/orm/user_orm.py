@@ -52,12 +52,17 @@ class UserOrm(IdMixin, TimestampMixin, Base):
     """WorthJob account. ``email`` is stored normalized to lower case."""
 
     __tablename__ = "users"
-    __table_args__ = (Index("uq_users_email", "email", unique=True),)
+    __table_args__ = (
+        Index("uq_users_email", "email", unique=True),
+        CheckConstraint("plan IN ('free', 'plus')", name="plan"),
+    )
 
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
     is_test_account: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    # Subscription plan: free (daily limit) or plus (unlimited). Set manually until payments exist.
+    plan: Mapped[str] = mapped_column(String(10), nullable=False, server_default="free")
     failed_login_count: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("0")
     )

@@ -60,6 +60,28 @@ class OnboardingState(BaseModel):
     preferences_completed: bool = Field(..., description="Core questionnaire sections completed.")
 
 
+class PlanState(BaseModel):
+    """The user's plan and today's analysis usage."""
+
+    id: str = Field(..., description="Plan id: 'free' or 'plus'.")
+    label: str = Field(..., description="Plan name shown to the user.")
+    daily_limit: Optional[int] = Field(
+        default=None, description="Analyses per UTC day; null = unlimited."
+    )
+    used_today: int = Field(
+        ..., description="Analyses started today (UTC), including deleted ones."
+    )
+    remaining_today: Optional[int] = Field(
+        default=None, description="Analyses left today; null = unlimited."
+    )
+    resets_at: datetime = Field(..., description="When the daily count resets (next UTC midnight).")
+    upgrade_available: bool = Field(..., description="A paid plan can be offered.")
+    upgrade_label: Optional[str] = Field(default=None, description="Name of the paid plan.")
+    upgrade_price_eur_month: Optional[float] = Field(
+        default=None, description="Paid plan price (EUR/month)."
+    )
+
+
 class User(UserBase):
     """The account with server-managed fields."""
 
@@ -75,3 +97,4 @@ class UserResponse(User):
 
     display_name: Optional[str] = Field(default=None, description="Display name, if set.")
     onboarding: OnboardingState = Field(..., description="Onboarding progress.")
+    plan: Optional[PlanState] = Field(default=None, description="Plan and today's usage.")

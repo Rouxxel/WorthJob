@@ -212,6 +212,14 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 
 `label` is one of `strong_opportunity`, `worth_considering`, `proceed_with_caution`, `low_priority`, `do_not_apply`. `findings` follow the plan §4.3 contract (`type`: `verified_fact` | `ai_interpretation` | `community_opinion` | `unknown`).
 
+### Plans (Phase 10)
+
+`GET /users/me` includes `plan: {id, label, daily_limit, used_today, remaining_today, resets_at, upgrade_available, upgrade_label, upgrade_price_eur_month}`:
+- **Free:** `daily_limit` 5 per UTC day.
+- **Plus:** `daily_limit: null`, unlimited.
+
+`POST /jobs/analyze` returns `429 ANALYZE_QUOTA_EXCEEDED` once today's analyses are used up; deleted reports still count. There's no payment endpoint yet. `users.plan` is set by an admin: `UPDATE worthjob.users SET plan = 'plus' WHERE email = '…';`.
+
 ### "Analyze this page" (Phase 10)
 
 `POST /jobs/analyze` accepts `{url, job_description, description_source}`:

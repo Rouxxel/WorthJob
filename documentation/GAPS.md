@@ -125,6 +125,8 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 
 | G-130 | "Analyze this page" is covered by unit tests (fake DOM, mock `chrome`) and backend integration tests, but not yet checked in a real Chrome on InfoJobs, StepStone and Indeed pages. | Medium | Owner + Dev | Next manual test |
 
+| G-131 | **Plus is display-only:** there's no payment provider (Stripe or similar), no subscription lifecycle (renewal, cancellation, failed payment) and no invoices or VAT handling; `users.plan` is set manually. The €1.99/month price is shown in the UI. | Medium | Owner + Dev | Phase 11 |
+
 ### Extension
 
 | ID | Gap | Severity | Owner | Target |

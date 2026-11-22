@@ -21,7 +21,7 @@
 | `/health` shows `db: unavailable` | Pooler URL, password, IPv6-only direct host, or the Supabase project paused | Use the session pooler URL with `sslmode=require` and resume the project in the dashboard |
 | Investigation stuck in a running state | API restarted mid-run | It's marked `failed` / `INTERRUPTED` at the next start; the user retries |
 | CV stuck "analysing" | Restart during parsing (gap G-073) | The user re-uploads the CV |
-| Many 429 responses | Rate limits or daily quota | Expected abuse protection; adjust `config_file.json` limits or `ANALYZE_DAILY_QUOTA_PER_USER` |
+| Many 429 responses | Rate limits or the plan's daily limit | Expected. Adjust `config_file.json` → `endpoints.*` rate limits or `plans.free.daily_analyses`. To give someone unlimited analyses (no payments yet): `UPDATE worthjob.users SET plan = 'plus' WHERE email = '…';` |
 
 ## 3. Key rotation
 

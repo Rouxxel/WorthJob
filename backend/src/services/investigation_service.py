@@ -19,14 +19,12 @@ Starting investigations, reporting their status and returning reports.
 
 # Native imports
 import uuid
-from datetime import UTC, datetime
 
 # Third-party imports
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Other files imports
-from src.core_specs.configuration.settings import get_settings
 from src.models.investigation_models import (
     InvestigationCreate,
     InvestigationCreated,
@@ -48,6 +46,7 @@ from src.resources.db.repositories.investigation_repository import (
     SnapshotRepository,
 )
 from src.services.investigation_pipeline import is_manual_only
+from src.services import plan_service
 from src.services import analytics_service, report_service
 from src.services.investigation_pipeline import STAGE_LABELS
 from src.services.investigation_runner import InvestigationRunner
@@ -100,16 +99,7 @@ async def start(
             "This address can't be analysed (local or private network, or a non-standard port).",
         ) from None
     investigations = InvestigationRepository(session, user.id)
-    start_of_day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    if (
-        await investigations.count_created_since(start_of_day)
-        >= get_settings().analyze_daily_quota_per_user
-    ):
-        raise AppError(
-            429,
-            "ANALYZE_QUOTA_EXCEEDED",
-            "You've reached today's analysis limit. Please try again tomorrow.",
-        )
+    await plan_service.check_can_analyze(session, user)
 
     if payload.description_source == "page" and is_manual_only(url.normalized_url):
         raise AppError(

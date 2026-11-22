@@ -196,17 +196,53 @@ async def test_manual_description_is_kept_per_investigation(api, clean_db):
     assert run_sql(clean_db, "SELECT description_text FROM worthjob.jobs") == [(None,)]
 
 
-async def test_daily_quota(api, settings_env):
-    settings_env(ANALYZE_DAILY_QUOTA_PER_USER="2")
+async def test_daily_quota_follows_the_plan(api, monkeypatch, clean_db):
+    """Free: limited analyses per UTC day (5 by default; 2 here). Plus: unlimited."""
+    from src.core_specs.configuration.config_loader import config_loader
+    from tests.integration.conftest import run_sql
+
+    monkeypatch.setitem(config_loader["plans"]["free"], "daily_analyses", 2)
     headers = await signed_in(api)
-    codes = [
-        (await analyze(api, headers, url=f"https://jobs.example.com/{i}")).status_code
-        for i in range(3)
-    ]
+    me = (await api.get("/users/me", headers=headers)).json()["plan"]
+    assert (me["id"], me["daily_limit"], me["used_today"], me["remaining_today"]) == (
+        "free",
+        2,
+        0,
+        2,
+    )
+    assert me["upgrade_available"] is True and me["upgrade_price_eur_month"] == 1.99
+    first = await analyze(api, headers, url="https://jobs.example.com/1")
+    await analyze(api, headers, url="https://jobs.example.com/2")
     await get_runner().wait_idle()
-    assert codes == [202, 202, 429]
-    response = await analyze(api, headers, url="https://jobs.example.com/9")
-    assert response.json()["error_code"] in {"ANALYZE_QUOTA_EXCEEDED", "RATE_LIMITED"}
+    # deleting a report doesn't give the analysis back
+    await api.delete(f"/reports/{first.json()['investigation_id']}", headers=headers)
+    blocked = await analyze(api, headers, url="https://jobs.example.com/3")
+    assert blocked.status_code == 429
+    body = blocked.json()
+    assert body["error_code"] == "ANALYZE_QUOTA_EXCEEDED"
+    assert "2 free analyses" in body["message"] and "€1.99/month" in body["message"]
+    me = (await api.get("/users/me", headers=headers)).json()["plan"]
+    assert (me["used_today"], me["remaining_today"]) == (2, 0)
+
+    run_sql(clean_db, "UPDATE worthjob.users SET plan = 'plus'")
+    plus = await analyze(api, headers, url="https://jobs.example.com/4")
+    await get_runner().wait_idle()
+    assert plus.status_code == 202
+    me = (await api.get("/users/me", headers=headers)).json()["plan"]
+    assert (me["id"], me["daily_limit"], me["remaining_today"], me["upgrade_available"]) == (
+        "plus",
+        None,
+        None,
+        False,
+    )
+
+
+def test_free_plan_default_is_five_per_day():
+    from src.core_specs.configuration.config_loader import config_loader
+
+    assert config_loader["plans"]["free"]["daily_analyses"] == 5
+    assert config_loader["plans"]["plus"]["daily_analyses"] is None
+    assert config_loader["plans"]["plus"]["price_eur_month"] == 1.99
 
 
 async def test_failed_pipeline_marks_investigation_failed(api, monkeypatch):

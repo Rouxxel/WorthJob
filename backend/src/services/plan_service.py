@@ -1,0 +1,114 @@
+"""
+#############################################################################
+### Plan service file
+###
+### @file plan_service.py
+### @author WorthJob team
+### @date 2026
+#############################################################################
+
+Plans and daily analysis limits (``config_file.json`` → ``plans``).
+
+* **Free:** ``daily_analyses`` per UTC day (default 5).
+* **Plus:** unlimited (``daily_analyses: null``), shown at ``price_eur_month``.
+
+There's no payment integration yet: ``users.plan`` is set manually (admin SQL).
+Deleted reports still count toward today's limit, so deleting doesn't reset it.
+"""
+
+# Native imports
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Optional
+
+# Third-party imports
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# Other files imports
+from src.core_specs.configuration.config_loader import config_loader
+from src.resources.db.orm import UserOrm
+from src.resources.db.repositories.investigation_repository import InvestigationRepository
+from src.utils.errors import AppError
+
+
+@dataclass
+class PlanUsage:
+    """The user's plan and today's usage (returned by /users/me)."""
+
+    id: str
+    label: str
+    daily_limit: Optional[int]
+    used_today: int
+    remaining_today: Optional[int]
+    resets_at: datetime
+    upgrade_available: bool
+    upgrade_label: Optional[str]
+    upgrade_price_eur_month: Optional[float]
+
+    def to_dict(self) -> dict[str, Any]:
+        """JSON-ready dict."""
+        return asdict(self)
+
+
+def plan_config(plan_id: str) -> dict[str, Any]:
+    """Configuration of a plan (unknown ids fall back to the free plan)."""
+    plans = config_loader["plans"]
+    return plans.get(plan_id) or plans["free"]
+
+
+def _start_of_day(now: datetime) -> datetime:
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+async def usage(session: AsyncSession, user: UserOrm, now: Optional[datetime] = None) -> PlanUsage:
+    """
+    Today's usage for the user's plan.
+
+    Parameters:
+        session (AsyncSession): Open session.
+        user (UserOrm): The account.
+        now (datetime | None): Current time (tests).
+
+    Returns:
+        PlanUsage: Plan, limit, used and remaining analyses, reset time, upgrade offer.
+    """
+    now = now or datetime.now(UTC)
+    plan_id = user.plan if user.plan in config_loader["plans"] else "free"
+    cfg = plan_config(plan_id)
+    limit = cfg.get("daily_analyses")
+    used = await InvestigationRepository(session, user.id).count_created_since(_start_of_day(now))
+    upgrade = config_loader["plans"].get("plus") if plan_id == "free" else None
+    return PlanUsage(
+        id=plan_id,
+        label=cfg["label"],
+        daily_limit=limit,
+        used_today=used,
+        remaining_today=None if limit is None else max(0, limit - used),
+        resets_at=_start_of_day(now) + timedelta(days=1),
+        upgrade_available=upgrade is not None,
+        upgrade_label=upgrade["label"] if upgrade else None,
+        upgrade_price_eur_month=upgrade.get("price_eur_month") if upgrade else None,
+    )
+
+
+async def check_can_analyze(session: AsyncSession, user: UserOrm) -> None:
+    """
+    Enforce the plan's daily limit before starting an analysis.
+
+    Raises:
+        AppError: 429 ``ANALYZE_QUOTA_EXCEEDED`` when today's analyses are used up.
+    """
+    current = await usage(session, user)
+    if current.remaining_today is not None and current.remaining_today <= 0:
+        offer = ""
+        if current.upgrade_available:
+            offer = (
+                f" Unlimited analyses with WorthJob {current.upgrade_label} "
+                f"(€{current.upgrade_price_eur_month:.2f}/month) are coming soon."
+            )
+        raise AppError(
+            429,
+            "ANALYZE_QUOTA_EXCEEDED",
+            f"You've used your {current.daily_limit} free analyses for today. "
+            f"They reset at midnight (UTC).{offer}",
+        )

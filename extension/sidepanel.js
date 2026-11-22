@@ -13,6 +13,7 @@ import { createAuth } from './lib/auth.js';
 import { STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
 import { createPoller } from './lib/poller.js';
 import { captureActiveTab } from './lib/page_capture.js';
+import { planSummary } from './lib/plan.js';
 import { completenessHint } from './lib/profile.js';
 import { el, labelText, reportSummary } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
@@ -48,6 +49,9 @@ const els = {
   userName: $('userName'),
   userEmail: $('userEmail'),
   analyzeForm: $('analyzeForm'),
+  planLine: $('planLine'),
+  planUsage: $('planUsage'),
+  upgradeBtn: $('upgradeBtn'),
   analyzePageBtn: $('analyzePageBtn'),
   analyzePageStatus: $('analyzePageStatus'),
   jobUrl: $('jobUrl'),
@@ -115,6 +119,7 @@ function render(user, message) {
   if (signedIn) {
     els.userName.textContent = user.display_name || user.email.split('@')[0];
     els.userEmail.textContent = user.email;
+    showPlan(user.plan);
     refreshProfileHint();
     refreshRecent();
   } else {
@@ -140,6 +145,24 @@ const openOnboarding = (step) =>
 
 const openReport = (id) =>
   chrome.tabs.create({ url: chrome.runtime.getURL(`report.html?id=${encodeURIComponent(id)}`) });
+
+function showPlan(plan) {
+  const summary = planSummary(plan);
+  els.planLine.hidden = !summary.usage;
+  els.planUsage.textContent = summary.usage;
+  els.planUsage.classList.toggle('exhausted', summary.exhausted);
+  els.upgradeBtn.hidden = !summary.upgrade;
+  els.upgradeBtn.textContent = summary.upgrade ? 'Go unlimited' : '';
+  els.upgradeBtn.title = summary.upgrade || '';
+}
+
+async function refreshPlan() {
+  try {
+    showPlan((await api.get('/users/me')).plan);
+  } catch {
+    // keep the last known usage
+  }
+}
 
 async function refreshRecent() {
   try {
@@ -186,6 +209,7 @@ async function finish(status) {
   }
   await storage.remove(STORAGE_KEYS.currentInvestigationId);
   refreshRecent();
+  refreshPlan();
   if (status.status === 'completed') {
     reportId = status.report_id;
     els.resultTitle.textContent = 'Report ready';
@@ -343,6 +367,9 @@ els.tabRegister.addEventListener('click', () => setMode('register'));
 els.authForm.addEventListener('submit', onSubmitAuth);
 els.analyzeForm.addEventListener('submit', onAnalyze);
 els.analyzePageBtn.addEventListener('click', onAnalyzePage);
+els.upgradeBtn.addEventListener('click', () => {
+  window.open(chrome.runtime.getURL('options.html#plan'), '_blank');
+});
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[PENDING_CAPTURE_KEY]?.newValue) consumePendingCapture();
 });

@@ -23,6 +23,25 @@
       <p class="muted small" id="completeness"></p>
     </section>
 
+    <section class="card" id="planCard" hidden>
+      <h2 class="card-title" id="plan">Your plan</h2>
+      <p class="muted small" id="planUsageText"></p>
+      <div class="plans">
+        <div class="plan-option" id="planFree">
+          <h3>Free</h3>
+          <p class="plan-price">€0</p>
+          <ul class="small"><li>5 job analyses per day</li><li>Trust, Fit and Alignment scores</li><li>Report history and feedback</li></ul>
+        </div>
+        <div class="plan-option highlight" id="planPlus">
+          <h3>Plus</h3>
+          <p class="plan-price" id="plusPrice">€1.99<span class="small">/month</span></p>
+          <ul class="small"><li><strong>Unlimited</strong> job analyses</li><li>Everything in Free</li><li>Support the project</li></ul>
+          <div class="actions"><button type="button" class="btn btn-primary" id="upgradePlus">Upgrade to Plus</button></div>
+        </div>
+      </div>
+      <p class="status" id="planStatus" aria-live="polite"></p>
+    </section>
+
     <section class="card" id="profileCard" hidden>
       <h2 class="card-title">Career profile</h2>
       <p class="muted small" id="cvInfo"></p>

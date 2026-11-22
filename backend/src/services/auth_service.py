@@ -31,13 +31,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core_specs.configuration.config_loader import config_loader
 from src.core_specs.configuration.settings import get_settings
 from src.models.auth_models import LoginRequest, RegisterRequest, TokenResponse
-from src.models.user_models import OnboardingState, UserResponse
+from src.models.user_models import OnboardingState, PlanState, UserResponse
 from src.resources.db.orm import UserOrm, UserProfileOrm
 from src.resources.db.repositories.user_repository import (
     OnboardingRepository,
     ProfileRepository,
     UserRepository,
 )
+from src.services import plan_service
 from src.services import analytics_service
 from src.utils.custom_logger import log_handler
 from src.utils.errors import AppError
@@ -96,6 +97,7 @@ async def build_user_response(session: AsyncSession, user: UserOrm) -> UserRespo
             has_cv=await onboarding.has_active_cv(),
             preferences_completed=await onboarding.preferences_completed(),
         ),
+        plan=PlanState(**(await plan_service.usage(session, user)).to_dict()),
     )
 
 

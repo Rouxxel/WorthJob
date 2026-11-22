@@ -35,6 +35,13 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
   - "Analyze this page" sends only the JSON-LD `JobPosting` description when it's complete.
   - Gemini token usage is logged per call. No HTML is ever sent: page text is captured as plain visible text.
 
+- **Plans:** **Free** has 5 analyses per UTC day, and **Plus** is unlimited at €1.99/month, shown for display only (there's no payment yet).
+  - `users.plan` (`free` / `plus`) was added in migration `0009`, with a check constraint. Plans are configured in `config_file.json` → `plans`.
+  - The limit is enforced in `POST /jobs/analyze` (`429 ANALYZE_QUOTA_EXCEEDED`, with a message mentioning Plus). Deleted reports still count toward the day.
+  - `GET /users/me` returns `plan` with `daily_limit`, `used_today`, `remaining_today`, `resets_at` and the upgrade offer.
+  - Extension: the side panel shows "3 of 5 free analyses left today · Go unlimited". Settings has a **Your plan** card comparing Free and Plus; **Upgrade to Plus** says payments are coming soon.
+  - The old `ANALYZE_DAILY_QUOTA_PER_USER` setting was removed (replaced by the plan limits).
+
 ### Fixed (Phase 10)
 
 - Headings are back in the normal font with regular capitalisation. BBH Bogle (all capitals) is now used only for the app title and score numbers.

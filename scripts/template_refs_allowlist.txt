@@ -9,3 +9,4 @@ extension/tests/config.test.mjs :: clickCount :: Tests the legacy storage key cl
 backend/src/services/job_extraction_service.py :: "template", :: The HTML <template> element is skipped during text extraction (HTML tag name, not a leftover)
 extension/report.css :: grid-template-columns :: Standard CSS grid property name, not a leftover
 extension/onboarding.css :: grid-template-columns :: Standard CSS grid property name, not a leftover
+extension/sidepanel.css :: grid-template-columns :: Standard CSS grid property name, not a leftover

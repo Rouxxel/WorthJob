@@ -151,7 +151,6 @@ class Settings(BaseSettings):
     # --- Investigation runner ---
     max_concurrent_investigations: int = Field(default=3, ge=1)
     investigation_timeout_seconds: int = Field(default=180, ge=10)
-    analyze_daily_quota_per_user: int = Field(default=20, ge=1)
 
     # --- Analytics / admin ---
     admin_emails: str = ""

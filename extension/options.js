@@ -7,6 +7,7 @@ import { createApiClient } from './lib/api.js';
 import { createAuth } from './lib/auth.js';
 import { getBackendBaseUrl } from './lib/config.js';
 import { completenessHint } from './lib/profile.js';
+import { planSummary, priceText, UPGRADE_COMING_SOON } from './lib/plan.js';
 import { el, labelText } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
 
@@ -35,6 +36,7 @@ async function load() {
   const user = await auth.getUser();
   if (!user) return;
   $('accountInfo').textContent = `Signed in as ${user.email}`;
+  loadPlan();
   $('profileCard').hidden = false;
   $('dataCard').hidden = false;
   try {
@@ -95,12 +97,35 @@ $('deleteAccount').addEventListener('click', async () => {
     await auth.logout();
     statusEl.textContent = 'Your account and all your data were deleted.';
     statusEl.className = 'status success';
-    for (const id of ['profileCard', 'historyCard']) $(id).hidden = true;
+    for (const id of ['profileCard', 'historyCard', 'planCard']) $(id).hidden = true;
     $('accountInfo').textContent = 'Not signed in.';
   } catch (error) {
     statusEl.textContent = error.message || 'Could not delete your account.';
     statusEl.className = 'status error';
   }
+});
+
+async function loadPlan() {
+  try {
+    const me = await api.get('/users/me');
+    const plan = me.plan;
+    if (!plan) return;
+    $('planCard').hidden = false;
+    $('planUsageText').textContent = planSummary(plan).usage;
+    $('planFree').classList.toggle('current', plan.id === 'free');
+    $('planPlus').classList.toggle('current', plan.id === 'plus');
+    if (plan.upgrade_price_eur_month) $('plusPrice').firstChild.textContent = priceText(plan.upgrade_price_eur_month).replace('/month', '');
+    $('upgradePlus').hidden = plan.id === 'plus';
+    if (window.location.hash === '#plan') $('planCard').scrollIntoView({ block: 'start' });
+  } catch {
+    $('planCard').hidden = true;
+  }
+}
+
+$('upgradePlus').addEventListener('click', () => {
+  const status = $('planStatus');
+  status.textContent = UPGRADE_COMING_SOON;
+  status.className = 'status success';
 });
 
 $('editProfile').addEventListener('click', () => openStep('profile'));

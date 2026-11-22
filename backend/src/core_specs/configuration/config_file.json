@@ -243,5 +243,17 @@
         "manual_only_domains": [
             "linkedin.com"
         ]
+    },
+    "plans": {
+        "free": {
+            "label": "Free",
+            "daily_analyses": 5,
+            "price_eur_month": null
+        },
+        "plus": {
+            "label": "Plus",
+            "daily_analyses": null,
+            "price_eur_month": 1.99
+        }
     }
 }
