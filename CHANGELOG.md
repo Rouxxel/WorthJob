@@ -42,6 +42,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
   - Extension: the side panel shows "3 of 5 free analyses left today · Go unlimited". Settings has a **Your plan** card comparing Free and Plus; **Upgrade to Plus** says payments are coming soon.
   - The old `ANALYZE_DAILY_QUOTA_PER_USER` setting was removed (replaced by the plan limits).
 
+- **Landing page** (`frontend/`, React 19 + Vite 8 + Tailwind 4 + TypeScript, static, for Vercel):
+  - Content: the slogan "Jobs worth your while", the three questions, how it works, why WorthJob, pricing (Free / Plus coming soon) and a report preview.
+  - The "Add to Chrome" button opens the Chrome Web Store listing once `VITE_CHROME_WEB_STORE_URL` is set; until then it downloads the zip and shows the "Load unpacked" steps.
+  - Non-Chromium browsers are redirected to the Chrome download page; phones get a "desktop only" message.
+- The backend listens on `$PORT` when the host provides one (Render, Railway).
+
 ### Fixed (Phase 10)
 
 - Headings are back in the normal font with regular capitalisation. BBH Bogle (all capitals) is now used only for the app title and score numbers.

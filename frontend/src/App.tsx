@@ -1,0 +1,221 @@
+import InstallButton from './components/InstallButton';
+
+const QUESTIONS = [
+  {
+    title: 'Can I trust it?',
+    score: 'Trust',
+    text: 'Spots scam signs (fees, WhatsApp-only contact, requests for bank or ID details) and ghost jobs (stale or closed listings), and checks the employer independently.',
+  },
+  {
+    title: 'Am I a good fit?',
+    score: 'Candidate Fit',
+    text: 'Compares the requirements with your CV. Anything your profile doesn’t mention is marked “unverified”, never assumed missing.',
+  },
+  {
+    title: 'Is it right for me?',
+    score: 'Personal Alignment',
+    text: 'Matches salary, remote work, culture and your dealbreakers. If the ad doesn’t say, WorthJob tells you it’s unknown instead of guessing.',
+  },
+];
+
+const STEPS = [
+  { title: 'Open a job ad', text: 'On InfoJobs, StepStone, a company careers page — anywhere you browse jobs.' },
+  { title: 'Click “Analyze this page”', text: 'WorthJob reads the ad you’re looking at and researches the employer.' },
+  { title: 'Get one clear answer', text: 'A recommendation with three scores, the evidence behind them and what to ask before applying.' },
+];
+
+const USPS = [
+  { title: 'Evidence, not vibes', text: 'Every verified fact links to its source. Interpretations and unknowns are labelled as such.' },
+  { title: 'Safety first', text: 'A request for money means “Do Not Apply” — no matter how good the job looks otherwise.' },
+  { title: 'Fair by design', text: 'Age, gender, nationality and other protected characteristics are never used. Your name is removed before AI analysis.' },
+  { title: 'Your data, your call', text: 'Your CV is optional and stored privately. Delete your CV, reports or whole account anytime.' },
+];
+
+const LABELS = [
+  { name: 'Strong Opportunity', tone: 'text-success border-success/40' },
+  { name: 'Worth Considering', tone: 'text-success border-success/40' },
+  { name: 'Proceed With Caution', tone: 'text-amber-200 border-amber-200/40' },
+  { name: 'Low Priority', tone: 'text-orange-300 border-orange-300/40' },
+  { name: 'Do Not Apply', tone: 'text-danger border-danger/50' },
+];
+
+export default function App() {
+  return (
+    <div className="min-h-screen">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+        <a href="#top" className="flex items-center gap-3">
+          <img src="/icon-48.png" alt="" width={36} height={36} className="rounded-lg" />
+          <span className="font-display text-2xl tracking-wide text-ivory-strong">WorthJob</span>
+        </a>
+        <nav className="hidden gap-8 text-sm text-muted md:flex">
+          <a href="#how" className="hover:text-ivory">How it works</a>
+          <a href="#why" className="hover:text-ivory">Why WorthJob</a>
+          <a href="#pricing" className="hover:text-ivory">Pricing</a>
+        </nav>
+      </header>
+
+      <main id="top">
+        {/* Hero */}
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-10 md:grid-cols-2 md:pt-20">
+          <div className="text-center md:text-left">
+            <p className="mb-4 inline-block rounded-full border border-ivory/25 px-3 py-1 text-xs uppercase tracking-widest text-ivory/80">
+              Chrome extension · Early access
+            </p>
+            <h1 className="font-display text-5xl leading-[1.05] text-ivory-strong sm:text-6xl lg:text-7xl">Jobs worth your while</h1>
+            <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-text/90 md:mx-0">
+              Before you spend an evening on an application, WorthJob tells you if the job is real, if you fit, and if it’s actually what you want.
+            </p>
+            <div className="mt-8 flex justify-center md:justify-start">
+              <InstallButton />
+            </div>
+            <p className="mt-4 text-sm text-muted">Free: 5 analyses a day · Works on Chrome, Edge and Brave</p>
+          </div>
+          <ReportPreview />
+        </section>
+
+        {/* Three questions */}
+        <section className="border-y border-line/60 bg-ink/60 py-20">
+          <div className="mx-auto max-w-6xl px-6">
+            <h2 className="text-center text-3xl font-semibold text-ivory sm:text-4xl">Three questions. One honest answer.</h2>
+            <div className="mt-12 grid gap-6 md:grid-cols-3">
+              {QUESTIONS.map((q) => (
+                <article key={q.title} className="rounded-2xl border border-line bg-surface p-6">
+                  <p className="text-xs uppercase tracking-widest text-success">{q.score}</p>
+                  <h3 className="mt-2 text-xl font-semibold text-ivory">{q.title}</h3>
+                  <p className="mt-3 leading-relaxed text-text/85">{q.text}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id="how" className="mx-auto max-w-6xl px-6 py-20">
+          <h2 className="text-3xl font-semibold text-ivory sm:text-4xl">How it works</h2>
+          <ol className="mt-10 grid gap-6 md:grid-cols-3">
+            {STEPS.map((step, index) => (
+              <li key={step.title} className="relative rounded-2xl border border-line p-6">
+                <span className="font-display text-4xl text-brand">{String(index + 1).padStart(2, '0')}</span>
+                <h3 className="mt-3 text-lg font-semibold text-ivory">{step.title}</h3>
+                <p className="mt-2 leading-relaxed text-text/85">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-10 flex flex-wrap gap-3">
+            {LABELS.map((label) => (
+              <span key={label.name} className={`rounded-full border px-4 py-1.5 text-sm ${label.tone}`}>
+                {label.name}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        {/* Why WorthJob */}
+        <section id="why" className="bg-ink/60 py-20">
+          <div className="mx-auto max-w-6xl px-6">
+            <h2 className="text-3xl font-semibold text-ivory sm:text-4xl">Why WorthJob</h2>
+            <p className="mt-4 max-w-2xl text-lg text-text/85">
+              Job boards are full of scams, ghost jobs and ads that hide the details that matter. WorthJob does the checking for you — and shows its work.
+            </p>
+            <div className="mt-10 grid gap-6 sm:grid-cols-2">
+              {USPS.map((usp) => (
+                <article key={usp.title} className="rounded-2xl border border-ivory/15 bg-surface/70 p-6">
+                  <h3 className="text-lg font-semibold text-ivory">{usp.title}</h3>
+                  <p className="mt-2 leading-relaxed text-text/85">{usp.text}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Pricing */}
+        <section id="pricing" className="mx-auto max-w-4xl px-6 py-20">
+          <h2 className="text-center text-3xl font-semibold text-ivory sm:text-4xl">Simple pricing</h2>
+          <div className="mt-10 grid gap-6 md:grid-cols-2">
+            <PlanCard name="Free" price="€0" items={['5 job analyses per day', 'Trust, Fit and Alignment scores', 'Report history and feedback']} />
+            <PlanCard name="Plus" price="€1.99" suffix="/month" highlight note="Coming soon" items={['Unlimited job analyses', 'Everything in Free', 'Support the project']} />
+          </div>
+        </section>
+
+        {/* Final CTA */}
+        <section className="border-t border-line/60 py-20">
+          <div className="mx-auto flex max-w-3xl flex-col items-center px-6 text-center">
+            <h2 className="font-display text-4xl text-ivory-strong sm:text-5xl">Jobs worth your while</h2>
+            <p className="mt-4 text-lg text-text/85">Stop applying blind. Add WorthJob and know before you apply.</p>
+            <div className="mt-8">
+              <InstallButton size="md" />
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-line/60 py-8 text-center text-sm text-muted">
+        <p>© {new Date().getFullYear()} WorthJob · Guidance, not a guarantee: always confirm important details with the employer.</p>
+        <p className="mt-2">LinkedIn ads: paste the description (LinkedIn’s terms don’t allow extensions to read its pages).</p>
+      </footer>
+    </div>
+  );
+}
+
+function PlanCard(props: { name: string; price: string; suffix?: string; items: string[]; highlight?: boolean; note?: string }) {
+  return (
+    <article className={`rounded-2xl border p-7 ${props.highlight ? 'border-ivory/40 bg-ivory/[0.06]' : 'border-line bg-surface'}`}>
+      <div className="flex items-center justify-between">
+        <h3 className="text-xl font-semibold text-ivory">{props.name}</h3>
+        {props.note && <span className="rounded-full bg-brand/30 px-3 py-1 text-xs text-success">{props.note}</span>}
+      </div>
+      <p className="mt-3 font-display text-5xl text-ivory-strong">
+        {props.price}
+        {props.suffix && <span className="font-sans text-base text-muted">{props.suffix}</span>}
+      </p>
+      <ul className="mt-5 space-y-2 text-text/90">
+        {props.items.map((item) => (
+          <li key={item} className="flex gap-2">
+            <span className="text-success">✓</span>
+            {item}
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+/** A static mock of a WorthJob report card (illustration only). */
+function ReportPreview() {
+  const scores = [
+    { name: 'Trust', value: 91 },
+    { name: 'Fit', value: 77 },
+    { name: 'Alignment', value: 84 },
+  ];
+  return (
+    <div aria-hidden="true" className="mx-auto w-full max-w-md rounded-3xl border border-ivory/15 bg-surface p-6 shadow-2xl shadow-black/40">
+      <p className="text-xs uppercase tracking-widest text-muted">Recommendation</p>
+      <p className="mt-1 text-3xl font-bold text-success">Worth Considering</p>
+      <p className="mt-1 text-sm text-muted">Confidence: high · Senior Data Engineer, Berlin</p>
+      <div className="mt-6 grid grid-cols-3 gap-3">
+        {scores.map((score) => (
+          <div key={score.name} className="rounded-xl border border-ivory/15 p-3">
+            <p className="text-xs text-ivory/80">{score.name}</p>
+            <p className="font-display text-3xl text-ivory-strong">{score.value}</p>
+          </div>
+        ))}
+      </div>
+      <ul className="mt-6 space-y-3 text-sm">
+        <li className="flex gap-2">
+          <span className="text-success">●</span>
+          <span>
+            Official company website found <span className="ml-1 rounded-full border border-ivory/30 px-2 text-xs text-ivory">acme.com</span>
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <span className="text-amber-200">●</span>
+          <span>Kafka is required — unverified in your profile</span>
+        </li>
+        <li className="flex gap-2">
+          <span className="text-muted">●</span>
+          <span>Working hours: the ad doesn’t say</span>
+        </li>
+      </ul>
+    </div>
+  );
+}

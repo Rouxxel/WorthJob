@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* WorthJob palette: gray surfaces, green actions, ivory accents (same as the extension) */
+@theme {
+  --color-ink: #161616;
+  --color-bg: #1e1e1e;
+  --color-surface: #2d2d2d;
+  --color-line: #404040;
+  --color-text: #e0e0e0;
+  --color-muted: #9e9e9e;
+  --color-brand: #4a7c59;
+  --color-brand-hover: #3d6a4a;
+  --color-success: #7fb08a;
+  --color-danger: #d98471;
+  --color-ivory: #f4efe1;
+  --color-ivory-strong: #fffff0;
+  --font-display: "BBH Bogle", system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* BBH Bogle (SIL OFL 1.1, /fonts/OFL.txt): all-capitals display face, headings only */
+@font-face {
+  font-family: "BBH Bogle";
+  src: url("/fonts/BBHBogle-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-bg text-text font-sans antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ivory);
+  outline-offset: 3px;
+}
