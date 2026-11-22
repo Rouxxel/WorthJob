@@ -1,6 +1,6 @@
 # WorthJob — Architecture
 
-**Version:** 1.3 (Phase 3). Updated in Phases 2, 4 and 8 (plan §5.1).
+**Version:** 1.4 (Phase 4). Updated in Phases 2, 4 and 8 (plan §5.1).
 
 ## 1. Components
 
@@ -155,6 +155,16 @@ graph LR
 ```
 
 The SSRF design is in [SECURITY_PRIVACY.md §2b](SECURITY_PRIVACY.md#2b-job-retrieval-and-ssrf-protection-phase-3).
+
+**AI and research providers (Phase 4, ADR-007 / ADR-016):**
+
+| Stage | Provider call | Stored | If it fails |
+|---|---|---|---|
+| `extracting` | LLM `job_normalization.v1` | `analysis.normalized_job` | Deterministic extraction is used; degradation `normalization:<code>` |
+| `researching` | Research: ≤ 6 queries in parallel | `evidence` rows (`ev_0` = the ad) | A failed query is skipped; all failed → coverage `none`, degradation `research:unavailable` |
+| `analyzing` | LLM `evidence_analysis.v1` | `analysis.evidence_analysis` (validated findings) | `available: false`; degradation `evidence_analysis:<code>` |
+
+Degradations are disclosed in the report and will lower confidence in Phases 5–8; evidence is never invented (PRD §19). Prompts and guardrails: [AI_PROMPTS.md](AI_PROMPTS.md).
 
 **Runner and concurrency model (ADR-003):**
 

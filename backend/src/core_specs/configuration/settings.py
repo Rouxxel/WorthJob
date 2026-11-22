@@ -120,12 +120,15 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: int = Field(default=60, ge=1)
     gemini_max_retries: int = Field(default=2, ge=0, le=10)
+    gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
 
     # --- Research provider ---
     research_provider: Literal["tavily", "fake"] = "fake"
     tavily_api_key: Optional[SecretStr] = None
     tavily_timeout_seconds: int = Field(default=20, ge=1)
     tavily_max_queries_per_investigation: int = Field(default=6, ge=1, le=20)
+    tavily_api_base_url: str = "https://api.tavily.com"
+    tavily_max_results_per_query: int = Field(default=5, ge=1, le=10)
 
     # --- CV storage ---
     storage_backend: Literal["supabase", "local"] = "local"

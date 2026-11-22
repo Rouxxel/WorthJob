@@ -49,6 +49,8 @@ async def test_analyze_runs_to_completion_and_report_is_placeholder(api, clean_d
     assert report["engine_versions"] == {
         "pipeline": investigation_pipeline.PIPELINE_VERSION,
         "extraction": investigation_pipeline.EXTRACTION_VERSION,
+        "llm": "fake:fake-llm-1",
+        "research": "fake",
     }
     assert report["job"]["title"] == "Senior Backend Developer | Example Board"
     assert report["job"]["work_mode"] == "hybrid"

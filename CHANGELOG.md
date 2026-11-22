@@ -4,6 +4,26 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.5.0] - AI and research providers, evidence store (Phase 4)
+
+### Added
+
+- **Provider layer** (ADR-007, ADR-016):
+  - `GeminiProvider` (REST, JSON schema, jittered retries on 429/5xx/timeouts, quota mapping, schema-rejection fallback, one repair attempt for invalid JSON).
+  - `TavilyProvider` (REST search, snippets only).
+  - Deterministic `FakeLLMProvider` / `FakeResearchProvider`, and a factory driven by `LLM_PROVIDER` / `RESEARCH_PROVIDER`.
+- **Versioned prompts** (`src/prompts/job_normalization.v1.md`, `evidence_analysis.v1.md`) with fenced untrusted content and neutralization of fence-tag look-alikes (prompt-injection defence).
+- Structured output schemas (`JobNormalization`, `EvidenceAnalysis`); **code-level finding validation**: `verified_fact` needs evidence, and `critical` needs evidence and at least medium confidence.
+- **Research service:** bounded query plan (≤ `TAVILY_MAX_QUERIES_PER_INVESTIGATION`), parallel searches, classification (`official_site`, `careers_page`, `job_page`, `search_result`), deduplication, and evidence rows with stable ids `ev_<n>` (`ev_0` = the advertisement).
+- **Pipeline:** AI normalization in `extracting`, research in `researching`, evidence analysis in `analyzing`. Provider failures degrade the run instead of failing it (recorded in `analysis.degradations` and disclosed in the report). `prompt_versions` and `engine_versions.llm` / `research` are recorded.
+- Report: real `evidence` list, fields from the AI normalization, research-coverage disclosures.
+- Migration `0004`: `investigations.analysis`.
+- Docs: `AI_PROMPTS.md`, ADR-016; provider and degradation sections in ARCHITECTURE and SECURITY_PRIVACY.
+
+### Changed
+
+- Version 0.5.0.
+
 ## [0.4.0] - Safe job retrieval and extraction (Phase 3)
 
 ### Added

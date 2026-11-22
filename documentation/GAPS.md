@@ -4,7 +4,7 @@ A living list of gaps found during implementation: things that are missing, defe
 
 **Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
 
-Last updated: 2026-11-22 (end of Phase 3).
+Last updated: 2026-11-22 (end of Phase 4).
 
 ## Open
 
@@ -43,6 +43,17 @@ Last updated: 2026-11-22 (end of Phase 3).
 | G-045 | The `not_found` (404/410) outcome is a useful ghost-job signal, but it's only used to request manual input; the Trust Engine should consume it (Phase 5). | Medium | Dev | Phase 5 |
 | G-046 | Shared job rows are refreshed only when older than 24 h, so a listing removed within that window still looks available to the next investigation. | Low | Dev | Phase 5 (ghost-job signals) |
 | G-047 | A pasted description's title is only guessed from its first line (≤ 120 characters); otherwise the report has no title until Phase 4's Gemini normalization. | Low | Dev | Phase 4 |
+
+### AI and research (Phase 4)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-050 | **Gemini and Tavily have never been called with real keys** in this environment (the keys need rotating, G-004). The REST payloads follow the public docs, but `responseJsonSchema` support, model id validity and Tavily response fields must be confirmed with `pytest -m live` plus a real investigation. | High | Owner + Dev | Before Phase 5 tuning |
+| G-051 | **No cost or quota tracking** per investigation (tokens, Tavily credits). Quota errors degrade gracefully but aren't surfaced to admins. | Medium | Dev | Phase 9 (admin analytics) |
+| G-052 | **No caching of research results** across investigations of the same company (each run spends up to 6 queries). | Medium | Dev | P1 (Phase 11) |
+| G-053 | The fake LLM only exercises the plumbing; there's **no evaluation set** of real job ads with recorded model outputs yet. | Medium | Dev | Phase 5 (`tests/eval`) |
+| G-054 | Evidence `published_at` isn't parsed from Tavily's `published_date` (kept only in memory); listing-age signals rely on JSON-LD `datePosted`. | Low | Dev | Phase 5 |
+| G-055 | The vacancy-on-official-site check relies on the model reading search snippets; there's no dedicated careers-page fetch yet. | Medium | Dev | Phase 5 |
 
 ### Extension
 

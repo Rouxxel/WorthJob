@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WorthJob",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Know if a job is worth your time.",
   "icons": {
     "16": "assets/icon-16.png",

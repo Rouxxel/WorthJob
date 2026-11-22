@@ -34,8 +34,8 @@ Or run `start.bat` / `start.sh`, which do the same and then start the server.
 | `SUPABASE_PROJECT_REF` | Yes | The `<ref>` in `https://<ref>.supabase.co` |
 | `DATABASE_URL` | Yes (for `db: ok`) | Supabase → **Connect** → **Session pooler** (host like `aws-0-eu-west-1.pooler.supabase.com`, user `postgres.<ref>`) |
 | `MIGRATIONS_DATABASE_URL` | Yes, from Phase 1 | Supabase → **Connect** → **Direct connection** (`db.<ref>.supabase.co`; needs IPv6), or the session pooler string on IPv4-only networks |
-| `LLM_PROVIDER` / `GEMINI_API_KEY` | From Phase 4 | Google AI Studio. Keep `fake` until then. |
-| `RESEARCH_PROVIDER` / `TAVILY_API_KEY` | From Phase 4 | Tavily dashboard. Keep `fake` until then. |
+| `LLM_PROVIDER` / `GEMINI_API_KEY` / `GEMINI_MODEL` | Optional (Phase 4+) | Google AI Studio. `fake` works fully offline; set `gemini` plus a key and a valid model id for real analysis |
+| `RESEARCH_PROVIDER` / `TAVILY_API_KEY` | Optional (Phase 4+) | Tavily dashboard. `fake` returns synthetic `*.example` results |
 | `SUPABASE_STORAGE_S3_*` | From Phase 6 | Supabase → Storage → S3 configuration |
 | `ALLOWED_ORIGINS` | Yes | Add `chrome-extension://<your extension id>` (from `chrome://extensions`) |
 

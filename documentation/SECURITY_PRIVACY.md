@@ -1,6 +1,6 @@
 # WorthJob — Security and privacy
 
-**Version:** 2 (Phase 3). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
+**Version:** 3 (Phase 4). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
 
 ## 1. Data we hold (Phase 1)
 
@@ -61,6 +61,18 @@ The API fetches URLs supplied by users, so it must never become a way to reach i
 **Retrieval ethics:** no sign-in, no bypassing paywalls, login walls or bot protection. 401/403/429/451 responses, challenge pages and near-empty pages produce `needs_manual_input`, and the user can paste the description instead (PRD §17).
 
 **Content handling:** page HTML is parsed with the standard-library parser and never executed or rendered. Only extracted text and fields are stored: on the shared `jobs` row for fetched pages, and on the investigation for pasted text. Pasted descriptions are never written to the shared job.
+
+## 2c. Data sent to AI and research providers (Phase 4)
+
+| Provider | Receives | Never receives |
+|---|---|---|
+| Google Gemini (`LLM_PROVIDER=gemini`) | Job advertisement text (≤ 20k characters), deterministic extraction fields, normalized job, evidence titles, URLs and snippets | CV text, candidate profile, preferences, email, name, tokens |
+| Tavily (`RESEARCH_PROVIDER=tavily`) | Search queries built from company name and job title | Anything about the user |
+
+- Integration-tested: a marker placed in the user's preferences and email never appears in any prompt or query.
+- Keys are sent in headers (`x-goog-api-key`, `Authorization: Bearer`), never in URLs; error messages and logs never include keys, prompts or content.
+- Prompts treat job content as untrusted (fenced and neutralized), and findings are validated in code (`AI_PROMPTS.md` §1).
+- Vendor terms: review Google's and Tavily's data-use and retention terms before inviting real users (gap G-030). Free tiers may use inputs to improve services.
 
 ## 3. Supabase posture (ADR-015)
 

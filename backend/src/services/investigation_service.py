@@ -33,7 +33,9 @@ from src.models.investigation_models import (
     ManualInputRequest,
 )
 from src.models.report_models import ReportResponse
-from src.resources.db.orm import InvestigationOrm, UserOrm
+from sqlalchemy import select
+
+from src.resources.db.orm import EvidenceOrm, InvestigationOrm, UserOrm
 from src.resources.db.repositories.investigation_repository import (
     InvestigationRepository,
     JobRepository,
@@ -195,4 +197,11 @@ async def get_report(
     if investigation.status != "completed":
         raise AppError(409, "REPORT_NOT_READY", "This report isn't ready yet.")
     job = await JobRepository(session).get(investigation.job_id)
-    return report_service.build_report(investigation, job)
+    evidence = (
+        await session.execute(
+            select(EvidenceOrm)
+            .where(EvidenceOrm.investigation_id == investigation.id)
+            .order_by(EvidenceOrm.position)
+        )
+    ).scalars()
+    return report_service.build_report(investigation, job, list(evidence))

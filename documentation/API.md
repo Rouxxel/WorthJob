@@ -1,6 +1,6 @@
 # WorthJob — API reference
 
-**Version:** 3 (Phase 3). Updated with every endpoint change (plan §5.4).
+**Version:** 4 (Phase 4). Updated with every endpoint change (plan §5.4).
 
 - Base URL (local): `http://127.0.0.1:8000`
 - Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, generated from the code and always current
@@ -31,7 +31,7 @@ Limits are configured per endpoint in `config_file.json` and keyed per IP, or **
 
 ### `GET /health` — health check
 
-200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.4.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
+200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.5.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
 
 ### `POST /auth/register` — create an account
 
@@ -190,7 +190,9 @@ Contract for PRD §11, stable from Phase 2. Each engine section has `availabilit
   "fit": { "availability": "not_implemented", "fit_score": null, "matching_skills": [], "missing_or_unverified": [], "...": "…" },
   "alignment": { "availability": "not_implemented", "alignment_score": null, "matches": [], "conflicts": [], "unknowns": [], "dealbreakers": [], "...": "…" },
   "community": null, "next_steps": [], "evidence": [],
-  "disclosures": ["Placeholder report: …"], "engine_versions": { "pipeline": "stub-0.1" }
+  "evidence": [ { "id": "ev_0", "source_type": "job_page", "url": "https://…", "title": "…", "summary": "…", "reliability": "independent" } ],
+  "disclosures": ["Placeholder report: …"],
+  "engine_versions": { "pipeline": "stub-0.3", "extraction": "deterministic-0.1", "llm": "gemini:<model>", "research": "tavily" }
 }
 ```
 

@@ -69,7 +69,9 @@ Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tes
 
 Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests.
 
-Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Integration tests replace page retrieval with `FakeFetch` (autouse `fake_fetch` fixture; `fake_fetch.respond(outcome, fixture)`), so they never touch the network. Job-page fixtures are synthetic: `backend/tests/fixtures/jobs/`. Autouse fixtures set the stub stage delay to 0 and give each test a fresh runner; tests call `await get_runner().wait_idle()` before asserting results.
+Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 4: 303 backend tests at 97.2% combined coverage. Providers are tested with `respx` (no real API calls); integration tests use the fake providers and cover research and LLM outages and the data-minimization guarantee.
+
+Integration tests replace page retrieval with `FakeFetch` (autouse `fake_fetch` fixture; `fake_fetch.respond(outcome, fixture)`), so they never touch the network. Job-page fixtures are synthetic: `backend/tests/fixtures/jobs/`. Autouse fixtures set the stub stage delay to 0 and give each test a fresh runner; tests call `await get_runner().wait_idle()` before asserting results.
 
 ## 6. Manual QA checklist (before tagging a release)
 

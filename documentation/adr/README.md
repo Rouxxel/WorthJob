@@ -19,3 +19,4 @@ Format: **Status / Context / Decision / Consequences / Alternatives** (plan §5.
 | [ADR-0013](0013-ci-cd-github-actions.md) | CI/CD with GitHub Actions; CD produces release artifacts |
 | [ADR-0014](0014-sql-in-root-migrations-folder.md) | All SQL lives in the root migrations/ folder |
 | [ADR-0015](0015-supabase-data-platform.md) | Supabase is the data platform |
+| [ADR-0016](0016-provider-rest-clients.md) | Call Gemini and Tavily over REST with httpx instead of SDKs |

@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.6 (Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–3 done; Phase 4 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
+**Version:** 1.7 (Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–4 done; Phase 5 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -710,7 +710,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me | **Done** (2026-11-22) |
 | 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end | **Done** (2026-11-22) |
 | 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | **Done** (2026-11-22) |
-| 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | Not started |
+| 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | **Done** (2026-11-22) |
 | 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | Not started |
 | 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | Not started |
 | 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | Not started |
@@ -1047,6 +1047,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 4 — AI and Research Providers, Evidence Store
 
+> **Status: Done (2026-11-22).** Exit criteria met offline with the fake providers: an investigation stores normalized job data and evidence with source links. Real Gemini and Tavily calls are implemented and mock-tested but **not yet verified with live keys** (gap G-050). Completion notes are at the end of this phase.
+
 **Goal:** Reliable, abstracted Gemini and Tavily integrations, and traceable evidence.
 **PRD:** §13.1, §13.2, §14 steps 5–8, §19 (structured AI outputs, graceful degradation), §21.7, §21.10.
 
@@ -1087,6 +1089,26 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - An investigation of a real URL stores normalized job data and at least one evidence item with source links; it works fully offline with fake providers (PRD §21.7).
+
+
+### Completion notes (Phase 4)
+
+**Delivered:**
+
+- **Providers:**
+  - `GeminiProvider`: REST, JSON schema, retries with jittered backoff, quota and auth mapping, schema-rejection fallback, one repair attempt.
+  - `TavilyProvider`: REST, snippets only.
+  - Deterministic fakes, and a factory driven by settings.
+- **Versioned prompts** with fenced and neutralized untrusted content, **code-level finding validation**, and a research service (bounded plan, parallel searches, classification, deduplication, `ev_<n>` evidence rows).
+- **Pipeline:** normalization, research and evidence analysis wired into `extracting` / `researching` / `analyzing`, with graceful degradation and recorded prompt, model and provider versions. Migration `0004` (`analysis`). The report now lists evidence.
+- **Tests:** 303 backend tests at 97.2% combined coverage. Provider tests with `respx`: retries, quota, auth, schema fallback, repair, keys only in headers. Integration tests cover research and LLM outages, and that preferences and email never reach providers.
+- **Docs:** AI_PROMPTS.md, ADR-016, ARCHITECTURE, SECURITY_PRIVACY §2c, DATA_MODEL, API, DEVELOPMENT, TESTING, CHANGELOG 0.5.0, GAPS G-050–G-055.
+
+**Decisions and findings:**
+
+1. **REST instead of SDKs** (ADR-016): explicit timeouts and retries, keys in headers, and mocking with the same `respx` stack. A live verification is still owed (G-050).
+2. Prompt instructions must not contain literal fence tags: an early draft did, which broke both fence counting and context parsing. The tests caught it, and the instructions now refer to blocks by name.
+3. Degradation, not failure: a fully failing provider still produces a completed (placeholder) report with explicit disclosures, matching PRD §19.
 
 ---
 

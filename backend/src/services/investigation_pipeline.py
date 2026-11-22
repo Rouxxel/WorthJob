@@ -20,8 +20,13 @@ Each stage records its status and progress in its own database session.
   within ``job_refresh_hours``) and ``extracting`` (JSON-LD / meta / text, or
   the pasted description) are real. Results are stored on the shared job
   (fetched pages only) and on the investigation (``extracted_job``).
-* ``researching``, ``analyzing`` and ``scoring`` are still stubs (Phases 4–8),
-  so reports remain clearly labelled placeholders.
+* **Phase 4:** ``extracting`` adds AI normalization (prompt
+  ``job_normalization``), ``researching`` runs independent research and stores
+  evidence, and ``analyzing`` runs the evidence-based analysis (prompt
+  ``evidence_analysis``) with code-level finding validation. Provider failures
+  *degrade* the run (recorded in ``analysis.degradations``) instead of failing it.
+* ``scoring`` and the three engines are still stubs (Phases 5–8), so reports
+  remain clearly labelled placeholders.
 """
 
 # Native imports
@@ -35,13 +40,17 @@ from src.core_specs.configuration.config_loader import config_loader
 from src.resources.db.engine import get_sessionmaker
 from src.resources.db.orm import InvestigationOrm, JobOrm, UserOrm
 from src.resources.db.repositories.investigation_repository import PipelineRepository
-from src.services import analytics_service
+from src.models.llm.analysis_schemas import EvidenceAnalysis, JobNormalization
+from src.services import analytics_service, prompt_service, research_service
+from src.services.findings import validate_findings
 from src.services.job_extraction_service import ExtractedJob, extract_from_html, extract_from_text
+from src.services.providers import factory as providers
+from src.services.providers.errors import ProviderError
 from src.services.retrieval.fetcher import FetchResult, fetch_job_page
 from src.utils.custom_logger import log_handler
 
 """VARIABLES-----------------------------------------------------------"""
-PIPELINE_VERSION = "stub-0.2"
+PIPELINE_VERSION = "stub-0.3"
 EXTRACTION_VERSION = "deterministic-0.1"
 STAGE_LABELS = {
     "queued": "Queued",
@@ -200,6 +209,60 @@ async def _fetch_and_extract(investigation: InvestigationOrm) -> ExtractedJob:
     return extracted
 
 
+def _normalization_fallback(extracted: ExtractedJob) -> JobNormalization:
+    """Job fields from deterministic extraction (used when the LLM is unavailable)."""
+    work_mode = (
+        extracted.work_mode if extracted.work_mode in ("remote", "hybrid", "onsite") else "unknown"
+    )
+    return JobNormalization(
+        title=extracted.title,
+        company=extracted.company,
+        company_website=extracted.company_url,
+        location=extracted.location,
+        work_mode=work_mode,
+    )
+
+
+async def _normalize(llm, extracted: ExtractedJob, degradations: list[str]) -> JobNormalization:
+    prompt = prompt_service.render(
+        "job_normalization",
+        extracted.description_text,
+        {"job": {k: v for k, v in extracted.to_dict().items() if k != "description_text"}},
+    )
+    try:
+        return await llm.generate_structured(prompt.versioned_id, prompt.text, JobNormalization)
+    except ProviderError as exc:
+        log_handler.warning("Normalization degraded (%s %s)", exc.provider, exc.code)
+        degradations.append(f"normalization:{exc.code}")
+        return _normalization_fallback(extracted)
+
+
+async def _analyze_evidence(
+    llm, normalized: JobNormalization, job_text: str, evidence: list[dict], degradations: list[str]
+) -> dict:
+    context = {
+        "job": normalized.model_dump(exclude={"research_queries"}),
+        "evidence": [
+            {
+                k: item.get(k)
+                for k in ("id", "source_type", "url", "title", "summary", "reliability")
+            }
+            for item in evidence
+        ],
+    }
+    prompt = prompt_service.render("evidence_analysis", job_text, context)
+    try:
+        analysis = await llm.generate_structured(prompt.versioned_id, prompt.text, EvidenceAnalysis)
+    except ProviderError as exc:
+        log_handler.warning("Evidence analysis degraded (%s %s)", exc.provider, exc.code)
+        degradations.append(f"evidence_analysis:{exc.code}")
+        return {"available": False, "findings": [], "unknowns": ["AI analysis was unavailable."]}
+    data = analysis.model_dump(exclude={"findings"})
+    data["available"] = True
+    data["findings"] = validate_findings(analysis.findings, {item["id"] for item in evidence})
+    return data
+
+
 async def run(investigation_id: uuid.UUID) -> None:
     """
     Run one investigation until it completes, fails or needs manual input.
@@ -237,11 +300,48 @@ async def run(investigation_id: uuid.UUID) -> None:
                 await _needs_manual_input(investigation_id, "manual_too_short")
         else:
             extracted = await _fetch_and_extract(investigation)
+        llm = providers.get_llm_provider()
+        degradations: list[str] = []
+        normalized = await _normalize(llm, extracted, degradations)
         await _set(investigation_id, "extracting", 40, extracted_job=extracted.to_dict())
 
+        research = None
+        evidence_analysis: dict = {}
         for status, progress in LATER_STAGES:
             await _set(investigation_id, status, progress)
+            if status == "researching":
+                async with get_sessionmaker()() as session:
+                    job = await session.get(JobOrm, investigation.job_id)
+                research = await research_service.research(
+                    investigation_id, normalized, job.source_url, providers.get_research_provider()
+                )
+                if research.coverage == "none":
+                    degradations.append("research:unavailable")
+            elif status == "analyzing":
+                evidence_analysis = await _analyze_evidence(
+                    llm, normalized, extracted.description_text, research.evidence, degradations
+                )
             await _stub_stage(investigation_id, status)
+        await _set(
+            investigation_id,
+            "scoring",
+            95,
+            analysis={
+                "normalized_job": normalized.model_dump(),
+                "evidence_analysis": evidence_analysis,
+                "research": {
+                    "coverage": research.coverage,
+                    "queries": len(research.queries),
+                    "failed_queries": research.failed_queries,
+                    "evidence_count": len(research.evidence),
+                },
+                "degradations": degradations,
+            },
+            prompt_versions={
+                "job_normalization": f"v{prompt_service.ACTIVE_VERSIONS['job_normalization']}",
+                "evidence_analysis": f"v{prompt_service.ACTIVE_VERSIONS['evidence_analysis']}",
+            },
+        )
     except _StopPipeline:
         return
 
@@ -251,7 +351,12 @@ async def run(investigation_id: uuid.UUID) -> None:
         100,
         stage=None,
         completed_at=datetime.now(UTC),
-        engine_versions={"pipeline": PIPELINE_VERSION, "extraction": EXTRACTION_VERSION},
+        engine_versions={
+            "pipeline": PIPELINE_VERSION,
+            "extraction": EXTRACTION_VERSION,
+            "llm": f"{llm.name}:{llm.model}",
+            "research": providers.get_research_provider().name,
+        },
     )
     log_handler.info("Investigation %s completed (placeholder engines)", investigation_id)
     await analytics_service.track(

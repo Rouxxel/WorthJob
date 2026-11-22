@@ -22,13 +22,14 @@ from typing import Any
 # Other files imports
 from src.models.report_models import (
     AlignmentSection,
+    EvidenceItem,
     FitSection,
     JobOverview,
     RecommendationSection,
     ReportResponse,
     TrustSection,
 )
-from src.resources.db.orm import InvestigationOrm, JobOrm
+from src.resources.db.orm import EvidenceOrm, InvestigationOrm, JobOrm
 
 """VARIABLES-----------------------------------------------------------"""
 PLACEHOLDER_EXPLANATION = (
@@ -61,6 +62,21 @@ def _disclosures(investigation: InvestigationOrm, extracted: dict[str, Any]) -> 
             )
     else:
         notes.append("The job page was not retrieved.")
+    analysis = getattr(investigation, "analysis", None) or {}
+    degradations = analysis.get("degradations") or []
+    if any(d.startswith("normalization:") for d in degradations):
+        notes.append(
+            "AI normalization was unavailable, so job details come from automatic parsing only."
+        )
+    if "research:unavailable" in degradations:
+        notes.append(
+            "Independent research was unavailable, so nothing could be verified "
+            "against other sources."
+        )
+    elif (analysis.get("research") or {}).get("coverage") == "partial":
+        notes.append("Some research queries failed, so independent evidence is incomplete.")
+    if any(d.startswith("evidence_analysis:") for d in degradations):
+        notes.append("The evidence-based AI analysis was unavailable.")
     if investigation.candidate_profile_snapshot is None:
         notes.append("No CV profile was available, so Candidate Fit will be limited.")
     if investigation.preferences_snapshot is None:
@@ -68,21 +84,44 @@ def _disclosures(investigation: InvestigationOrm, extracted: dict[str, Any]) -> 
     return notes
 
 
-def build_report(investigation: InvestigationOrm, job: JobOrm) -> ReportResponse:
+def _evidence_items(evidence: list[EvidenceOrm]) -> list[EvidenceItem]:
+    return [
+        EvidenceItem(
+            id=f"ev_{row.position}",
+            source_type=row.source_type,
+            url=row.url,
+            title=row.title,
+            publisher=row.publisher,
+            published_at=row.published_at,
+            summary=row.summary,
+            reliability=row.reliability,
+        )
+        for row in sorted(evidence, key=lambda item: item.position)
+    ]
+
+
+def build_report(
+    investigation: InvestigationOrm, job: JobOrm, evidence: list[EvidenceOrm] | None = None
+) -> ReportResponse:
     """
     Build the report for a completed investigation.
 
     Parameters:
         investigation (InvestigationOrm): Completed investigation.
         job (JobOrm): Its shared job.
+        evidence (list[EvidenceOrm] | None): Evidence stored for the investigation.
 
     Returns:
         ReportResponse: The report contract.
     """
     extracted = investigation.extracted_job or {}
+    normalized = (getattr(investigation, "analysis", None) or {}).get("normalized_job") or {}
     source = extracted.get("source")
 
     def pick(field: str):
+        value = normalized.get(field)
+        if value not in (None, "", "unknown"):
+            return value
         return extracted.get(field) if extracted else getattr(job, field)
 
     return ReportResponse(
@@ -97,7 +136,7 @@ def build_report(investigation: InvestigationOrm, job: JobOrm) -> ReportResponse
             location=pick("location"),
             employment_type=pick("employment_type"),
             work_mode=pick("work_mode"),
-            salary=pick("salary"),
+            salary=pick("salary") if isinstance(pick("salary"), dict) else None,
             original_url=job.source_url,
             domain=job.domain,
             retrieval_method="manual" if source == "manual" else job.retrieval_method,
@@ -109,6 +148,7 @@ def build_report(investigation: InvestigationOrm, job: JobOrm) -> ReportResponse
         trust=TrustSection(availability="not_implemented"),
         fit=FitSection(availability="not_implemented"),
         alignment=AlignmentSection(availability="not_implemented"),
+        evidence=_evidence_items(evidence or []),
         disclosures=_disclosures(investigation, extracted),
         engine_versions=dict(investigation.engine_versions or {}),
     )
