@@ -47,6 +47,7 @@ from src.resources.db.repositories.investigation_repository import (
     JobRepository,
     SnapshotRepository,
 )
+from src.services.investigation_pipeline import is_manual_only
 from src.services import analytics_service, report_service
 from src.services.investigation_pipeline import STAGE_LABELS
 from src.services.investigation_runner import InvestigationRunner
@@ -110,6 +111,13 @@ async def start(
             "You've reached today's analysis limit. Please try again tomorrow.",
         )
 
+    if payload.description_source == "page" and is_manual_only(url.normalized_url):
+        raise AppError(
+            400,
+            "PAGE_CAPTURE_NOT_ALLOWED",
+            "This site's terms don't allow reading its pages with extensions. "
+            "Copy the job description and paste it instead.",
+        )
     job = await JobRepository(session).get_or_create(url)
     candidate_snapshot, preferences_snapshot = await SnapshotRepository(session, user.id).capture()
     description = (payload.job_description or "").strip() or None
@@ -120,6 +128,9 @@ async def start(
         candidate_profile_snapshot=candidate_snapshot,
         preferences_snapshot=preferences_snapshot,
         manual_job_description=description,
+        extracted_job={"capture": "page"}
+        if description and payload.description_source == "page"
+        else None,
     )
     await session.commit()
 
@@ -128,7 +139,11 @@ async def start(
         "job_scan_started",
         user_id=user.id,
         is_test=user.is_test_account,
-        properties={"domain": url.domain, "has_manual_description": description is not None},
+        properties={
+            "domain": url.domain,
+            "has_manual_description": description is not None,
+            "capture": payload.description_source if description else "url",
+        },
     )
     return InvestigationCreated(investigation_id=investigation.id, status="queued")
 

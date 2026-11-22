@@ -19,10 +19,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const extDir = resolve(process.argv[2] || join(here, '..'));
 const repoVersionFile = resolve(here, '..', '..', 'VERSION');
 
-const ALLOWED_PERMISSIONS = new Set(['storage', 'sidePanel']);
+// "Analyze this page" (GAPS G-120): activeTab grants temporary access ONLY to the tab where the
+// user invokes WorthJob (toolbar icon or right-click menu); scripting reads that tab's visible text;
+// contextMenus adds the right-click entry. No host access to other sites, no content scripts.
+const ALLOWED_PERMISSIONS = new Set(['storage', 'sidePanel', 'activeTab', 'scripting', 'contextMenus']);
 const FORBIDDEN_PERMISSIONS = new Set([
-  'tabs', 'cookies', 'history', 'webRequest', 'webRequestBlocking', 'scripting',
-  'activeTab', 'debugger', 'management', 'downloads', 'clipboardRead', 'nativeMessaging',
+  'tabs', 'cookies', 'history', 'webRequest', 'webRequestBlocking',
+  'debugger', 'management', 'downloads', 'clipboardRead', 'nativeMessaging',
 ]);
 const ALLOWED_HOSTS = new Set([
   'http://localhost:8000/*',

@@ -204,7 +204,7 @@ async def _store_fetched_job(
         await session.commit()
 
 
-def _is_manual_only(url: str) -> bool:
+def is_manual_only(url: str) -> bool:
     """
     Domains whose terms prohibit automated access (``retrieval.manual_only_domains``).
 
@@ -289,7 +289,7 @@ async def _fetch_and_extract(investigation: InvestigationOrm) -> ExtractedJob:
         await _set(investigation.id, "extracting", 30)
         return ExtractedJob(**job.structured["extracted"])
 
-    if _is_manual_only(job.source_url):
+    if is_manual_only(job.source_url):
         log_handler.info(
             "Investigation %s: manual-only domain, no automated access", investigation.id
         )
@@ -523,6 +523,8 @@ async def run(investigation_id: uuid.UUID) -> None:
         if investigation.manual_job_description:
             await _set(investigation_id, "extracting", 30)
             extracted = extract_from_text(investigation.manual_job_description)
+            if (investigation.extracted_job or {}).get("capture") == "page":
+                extracted.source = "page"
             if not extracted.has_enough_text:
                 await _needs_manual_input(investigation_id, "manual_too_short")
         else:

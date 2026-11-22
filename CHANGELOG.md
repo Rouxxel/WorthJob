@@ -22,6 +22,13 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 - **No automated access to LinkedIn** (ToS decision): `retrieval.manual_only_domains = ["linkedin.com"]`. These pages are never fetched or extracted; the status is `RETRIEVAL_MANUAL_ONLY` and the user pastes the description.
 - **Migration guard:** Alembic refuses to change a non-local database without `WORTHJOB_MIGRATE_TARGET=<host>`, and refuses downgrades there without `WORTHJOB_ALLOW_REMOTE_DOWNGRADE=1`. It always prints the plan (host, current → head, pending revisions) first. `scripts/deploy_local` shows the plan and asks before applying (`--yes` / `-Yes` to skip).
 
+- **"Analyze this page"** (G-120): reads the job ad from the tab the user already has open, so boards that block server-side readers (InfoJobs, StepStone, Indeed…) work.
+  - Two ways to start it: the side-panel button, or right-click → "Analyze this job with WorthJob".
+  - JSON-LD `JobPosting` data comes first, then the main visible text (≤ 30,000 characters).
+  - Permissions: `activeTab` (only the tab where the user invokes WorthJob), `scripting` and `contextMenus`. No content scripts and no other host access.
+  - `POST /jobs/analyze` accepts `description_source: "page"`; the report discloses it, and WorthJob never fetches the URL in that case.
+  - **LinkedIn is excluded** (its terms prohibit extensions scraping it): refused in the extension and with `400 PAGE_CAPTURE_NOT_ALLOWED` on the server. The user's own pasted text is always allowed.
+
 ### Fixed (Phase 10)
 
 - The extract fallback logged nothing when Tavily returned too little text, so InfoJobs looked as if it had never been tried. It now logs why it gave up. The browser-check detection also recognises InfoJobs' Spanish JavaScript-check page.

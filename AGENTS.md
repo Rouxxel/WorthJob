@@ -51,7 +51,7 @@ On Windows, use `127.0.0.1` rather than `localhost` for local Postgres: `localho
 
 - Vanilla ES modules, no bundler, no npm runtime dependencies. MV3 CSP: no inline scripts or handlers, no remote code.
 - `lib/` modules don't call `chrome.*` at import time, so they can be unit tested with `node:test` and `tests/mocks/chrome.js`.
-- Render untrusted text with `textContent` only (ADR-011). Permissions stay `storage` + `sidePanel`, and `host_permissions` only the backend origin (checked by `npm run check`).
+- Render untrusted text with `textContent` only (ADR-011). Permissions are limited to `storage`, `sidePanel`, `activeTab`, `scripting` and `contextMenus` ("Analyze this page" reads only the tab where the user invokes WorthJob). There are no content scripts, and `host_permissions` contains only the backend origin (checked by `npm run check`).
 - The extension never holds Supabase, Gemini or Tavily credentials.
 
 ## Repository rules

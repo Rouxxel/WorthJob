@@ -70,6 +70,11 @@ def _disclosures(investigation: InvestigationOrm, extracted: dict[str, Any]) -> 
         notes.append(
             "Job details come from the description you pasted; the page itself was not read."
         )
+    elif source == "page":
+        notes.append(
+            "Job details were read from the page open in your browser ('Analyze this page'); "
+            "WorthJob didn't fetch the page itself."
+        )
     elif source == "extract":
         notes.append(
             "This site blocks direct reading, so the advertisement text was retrieved through the "

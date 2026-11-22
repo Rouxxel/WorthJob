@@ -52,6 +52,13 @@ class InvestigationCreate(BaseModel):
         max_length=_cfg["manual_description_max_chars"],
         description="Optional pasted job description (used when the page can't be retrieved).",
     )
+    description_source: Literal["paste", "page"] = Field(
+        default="paste",
+        description=(
+            "Where job_description came from: 'paste' (typed or pasted by the user) or 'page' "
+            "(read by the extension from the page open in the user's browser, 'Analyze this page')."
+        ),
+    )
 
 
 class ManualInputRequest(BaseModel):

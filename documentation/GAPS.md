@@ -116,13 +116,14 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 
 | G-121 | LinkedIn **search-results** links (`/jobs/search-results/?currentJobId=…`) point at a list page, not the ad. They're now canonicalized to `/jobs/view/<id>/`, but that page is still blocked (G-120). | Low | Dev | With G-120 |
 
-| G-120 | **Blocked boards (partly mitigated):** the Tavily Extract fallback now reads **StepStone** (verified live) and **LinkedIn** (works, but intermittently; one retry added). **InfoJobs** returns a browser-check page even through Tavily, which is rejected so the user pastes the description. The full fix for every board remains the "Analyze this page" extension feature (reads the user's own tab). | Medium | Dev | Phase 11 |
 | G-124 | LinkedIn extract text sometimes starts with a page banner ("Get notified about new … jobs"), so the deterministic title is wrong when Gemini is unavailable. Normalization fixes it when the LLM works. | Low | Dev | Phase 11 |
 | G-125 | Shared `jobs` rows aren't purged when no investigation references them any more (retention). | Low | Dev | Phase 11 |
 | G-126 | **Gemini free-tier quota is the bottleneck:** `gemini-2.5-flash` ran out after about 15 calls on 2026-11-22, and runs then degrade (no normalization, Fit unavailable because the CV parse failed). Real-ad calibration (G-111) needs billing or a higher quota. | High | Owner | v1.0.0 |
 
 | G-128 | Migration `0008` reached Supabase through an Alembic run on 2026-11-22 without an explicit request; the exact command couldn't be identified from the logs (no data was affected, and no downgrade or drop ran there). Mitigated by the migration guard (RUNBOOK §5b); there's no automated test of the guard itself yet (verified manually: read-only allowed, unconfirmed upgrade refused, downgrade refused, confirmed upgrade allowed). | Medium | Dev | Phase 11 |
 | G-129 | Terms of the other boards (StepStone, InfoJobs, Indeed, Glassdoor, …) haven't been reviewed; they're still read directly and then through the extract fallback. Review them and add domains to `manual_only_domains` where automated access is prohibited. | Medium (before external users) | Owner | Phase 11 |
+
+| G-130 | "Analyze this page" is covered by unit tests (fake DOM, mock `chrome`) and backend integration tests, but not yet checked in a real Chrome on InfoJobs, StepStone and Indeed pages. | Medium | Owner + Dev | Next manual test |
 
 ### Extension
 
@@ -154,6 +155,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-118 | End-to-end latency was unmeasured (68 s on the first live run). | 2026-11-22 | Live run with fixed schemas: legitimate ad 34 s, scam ad 41 s, CV parse 9 s, all under the p50 60 s target; p95 over 20+ ads is still in G-111 |
 | G-127 | Tavily Extract returned InfoJobs' browser-check page, which was analysed as an ad. | 2026-11-22 | `looks_like_block_text` rejects access and browser-check pages (EN/ES/DE) and `min_chars` was raised to 800; integration-tested with the real page text |
 | G-123 | LinkedIn ToS: automated access through the extract fallback. | 2026-11-22 | Decided: no automated access to LinkedIn at all (`manual_only_domains`); users paste the description. See SECURITY_PRIVACY §2c-bis |
+| G-120 | Major job boards block server-side reading (InfoJobs blocks Tavily too, with a JavaScript check). | 2026-11-22 | **"Analyze this page"**: the extension reads the ad from the user's open tab (activeTab), unit- and integration-tested. LinkedIn is excluded by the ToS decision; a manual check in Chrome on InfoJobs is pending (G-130) |
 | G-001 | Supabase `.env` (project ref, pooler URLs, password, JWT secret) was invalid. | 2026-11-22 | Fixed: session pooler `aws-0-eu-west-1`, migrations `0001`–`0007` applied (14 tables, all with RLS), `/health` reports `db: ok` |
 | G-072 | Supabase Storage had only been tested with a fake S3 client. | 2026-11-22 | Verified live: CV upload, parse and account deletion against the private `cv-documents` bucket; no leftover objects |
 | G-020 | The extension ID wasn't stable. | 2026-11-22 | Phase 10: fixed manifest `key`, ID `jlibbdlndcpddiihjdmeffmgoplcgmad` |

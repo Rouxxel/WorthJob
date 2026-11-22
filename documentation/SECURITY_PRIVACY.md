@@ -90,6 +90,17 @@ When a job board blocks WorthJob's own fetcher (`blocked` or `unreachable`) or r
 - **Other boards:** they're read directly, then through the extract fallback, until their terms are reviewed (gap G-129). Add a domain to `manual_only_domains` to stop all automated access to it, or to `retrieval.extract_fallback.denied_domains` to keep direct fetching but skip the third-party extractor.
 - **Research isn't affected:** Tavily web search for employer research is separate. Its search results can include LinkedIn company pages, which come from Tavily's search index, not from WorthJob fetching LinkedIn.
 
+## 2c-ter. "Analyze this page" (Phase 10)
+
+The extension reads the job ad from the tab the user has open, **only when the user asks**: the side-panel button, the toolbar icon on that tab, or the right-click menu entry "Analyze this job with WorthJob".
+
+| Control | How |
+|---|---|
+| Scope | `activeTab`: temporary access to that one tab, granted by the user's click. There's no host access to other sites, no content scripts and no background reading |
+| What is read | JSON-LD `JobPosting` fields, then the visible text of the page's main area (≤ 30,000 characters). The page isn't modified, and no cookies, form values or credentials are read |
+| What is sent | That text, plus the page URL, to the WorthJob backend (the same as pasting), which never fetches the URL in this case |
+| Terms of service | LinkedIn's terms prohibit browser plugins that scrape it, so capture is **refused for LinkedIn** in the extension and on the server (`PAGE_CAPTURE_NOT_ALLOWED`). Other boards: the user views the page normally and WorthJob reads what's shown, but terms review is still pending (G-129) |
+
 ## 2d. CV lifecycle (Phase 6)
 
 ```mermaid

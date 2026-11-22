@@ -12,6 +12,7 @@ import { createApiClient } from './lib/api.js';
 import { createAuth } from './lib/auth.js';
 import { STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
 import { createPoller } from './lib/poller.js';
+import { captureActiveTab } from './lib/page_capture.js';
 import { completenessHint } from './lib/profile.js';
 import { el, labelText, reportSummary } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
@@ -47,6 +48,8 @@ const els = {
   userName: $('userName'),
   userEmail: $('userEmail'),
   analyzeForm: $('analyzeForm'),
+  analyzePageBtn: $('analyzePageBtn'),
+  analyzePageStatus: $('analyzePageStatus'),
   jobUrl: $('jobUrl'),
   analyzeBtn: $('analyzeBtn'),
   analyzeStatus: $('analyzeStatus'),
@@ -220,23 +223,51 @@ async function follow(investigationId) {
   }
 }
 
-async function onAnalyze(event) {
-  event.preventDefault();
-  const check = checkJobUrl(els.jobUrl.value);
-  if (!check.ok) return setStatus(els.analyzeStatus, check.message, 'error');
+async function startAnalysis(body, statusEl) {
   els.analyzeBtn.disabled = true;
-  setStatus(els.analyzeStatus, 'Starting…');
+  els.analyzePageBtn.disabled = true;
+  setStatus(statusEl, 'Starting…');
   try {
-    const created = await api.post('/jobs/analyze', { url: check.url });
+    const created = await api.post('/jobs/analyze', body);
     await storage.set(STORAGE_KEYS.currentInvestigationId, created.investigation_id);
-    setStatus(els.analyzeStatus, '');
+    setStatus(statusEl, '');
     els.jobUrl.value = '';
     showProgress({ status: 'queued', progress_pct: 0, stage_label: 'Queued' });
     await follow(created.investigation_id);
   } catch (error) {
+    if (error.status !== 401) setStatus(statusEl, error.message || 'Could not start the analysis.', 'error');
+  } finally {
     els.analyzeBtn.disabled = false;
-    if (error.status !== 401) setStatus(els.analyzeStatus, error.message || 'Could not start the analysis.', 'error');
+    els.analyzePageBtn.disabled = false;
   }
+}
+
+async function onAnalyze(event) {
+  event.preventDefault();
+  const check = checkJobUrl(els.jobUrl.value);
+  if (!check.ok) return setStatus(els.analyzeStatus, check.message, 'error');
+  await startAnalysis({ url: check.url }, els.analyzeStatus);
+}
+
+/** "Analyze this page": read the ad from the current tab (activeTab) and analyse that text. */
+async function onAnalyzePage() {
+  setStatus(els.analyzePageStatus, 'Reading the page…');
+  const capture = await captureActiveTab(chrome);
+  if (!capture.ok) return setStatus(els.analyzePageStatus, capture.message, 'error');
+  await startAnalysis({ url: capture.url, job_description: capture.text, description_source: 'page' }, els.analyzePageStatus);
+}
+
+const PENDING_CAPTURE_KEY = 'pendingPageCapture';
+
+/** A capture made from the right-click menu (background.js): start it once, if fresh. */
+async function consumePendingCapture() {
+  const pending = await storage.get(PENDING_CAPTURE_KEY);
+  if (!pending) return;
+  await storage.remove(PENDING_CAPTURE_KEY);
+  if (Date.now() - (pending.at || 0) > 2 * 60 * 1000) return;
+  if (pending.error) return setStatus(els.analyzePageStatus, pending.error, 'error');
+  if (!(await auth.getToken())) return setStatus(els.analyzePageStatus, 'Sign in first, then try again.', 'error');
+  await startAnalysis({ url: pending.url, job_description: pending.text, description_source: 'page' }, els.analyzePageStatus);
 }
 
 async function onManualSubmit(event) {
@@ -304,12 +335,17 @@ async function init() {
   auth.refreshUser().then((user) => render(user)).catch(() => {});
   const pending = await storage.get(STORAGE_KEYS.currentInvestigationId);
   if (pending) follow(String(pending));
+  else consumePendingCapture();
 }
 
 els.tabLogin.addEventListener('click', () => setMode('login'));
 els.tabRegister.addEventListener('click', () => setMode('register'));
 els.authForm.addEventListener('submit', onSubmitAuth);
 els.analyzeForm.addEventListener('submit', onAnalyze);
+els.analyzePageBtn.addEventListener('click', onAnalyzePage);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[PENDING_CAPTURE_KEY]?.newValue) consumePendingCapture();
+});
 els.manualForm.addEventListener('submit', onManualSubmit);
 els.manualText.addEventListener('input', () => {
   els.manualCount.textContent = els.manualText.value.length.toLocaleString();

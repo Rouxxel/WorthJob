@@ -179,3 +179,60 @@ async def test_linkedin_is_never_accessed_automatically(api, fake_fetch, monkeyp
     assert (await api.get(f"/jobs/{investigation_id}/status", headers=headers)).json()[
         "status"
     ] == "completed"
+
+
+async def test_analyze_this_page_uses_the_captured_text_without_fetching(api, fake_fetch, clean_db):
+    """'Analyze this page' (G-120): text read from the user's open tab; WorthJob never fetches the URL."""
+    Extracting.calls = []
+    headers = await signed_in(api)
+    created = await api.post(
+        "/jobs/analyze",
+        json={
+            "url": "https://www.infojobs.net/madrid/software-engineer/of-id186fc4c9",
+            "job_description": AD,
+            "description_source": "page",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 202
+    await get_runner().wait_idle()
+    investigation_id = created.json()["investigation_id"]
+    status = (await api.get(f"/jobs/{investigation_id}/status", headers=headers)).json()
+    assert status["status"] == "completed"
+    assert fake_fetch.calls == [] and Extracting.calls == []
+    report = (await api.get(f"/reports/{investigation_id}", headers=headers)).json()
+    assert any("read from the page open in your browser" in d for d in report["disclosures"])
+    assert not any("description you pasted" in d for d in report["disclosures"])
+    events = run_sql(
+        clean_db,
+        "SELECT properties->>'capture' FROM worthjob.analytics_events WHERE event_name = 'job_scan_started'",
+    )
+    assert events == [("page",)]
+
+
+async def test_page_capture_is_refused_for_manual_only_sites(api):
+    headers = await signed_in(api)
+    response = await api.post(
+        "/jobs/analyze",
+        json={
+            "url": "https://www.linkedin.com/jobs/view/4487841532/",
+            "job_description": AD,
+            "description_source": "page",
+        },
+        headers=headers,
+    )
+    assert (
+        response.status_code == 400 and response.json()["error_code"] == "PAGE_CAPTURE_NOT_ALLOWED"
+    )
+    pasted = await api.post(
+        "/jobs/analyze",
+        json={"url": "https://www.linkedin.com/jobs/view/4487841532/", "job_description": AD},
+        headers=headers,
+    )
+    assert pasted.status_code == 202  # the user's own pasted text is always allowed
+    bad = await api.post(
+        "/jobs/analyze",
+        json={"url": "https://x.example/1", "description_source": "scrape"},
+        headers=headers,
+    )
+    assert bad.status_code == 422

@@ -212,6 +212,14 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 
 `label` is one of `strong_opportunity`, `worth_considering`, `proceed_with_caution`, `low_priority`, `do_not_apply`. `findings` follow the plan §4.3 contract (`type`: `verified_fact` | `ai_interpretation` | `community_opinion` | `unknown`).
 
+### "Analyze this page" (Phase 10)
+
+`POST /jobs/analyze` accepts `{url, job_description, description_source}`:
+- `description_source` is `"paste"` (default) or `"page"`. Use `"page"` when the extension read the text from the user's open tab.
+- With a description, WorthJob **never fetches the URL**; it only records where the ad came from.
+- `"page"` is refused for `retrieval.manual_only_domains` (`400 PAGE_CAPTURE_NOT_ALLOWED`).
+- The report discloses "read from the page open in your browser".
+
 ### History, feedback, analytics and account deletion (Phase 9)
 
 | Endpoint | Auth | Body / response | Errors |
@@ -280,6 +288,7 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 | `REPORT_NOT_READY` | 409 | Investigation not completed yet |
 | `MANUAL_INPUT_NOT_EXPECTED` | 409 | The investigation isn't waiting for a pasted description |
 | `RETRIEVAL_MANUAL_ONLY` | – (status) | The site's terms don't allow automated access (`retrieval.manual_only_domains`, for example LinkedIn): paste the description |
+| `PAGE_CAPTURE_NOT_ALLOWED` | 400 | `description_source: "page"` for a manual-only site (LinkedIn): paste the description instead |
 | `CV_INVALID_TYPE` | 400 | Not a PDF (name, content type or magic bytes) |
 | `CV_TOO_LARGE` / `CV_TOO_MANY_PAGES` | 400 | Over the size or page limit |
 | `CV_EMPTY` / `CV_ENCRYPTED` / `CV_UNREADABLE` | 400 | Empty, password-protected or corrupt PDF |

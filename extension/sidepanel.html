@@ -48,6 +48,10 @@
       <section class="card">
         <h2 class="card-title">Hi <span id="userName"></span></h2>
         <p class="muted small" id="userEmail"></p>
+        <button type="button" id="analyzePageBtn" class="btn btn-primary">Analyze this page</button>
+        <p class="muted small">Reads the job ad open in your current tab (works on boards that block automatic reading, such as InfoJobs). Only when you click.</p>
+        <p id="analyzePageStatus" class="status" aria-live="polite"></p>
+        <p class="muted small divider">or paste a link</p>
         <form id="analyzeForm" class="form" novalidate>
           <label class="field">
             <span>Job advertisement URL</span>

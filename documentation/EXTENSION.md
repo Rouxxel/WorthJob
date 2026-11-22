@@ -1,6 +1,6 @@
 # WorthJob — Chrome extension
 
-**Version:** 3 (Phase 8). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
+**Version:** 4 (Phase 10). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
 
 ## 1. Pages
 
@@ -96,3 +96,11 @@ npm run package    # dist/worthjob-extension-<version>.zip
 ```
 
 Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.
+
+## "Analyze this page" (Phase 10)
+
+- **Side panel:** the **Analyze this page** button runs `captureActiveTab(chrome)` (`lib/page_capture.js`), then calls `POST /jobs/analyze` with `description_source: "page"`.
+- **Right-click menu:** "Analyze this job with WorthJob" is handled in `background.js`, now an ES module. It opens the side panel within the click gesture, captures the page, and stores `pendingPageCapture`, which the side panel then starts (within 2 minutes).
+- **Access:** comes from `activeTab`. If the panel was opened from another tab, the user gets: "On the job ad, click the WorthJob toolbar icon (or right-click → Analyze this job), then try again".
+- **LinkedIn:** never read (`MANUAL_ONLY_DOMAINS`, mirrored on the server).
+- **Tests:** `tests/page_capture.test.mjs`.

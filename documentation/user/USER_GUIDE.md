@@ -45,6 +45,12 @@ Click an `[ev_n]` link to open the source.
 - Answer the questionnaire. Every question can be skipped, but each answer makes Alignment more precise.
 - Reports keep the profile and preferences from when they were created, so your later changes don't alter past reports.
 
+## 5b. Analyzing a job ad
+
+- **Best way:** open the job ad in Chrome, click the **WorthJob icon**, then **Analyze this page**. Or right-click the ad → **Analyze this job with WorthJob**. WorthJob reads the ad you're looking at, which works on boards such as InfoJobs and StepStone that block automatic reading.
+- **Paste a link:** works for many company career pages. If the page can't be read, you'll be asked to paste the description.
+- **LinkedIn:** LinkedIn's terms don't allow extensions to read its pages, so copy the description and paste it.
+
 ## 6. History, feedback and your data
 
 - **History:** the side panel shows your 5 most recent reports. Settings lists all of them.

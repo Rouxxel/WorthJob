@@ -258,3 +258,6 @@ a {
 .recent { list-style: none; padding: 0; margin: 0; }
 .recent li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .recent .btn-link { text-align: left; padding: 4px 0; }
+
+.divider { text-align: center; margin: 10px 0 4px; }
+#analyzePageBtn { width: 100%; }
