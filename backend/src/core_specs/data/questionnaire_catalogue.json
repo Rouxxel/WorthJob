@@ -8,20 +8,23 @@
             "fields": [
                 {"id": "desired_titles", "label": "Job titles you're aiming for", "type": "text_list", "max_items": 10},
                 {"id": "industries", "label": "Preferred industries", "type": "text_list", "max_items": 10},
-                {"id": "employment_types", "label": "Employment type", "type": "multi", "options": [
+                {"id": "employment_types", "label": "Employment type", "type": "multi", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "full_time", "label": "Full-time"},
                     {"id": "part_time", "label": "Part-time"},
                     {"id": "internship", "label": "Internship"},
                     {"id": "contract", "label": "Contract"},
                     {"id": "freelance", "label": "Freelance"}
                 ]},
-                {"id": "work_modes", "label": "Work mode", "type": "multi", "options": [
+                {"id": "work_modes", "label": "Work mode", "type": "multi", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "remote", "label": "Remote"},
                     {"id": "hybrid", "label": "Hybrid"},
                     {"id": "onsite", "label": "Onsite"}
                 ]},
                 {"id": "locations", "label": "Preferred locations", "type": "text_list", "max_items": 10},
-                {"id": "relocation", "label": "Willing to relocate?", "type": "single", "options": [
+                {"id": "relocation", "label": "Willing to relocate?", "type": "single", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "yes", "label": "Yes"},
                     {"id": "maybe", "label": "Maybe, for the right role"},
                     {"id": "no", "label": "No"}
@@ -33,35 +36,41 @@
             "title": "Company preferences",
             "core": false,
             "fields": [
-                {"id": "company_sizes", "label": "Company size", "type": "multi", "options": [
+                {"id": "company_sizes", "label": "Company size", "type": "multi", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "startup", "label": "Startup"},
                     {"id": "small", "label": "Small"},
                     {"id": "medium", "label": "Medium"},
                     {"id": "large", "label": "Large"},
                     {"id": "enterprise", "label": "Enterprise"}
                 ]},
-                {"id": "company_stages", "label": "Company stage", "type": "multi", "options": [
+                {"id": "company_stages", "label": "Company stage", "type": "multi", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "early_stage", "label": "Early-stage"},
                     {"id": "growth", "label": "Growth"},
                     {"id": "established", "label": "Established"}
                 ]},
-                {"id": "culture", "label": "Culture", "type": "multi", "options": [
+                {"id": "culture", "label": "Culture", "type": "multi", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "collaborative", "label": "Collaborative"},
                     {"id": "independent", "label": "Independent"},
                     {"id": "fast_paced", "label": "Fast-paced"},
                     {"id": "structured", "label": "Structured"}
                 ]},
-                {"id": "management_style", "label": "Management style", "type": "multi", "options": [
+                {"id": "management_style", "label": "Management style", "type": "multi", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "hands_on", "label": "Hands-on"},
                     {"id": "autonomous", "label": "Autonomous"},
                     {"id": "mentorship_driven", "label": "Mentorship-driven"}
                 ]},
-                {"id": "team_structure", "label": "Team structure", "type": "multi", "options": [
+                {"id": "team_structure", "label": "Team structure", "type": "multi", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "small_teams", "label": "Small teams"},
                     {"id": "cross_functional", "label": "Cross-functional teams"},
                     {"id": "specialized", "label": "Specialized teams"}
                 ]},
-                {"id": "hierarchy", "label": "Hierarchy", "type": "single", "options": [
+                {"id": "hierarchy", "label": "Hierarchy", "type": "single", "exclusive": "any", "options": [
+                    {"id": "any", "label": "Any"},
                     {"id": "flat", "label": "Flat"},
                     {"id": "moderate", "label": "Moderate"},
                     {"id": "hierarchical", "label": "Hierarchical"}

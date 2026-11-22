@@ -187,3 +187,9 @@
 .page .chip.selected {
   border-color: var(--accent-border);
 }
+
+/* Options made inactive by an exclusive "Any" choice */
+.chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

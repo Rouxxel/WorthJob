@@ -201,6 +201,7 @@ def test_catalogue_covers_prd_section_8():
         assert field_id in fields
     assert fields["salary"]["defaults"] == {"currency": "EUR", "period": "annual_gross"}
     assert {o["id"] for o in fields["company_sizes"]["options"]} == {
+        "any",
         "startup",
         "small",
         "medium",
@@ -208,6 +209,7 @@ def test_catalogue_covers_prd_section_8():
         "enterprise",
     }
     assert {o["id"] for o in fields["company_stages"]["options"]} == {
+        "any",
         "early_stage",
         "growth",
         "established",

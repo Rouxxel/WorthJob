@@ -14,12 +14,10 @@ import {
   addSkill,
   answersFromPreferences,
   buildPreferences,
-  markLacking,
   parseTextList,
   removeSkill,
   toggleMulti,
   toggleRanked,
-  unmarkLacking,
 } from './lib/profile.js';
 import { el } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
@@ -172,7 +170,7 @@ function renderReview() {
   }
   return card([
     el(document, 'h2', { className: 'card-title', text: 'Review your extracted profile' }),
-    el(document, 'p', { className: 'muted small', text: 'Remove anything wrong, add missing skills, and mark skills you don\u2019t have so WorthJob never assumes them.' }),
+    el(document, 'p', { className: 'muted small', text: 'Add any missing skills and remove anything that\u2019s wrong.' }),
     skillEditor(),
     careerGoals(),
     saveProfileActions(),
@@ -180,9 +178,10 @@ function renderReview() {
 }
 
 function skillEditor() {
-  const profile = state.candidate || { skills: [], explicitly_lacking_skills: [] };
-  state.candidate = profile;
+  // Only the skills you have: anything not listed is treated as unverified, never assumed
+  state.candidate = { ...(state.candidate || { skills: [] }), explicitly_lacking_skills: [] };
   const wrap = el(document, 'div');
+  const input = el(document, 'input', { attrs: { type: 'text', maxlength: '80', placeholder: 'Add a skill, then press Enter' } });
   const draw = () => {
     const skills = el(
       document,
@@ -190,50 +189,30 @@ function skillEditor() {
       { className: 'chips' },
       (state.candidate.skills || []).map((skill) => {
         const chip = el(document, 'span', { className: 'chip selected' }, [el(document, 'span', { text: skill.name })]);
-        const lacking = button("don't have", () => {
-          state.candidate = markLacking(state.candidate, skill.name);
-          draw();
-        }, 'chip-action');
         const remove = button('\u00d7', () => {
           state.candidate = removeSkill(state.candidate, skill.name);
           draw();
         }, 'chip-action');
         remove.setAttribute('aria-label', `Remove ${skill.name}`);
-        chip.append(lacking, remove);
+        chip.append(remove);
         return chip;
       }),
     );
-    const lackingChips = el(
-      document,
-      'div',
-      { className: 'chips' },
-      (state.candidate.explicitly_lacking_skills || []).map((name) => {
-        const chip = el(document, 'span', { className: 'chip lacking' }, [el(document, 'span', { text: name })]);
-        chip.append(button('undo', () => {
-          state.candidate = unmarkLacking(state.candidate, name);
-          draw();
-        }, 'chip-action'));
-        return chip;
-      }),
-    );
-    const input = el(document, 'input', { attrs: { type: 'text', maxlength: '80', placeholder: 'Add a skill, then press Enter' } });
-    input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        state.candidate = addSkill(state.candidate, input.value);
-        draw();
-      }
-    });
     wrap.replaceChildren(
-      el(document, 'h3', { text: 'Skills you have' }),
-      skills,
       el(document, 'label', { className: 'field' }, [el(document, 'span', { text: 'Add a skill' }), input]),
-      el(document, 'h3', { text: 'Skills you don\u2019t have' }),
-      (state.candidate.explicitly_lacking_skills || []).length
-        ? lackingChips
-        : el(document, 'p', { className: 'muted small', text: 'None marked.' }),
+      el(document, 'h3', { text: 'Skills you have' }),
+      (state.candidate.skills || []).length ? skills : el(document, 'p', { className: 'muted small', text: 'No skills yet.' }),
     );
   };
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      state.candidate = addSkill(state.candidate, input.value);
+      input.value = '';
+      draw();
+      input.focus();
+    }
+  });
   draw();
   return wrap;
 }
@@ -277,6 +256,7 @@ function renderField(field) {
       chips.replaceChildren(
         ...field.options.map((option) => {
           const selected = field.type === 'single' ? current === option.id : (current || []).includes(option.id);
+          const exclusiveOn = Boolean(field.exclusive) && (field.type === 'single' ? current === field.exclusive : (current || []).includes(field.exclusive));
           const rank = field.type === 'ranked' && selected ? (current || []).indexOf(option.id) + 1 : null;
           const chip = button(option.label, () => {
             if (field.type === 'single') state.answers[field.id] = current === option.id ? null : option.id;
@@ -285,6 +265,8 @@ function renderField(field) {
             draw();
           }, `chip${selected ? ' selected' : ''}`);
           chip.setAttribute('aria-pressed', String(selected));
+          // "Any" (exclusive) selected: the other options are inactive until it's deselected
+          chip.disabled = exclusiveOn && option.id !== field.exclusive;
           if (rank) chip.append(el(document, 'span', { className: 'rank', text: `#${rank}` }));
           return chip;
         }),

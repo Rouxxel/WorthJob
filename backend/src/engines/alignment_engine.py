@@ -258,8 +258,31 @@ def _location(prefs: dict, job_location: Optional[str], job_mode: str) -> Option
     )
 
 
+def without_any(preferences: dict) -> dict:
+    """
+    Treat the questionnaire's exclusive "Any" option as no preference.
+
+    Parameters:
+        preferences: Questionnaire answers.
+
+    Returns:
+        A copy where "any" is removed from lists, single answers of "any" become None, and
+        relocation "any" (doesn't mind) becomes "yes".
+    """
+    out = {}
+    for key, value in preferences.items():
+        if isinstance(value, list):
+            out[key] = [v for v in value if v != "any"]
+        elif value == "any":
+            out[key] = "yes" if key == "relocation" else None
+        else:
+            out[key] = value
+    return out
+
+
 def dimensions_to_assess(preferences: dict, career_intent: str) -> list[str]:
     """Soft dimensions the LLM should judge (only those the user answered)."""
+    preferences = without_any(preferences)
     out = []
     for key, dimension in SOFT_FROM_PREFERENCE.items():
         value = preferences.get(key)
@@ -313,7 +336,7 @@ def assess_alignment(  # pylint: disable=too-many-locals,too-many-branches,too-m
             status="unavailable",
             explanation="Answer the preferences questionnaire to see how well this job matches what you want.",
         )
-    prefs = preferences_snapshot["data"]
+    prefs = without_any(preferences_snapshot["data"])
     dims: list[dict[str, Any]] = []
     triggered_code: set[str] = set()
 

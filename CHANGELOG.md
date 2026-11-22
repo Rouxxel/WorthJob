@@ -6,6 +6,14 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **"Any" option in the questionnaire:** added to employment type, work mode, willingness to relocate and every company preference (size, stage, culture, management style, team structure, hierarchy).
+  - It's exclusive: selecting it makes the other options inactive until it's deselected, and the API rejects combining it with others.
+  - The alignment engine treats it as no preference, except relocation "Any", which counts as open to relocating.
+- **Simpler onboarding skills editor:**
+  - The "don't have" action and the "Skills you don't have" list are removed, because skills you don't list are already treated as unverified, never assumed.
+  - The "Add a skill" field now sits above "Skills you have".
+  - Saving clears any previously marked lacking skills.
+
 - **Silent health check:** clicking the logo or the WorthJob name and slogan in the extension header sends `GET /health` to the active backend, with no visual feedback. It wakes a sleeping Render instance before an analysis. Throttled to once per 5 s (`lib/health_ping.js`).
 - **Admins get the highest tier:** accounts in `ADMIN_EMAILS` always get Pro (unlimited, all scores). It's computed at request time (`plan_service.effective_plan_id`); the stored `users.plan` isn't changed, so removing an email from `ADMIN_EMAILS` reverts that account to its own plan.
 - **Live:** the API on Render (`https://worthjob.onrender.com`) and the landing page on Vercel (`https://worth-job.vercel.app`). The downloadable extension now defaults to the Render backend, with localhost kept for Developer mode.
