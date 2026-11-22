@@ -1,3 +1,6 @@
 - https://www.reddit.com/r/recruitinghell
 - https://www.reddit.com/r/jobs
 - https://www.reddit.com/r/careerguidance
+- https://www.reddit.com/r/jobsearch/
+- https://www.reddit.com/r/interviews/
+- 
