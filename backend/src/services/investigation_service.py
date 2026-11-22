@@ -1,0 +1,155 @@
+"""
+#############################################################################
+### Investigation service file
+###
+### @file investigation_service.py
+### @author WorthJob team
+### @date 2026
+#############################################################################
+
+Starting investigations, reporting their status and returning reports.
+
+* URLs are normalized so the same advertisement maps to one shared job.
+* Candidate-profile and preference **snapshots** are frozen into the
+  investigation when it is created (PRD §5.3).
+* A daily per-user quota (``ANALYZE_DAILY_QUOTA_PER_USER``) caps expensive
+  analysis on top of the per-user rate limit (PRD §17).
+* Another user's investigation is indistinguishable from a missing one (404).
+"""
+
+# Native imports
+import uuid
+from datetime import UTC, datetime
+
+# Third-party imports
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# Other files imports
+from src.core_specs.configuration.settings import get_settings
+from src.models.investigation_models import (
+    InvestigationCreate,
+    InvestigationCreated,
+    InvestigationStatusResponse,
+)
+from src.models.report_models import ReportResponse
+from src.resources.db.orm import InvestigationOrm, UserOrm
+from src.resources.db.repositories.investigation_repository import (
+    InvestigationRepository,
+    JobRepository,
+    SnapshotRepository,
+)
+from src.services import analytics_service, report_service
+from src.services.investigation_pipeline import STAGE_LABELS
+from src.services.investigation_runner import InvestigationRunner
+from src.services.retrieval.url_normalization import normalize_job_url
+from src.utils.errors import AppError
+
+
+def _not_found() -> AppError:
+    return AppError(404, "INVESTIGATION_NOT_FOUND", "This investigation doesn't exist.")
+
+
+async def _owned(
+    session: AsyncSession, user: UserOrm, investigation_id: uuid.UUID
+) -> InvestigationOrm:
+    investigation = await InvestigationRepository(session, user.id).get(investigation_id)
+    if investigation is None:
+        raise _not_found()
+    return investigation
+
+
+async def start(
+    session: AsyncSession,
+    user: UserOrm,
+    payload: InvestigationCreate,
+    runner: InvestigationRunner,
+) -> InvestigationCreated:
+    """
+    Create an investigation and schedule it.
+
+    Parameters:
+        session (AsyncSession): Open session (committed here).
+        user (UserOrm): The requesting user.
+        payload (InvestigationCreate): URL and optional pasted description.
+        runner (InvestigationRunner): Background runner.
+
+    Returns:
+        InvestigationCreated: The new investigation id and its ``queued`` status.
+
+    Raises:
+        AppError: 400 ``URL_INVALID``, 429 ``ANALYZE_QUOTA_EXCEEDED``.
+    """
+    url = normalize_job_url(payload.url)
+    investigations = InvestigationRepository(session, user.id)
+    start_of_day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    if (
+        await investigations.count_created_since(start_of_day)
+        >= get_settings().analyze_daily_quota_per_user
+    ):
+        raise AppError(
+            429,
+            "ANALYZE_QUOTA_EXCEEDED",
+            "You've reached today's analysis limit. Please try again tomorrow.",
+        )
+
+    job = await JobRepository(session).get_or_create(url)
+    candidate_snapshot, preferences_snapshot = await SnapshotRepository(session, user.id).capture()
+    description = (payload.job_description or "").strip() or None
+    investigation = await investigations.add(
+        job_id=job.id,
+        status="queued",
+        progress_pct=0,
+        candidate_profile_snapshot=candidate_snapshot,
+        preferences_snapshot=preferences_snapshot,
+        manual_job_description=description,
+    )
+    await session.commit()
+
+    runner.schedule(investigation.id)
+    await analytics_service.track(
+        "job_scan_started",
+        user_id=user.id,
+        is_test=user.is_test_account,
+        properties={"domain": url.domain, "has_manual_description": description is not None},
+    )
+    return InvestigationCreated(investigation_id=investigation.id, status="queued")
+
+
+async def get_status(
+    session: AsyncSession, user: UserOrm, investigation_id: uuid.UUID
+) -> InvestigationStatusResponse:
+    """
+    Current status of one of the user's investigations.
+
+    Raises:
+        AppError: 404 ``INVESTIGATION_NOT_FOUND``.
+    """
+    investigation = await _owned(session, user, investigation_id)
+    return InvestigationStatusResponse(
+        investigation_id=investigation.id,
+        status=investigation.status,
+        stage=investigation.stage,
+        stage_label=STAGE_LABELS.get(investigation.status, investigation.status),
+        progress_pct=investigation.progress_pct,
+        report_id=investigation.id if investigation.status == "completed" else None,
+        error_code=investigation.error_code,
+        error_message_public=investigation.error_message_public,
+        created_at=investigation.created_at,
+        updated_at=investigation.updated_at,
+    )
+
+
+async def get_report(
+    session: AsyncSession, user: UserOrm, investigation_id: uuid.UUID
+) -> ReportResponse:
+    """
+    The report of a completed investigation.
+
+    Raises:
+        AppError: 404 ``INVESTIGATION_NOT_FOUND``; 409 ``REPORT_NOT_READY``.
+    """
+    investigation = await _owned(session, user, investigation_id)
+    if investigation.status != "completed":
+        raise AppError(409, "REPORT_NOT_READY", "This report isn't ready yet.")
+    job = await JobRepository(session).get(investigation.job_id)
+    return report_service.build_report(investigation, job)

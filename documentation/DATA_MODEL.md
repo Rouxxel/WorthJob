@@ -1,6 +1,6 @@
 # WorthJob — Data model
 
-**Version:** 1 (Phase 1). Updated in Phases 6, 9 and 12 (plan §5.1).
+**Version:** 1.1 (Phase 2). Updated in Phases 6, 9 and 12 (plan §5.1).
 
 Database: the WorthJob **Supabase** PostgreSQL project (ADR-015). All tables live in the **`worthjob` schema** (never `public`) and have **Row Level Security enabled with no policies**, so the Supabase Data API (`anon`/`authenticated` roles) can't read them. Only the backend connects, as the database owner.
 
@@ -54,7 +54,7 @@ erDiagram
 | Table | Columns | Notes |
 |---|---|---|
 | `jobs` | `normalized_url` (unique), `source_url`, `domain`, `title`, `company`, `location`, `employment_type`, `work_mode`, `salary` JSONB, `description_text`, `structured` JSONB, `retrieval_method` (`fetch`/`manual`/`apify`), `content_hash`, `retrieved_at` | Shared by all users who investigate the same URL (PRD §15.4) |
-| `investigations` | `user_id`, `job_id` (`RESTRICT`), `status`, `stage`, `progress_pct` (0–100), `error_code`, `error_message_public`, `candidate_profile_snapshot` JSONB, `preferences_snapshot` JSONB, `recommendation_label`, `overall_score`, `confidence`, `weights_used`, `engine_versions`, `prompt_versions`, `started_at`, `completed_at`, `deleted_at` | Status values from plan §4.2. **Snapshots are written once and never updated**, so editing preferences or replacing a CV doesn't change historical reports (PRD §5.3). |
+| `investigations` | `user_id`, `job_id` (`RESTRICT`), `status`, `stage`, `progress_pct` (0–100), `error_code`, `error_message_public`, `candidate_profile_snapshot` JSONB, `preferences_snapshot` JSONB, `recommendation_label`, `overall_score`, `confidence`, `weights_used`, `engine_versions`, `prompt_versions`, `manual_job_description` (pasted text, per investigation only), `started_at`, `completed_at`, `deleted_at` | Status values from plan §4.2. **Snapshots are written once and never updated**, so editing preferences or replacing a CV doesn't change historical reports (PRD §5.3). |
 | `risk_reports` | `investigation_id` (unique), `scam_risk`, `ghost_job_risk`, `transparency`, `trust_score`, `confidence`, `critical_flags`, `findings`, `verification_steps` | Trust Engine (Phase 5). Risk scores: higher = more risk |
 | `fit_assessments` | `investigation_id` (unique), `status` (`available`/`limited`/`unavailable`), `fit_score`, `confidence`, `matching_skills`, `missing_or_unverified`, `relevant_experience`, `experience_gaps`, `explanation` | Candidate Fit (Phase 7) |
 | `alignment_assessments` | `investigation_id` (unique), `alignment_score`, `confidence`, `matches`, `conflicts`, `unknowns`, `dealbreakers`, `explanation` | Personal Alignment (Phase 7) |
@@ -83,6 +83,7 @@ Shapes are validated by Pydantic before storage and specified in the phase that 
 | Revision | SQL files | Purpose |
 |---|---|---|
 | `0001` initial_schema | `migrations/0001_initial_schema.up.sql` / `.down.sql` | All 12 MVP tables, the constraints and indexes above, and RLS on every table including `alembic_version` |
+| `0002` investigation_manual_job_description | `migrations/0002_investigation_manual_job_description.up.sql` / `.down.sql` | `investigations.manual_job_description` (Phase 2) |
 
 Seeds: `migrations/seeds/0001_dev_test_accounts.sql` adds two synthetic test accounts (`seed.admin@test.local`, `seed.user@test.local`) whose password hash is a disabled placeholder, so they can't sign in.
 

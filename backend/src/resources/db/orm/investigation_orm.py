@@ -146,6 +146,9 @@ class InvestigationOrm(IdMixin, TimestampMixin, Base):
     )
     error_code: Mapped[Optional[str]] = mapped_column(String(60))
     error_message_public: Mapped[Optional[str]] = mapped_column(String(500))
+    # Job description pasted by this user (manual fallback, PRD §14); kept per investigation,
+    # never written to the shared jobs row
+    manual_job_description: Mapped[Optional[str]] = mapped_column(Text)
     candidate_profile_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     preferences_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     recommendation_label: Mapped[Optional[str]] = mapped_column(String(30))

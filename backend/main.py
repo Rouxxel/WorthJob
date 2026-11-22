@@ -36,12 +36,16 @@ from src.utils.request_limiter import rate_limit_handler
 # Resources imports
 from src.resources.cache.redis_client import close_redis
 from src.resources.db.engine import dispose_engine
+from src.services.investigation_runner import get_runner, recover_interrupted_investigations
 
 # Endpoints imports
 from src.api_endpoints.health_endpoint import router as health_router
 from src.api_endpoints.root_endpoint import router as root_router
 from src.api_endpoints.routers.auth.login import router as auth_login_router
 from src.api_endpoints.routers.auth.register import router as auth_register_router
+from src.api_endpoints.routers.jobs.analyze import router as jobs_analyze_router
+from src.api_endpoints.routers.jobs.get_status import router as jobs_status_router
+from src.api_endpoints.routers.reports.get_report import router as reports_get_router
 from src.api_endpoints.routers.users.get_me import router as users_me_router
 
 # psycopg's async mode cannot run on Windows' default ProactorEventLoop
@@ -64,7 +68,13 @@ async def lifespan(_app: FastAPI):
         settings.research_provider,
         settings.storage_backend,
     )
+    if config_loader["investigations"]["recover_stale_on_startup"]:
+        try:
+            await recover_interrupted_investigations()
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            log_handler.warning("Startup recovery skipped: %s", type(exc).__name__)
     yield
+    await get_runner().shutdown()
     await dispose_engine()
     close_redis()
     log_handler.info("WorthJob API shutting down")
@@ -107,6 +117,9 @@ def create_app() -> FastAPI:
     application.include_router(auth_register_router)
     application.include_router(auth_login_router)
     application.include_router(users_me_router)
+    application.include_router(jobs_analyze_router)
+    application.include_router(jobs_status_router)
+    application.include_router(reports_get_router)
     return application
 
 

@@ -44,11 +44,36 @@
     </section>
 
     <!-- Signed-in view -->
-    <section id="homeView" class="card" hidden>
-      <h2 class="card-title">Hi <span id="userName"></span></h2>
-      <p class="muted small" id="userEmail"></p>
-      <p class="muted">Job analysis arrives in the next update. You'll paste a job advertisement URL here and get a trust, fit and alignment report.</p>
-    </section>
+    <div id="homeView" hidden>
+      <section class="card">
+        <h2 class="card-title">Hi <span id="userName"></span></h2>
+        <p class="muted small" id="userEmail"></p>
+        <form id="analyzeForm" class="form" novalidate>
+          <label class="field">
+            <span>Job advertisement URL</span>
+            <input type="url" id="jobUrl" placeholder="https://…" maxlength="2048" autocomplete="off" required>
+          </label>
+          <button type="submit" id="analyzeBtn" class="btn btn-primary">Analyze</button>
+          <p id="analyzeStatus" class="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section id="progressCard" class="card" hidden aria-live="polite">
+        <h2 class="card-title">Analysing…</h2>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progressBar" aria-valuenow="0">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p class="muted small" id="progressText">Queued</p>
+      </section>
+
+      <section id="resultCard" class="card" hidden>
+        <h2 class="card-title" id="resultTitle">Report ready</h2>
+        <p class="muted small" id="resultText"></p>
+        <button type="button" id="openReportBtn" class="btn btn-primary">Open report</button>
+      </section>
+
+      <p class="small"><a href="#" id="settingsLink">Settings</a></p>
+    </div>
 
     <details class="diagnostics">
       <summary>Connection diagnostics</summary>

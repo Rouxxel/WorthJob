@@ -1,0 +1,94 @@
+# WorthJob — Chrome extension
+
+**Version:** 1 (Phase 2). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
+
+## 1. Pages
+
+| Page | Opened by | Purpose | Phase |
+|---|---|---|---|
+| `sidepanel.html` | Toolbar icon (MV3 side panel, `openPanelOnActionClick`) | Sign in / create account, paste a job URL → **Analyze**, live progress, "Report ready" card, settings link, connection diagnostics | 0–2 |
+| `report.html?id=<investigation id>` | **Open report** (new tab via `chrome.tabs.create`) | Full report rendered from `GET /reports/{id}` | 2 (placeholder) → 8 |
+| `options.html` | **Settings** link (`chrome.runtime.openOptionsPage`) | Account info; later CV, questionnaire, history and deletion | 2 (placeholder) → 6, 9 |
+| `background.js` | Service worker | Opens the panel on icon click; removes legacy storage keys on install | 0 |
+
+## 2. Main flow (PRD §5.1)
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant SP as Side panel
+  participant API as WorthJob API
+  participant R as report.html
+  U->>SP: paste URL, click Analyze
+  SP->>SP: checkJobUrl (http/https, no credentials)
+  SP->>API: POST /jobs/analyze {url}
+  API-->>SP: 202 {investigation_id, status: queued}
+  SP->>SP: store currentInvestigationId
+  loop every 2 s → 5 s (backoff)
+    SP->>API: GET /jobs/{id}/status
+    API-->>SP: {status, stage_label, progress_pct}
+  end
+  API-->>SP: completed (report_id) / failed / needs_manual_input
+  SP->>SP: clear currentInvestigationId, show result card
+  U->>SP: Open report
+  SP->>R: new tab report.html?id=…
+  R->>API: GET /reports/{id}
+  R->>R: renderReport (textContent only)
+```
+
+- **Resume:** if the panel is closed during an analysis, the stored `currentInvestigationId` resumes polling the next time it opens.
+- **Polling** (`lib/poller.js`): first request immediately, then 2 s growing ×1.5 up to 5 s. Network errors, timeouts, 429 and 5xx are retried (up to 5 in a row). 401 and 404 stop polling. Starting a new poll cancels the previous one.
+- **Failures:** `failed` shows the backend's `error_message_public` (for example "The analysis was interrupted because the server restarted"). `needs_manual_input` (Phase 3) asks for the pasted description.
+- **401 anywhere:** local sign-out, polling stops, and the sign-in view is shown.
+
+## 3. Modules (`extension/lib/`)
+
+| Module | Responsibility | Tests |
+|---|---|---|
+| `config.js` | Backend base URL (default `http://localhost:8000`, `backendBaseUrl` override), storage keys, legacy keys | `tests/config.test.mjs` |
+| `storage.js` | Promise wrapper over `chrome.storage.local` (mockable) | `config.test.mjs` |
+| `api.js` | fetch client: base URL, Bearer token, timeout, `ApiError {status, code, message}` mapped from the backend error shape | `tests/api.test.mjs` |
+| `auth.js` | Sign-in state: login/register/logout, token expiry (30 s margin), cached user | `tests/auth.test.mjs` |
+| `poller.js` | Status polling with backoff and cancellation | `tests/poller.test.mjs` |
+| `url.js` | Client-side job URL check (the backend is authoritative) | `tests/render.test.mjs` |
+| `render.js` | `reportViewModel` (pure) and `renderReport` / `el` / `link`. DOM building **without any HTML parsing**; links are http(s) only with `rel="noopener noreferrer"` | `tests/render.test.mjs` (fake DOM, XSS strings stay text) |
+
+## 4. Storage keys (`chrome.storage.local`)
+
+| Key | Content | Cleared |
+|---|---|---|
+| `backendBaseUrl` | Optional backend override (development) | Manually |
+| `authToken` | Access token (JWT) | Sign-out, expiry, any 401 |
+| `authExpiresAt` | Token expiry, ms since epoch | With the token |
+| `authUser` | Cached `GET /users/me` | With the token |
+| `currentInvestigationId` | Investigation being polled | On a terminal status, sign-out, or 404 |
+
+`chrome.storage.sync` is never used: tokens must not leave the device.
+
+## 5. Permissions
+
+| Permission | Why |
+|---|---|
+| `storage` | Token, cached user, current investigation, backend override |
+| `sidePanel` | The main UI |
+| `host_permissions: http://localhost:8000/*` | Calls to the local WorthJob API (release builds replace it with the configured backend origin) |
+
+Opening the report tab (`chrome.tabs.create`) and the options page need **no** extra permission. `tabs`, `cookies`, `<all_urls>`, `scripting`, `activeTab` and content scripts are forbidden and rejected by `npm run check` (PRD §17: no page reading, no cookie access).
+
+## 6. Security rules
+
+- No inline scripts or handlers and no remote code (MV3 CSP; checked by `npm run check`).
+- No HTML-parsing DOM APIs in any extension source (enforced by a unit test).
+- The report page validates the `id` query parameter as a UUID before calling the API.
+- The extension never holds Supabase, Gemini or Tavily credentials.
+
+## 7. Developing
+
+```bash
+cd extension
+npm test           # node:test unit tests (chrome.* and DOM mocked)
+npm run check      # manifest, permissions, CSP, version = ../VERSION
+npm run package    # dist/worthjob-extension-<version>.zip
+```
+
+Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.

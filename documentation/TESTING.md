@@ -67,6 +67,8 @@ Phase 0 baseline: 71 unit tests, 94% coverage; 3 integration tests; 15 extension
 
 Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tests.
 
+Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests. Autouse fixtures set the stub stage delay to 0 and give each test a fresh runner; tests call `await get_runner().wait_idle()` before asserting results.
+
 ## 6. Manual QA checklist (before tagging a release)
 
 - [ ] `scripts/deploy_local` completes, and `/health` shows `db: ok` against Supabase.
@@ -75,5 +77,8 @@ Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tes
 - [ ] With the API stopped, diagnostics shows "Could not reach the WorthJob server".
 - [ ] Create an account in the side panel, close and reopen it (still signed in), sign out, and sign in again.
 - [ ] A wrong password shows the generic error; after 5 failures even the right password fails for 15 minutes.
+- [ ] Paste a job URL → **Analyze**: the progress bar moves through the stages, then **Open report** shows the placeholder report with its banner.
+- [ ] Close the panel during an analysis and reopen it: progress resumes.
+- [ ] An invalid URL (for example `ftp://…`) shows an inline error; **Settings** opens the options page.
 - [ ] No secrets appear in the browser console, API logs or `docker logs`.
 - Later phases add steps: login, analyze, report, onboarding, deletion.

@@ -31,6 +31,9 @@ def test_config_has_only_worthjob_endpoints():
         "auth_register",
         "auth_login",
         "users_me",
+        "jobs_analyze",
+        "jobs_status",
+        "reports_get",
     }
 
 

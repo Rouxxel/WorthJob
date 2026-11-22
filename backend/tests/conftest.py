@@ -83,6 +83,18 @@ def _reset_rate_limits():
     limiter.reset()
 
 
+@pytest.fixture(autouse=True)
+def _fast_pipeline(monkeypatch):
+    """No artificial stage delay, and a fresh background runner per test (per event loop)."""
+    from src.core_specs.configuration.config_loader import config_loader  # pylint: disable=import-outside-toplevel
+    from src.services import investigation_runner  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.setitem(config_loader["investigations"], "stub_stage_delay_seconds", 0)
+    investigation_runner.reset_runner()
+    yield
+    investigation_runner.reset_runner()
+
+
 @pytest.fixture
 def settings_env(monkeypatch):
     """

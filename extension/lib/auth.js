@@ -11,7 +11,12 @@ import { STORAGE_KEYS } from './config.js';
 /** Treat tokens expiring within this window as already expired (ms). */
 export const EXPIRY_MARGIN_MS = 30 * 1000;
 
-const AUTH_KEYS = [STORAGE_KEYS.authToken, STORAGE_KEYS.authExpiresAt, STORAGE_KEYS.authUser];
+const AUTH_KEYS = [
+  STORAGE_KEYS.authToken,
+  STORAGE_KEYS.authExpiresAt,
+  STORAGE_KEYS.authUser,
+  STORAGE_KEYS.currentInvestigationId,
+];
 
 /**
  * Create the auth helper.

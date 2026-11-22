@@ -1,6 +1,6 @@
 # WorthJob — Architecture
 
-**Version:** 1.1 (Phase 1). Updated in Phases 2, 4 and 8 (plan §5.1).
+**Version:** 1.2 (Phase 2). Updated in Phases 2, 4 and 8 (plan §5.1).
 
 ## 1. Components
 
@@ -91,6 +91,60 @@ sequenceDiagram
 ```
 
 Layers: router (one endpoint per file) → service (`auth_service`) → repositories (`UserRepository`; `UserScopedRepository` for user-owned tables) → ORM (`src/resources/db/orm/`). Details: [SECURITY_PRIVACY.md](SECURITY_PRIVACY.md), [DATA_MODEL.md](DATA_MODEL.md), [API.md](API.md).
+
+## 3c. Investigation pipeline (Phase 2)
+
+```mermaid
+sequenceDiagram
+  participant SP as Side panel
+  participant API as POST /jobs/analyze
+  participant DB as Supabase Postgres
+  participant RUN as InvestigationRunner (asyncio task)
+  participant PIPE as investigation_pipeline.run
+  SP->>API: {url}
+  API->>API: normalize URL, daily quota check
+  API->>DB: upsert jobs (normalized_url), insert investigation (queued + snapshots)
+  API->>RUN: schedule(id)
+  API-->>SP: 202 {investigation_id}
+  RUN->>PIPE: run(id) under semaphore + timeout
+  loop each stage
+    PIPE->>DB: status/stage/progress (own session, committed)
+    PIPE->>PIPE: stage work (stubs in Phase 2)
+  end
+  PIPE->>DB: completed, engine_versions
+  SP->>DB: (via API) GET /jobs/{id}/status every 2–5 s
+```
+
+State machine (plan §4.2):
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> fetching
+  fetching --> extracting
+  fetching --> needs_manual_input: page not readable (Phase 3)
+  needs_manual_input --> extracting: user pastes description (Phase 3)
+  extracting --> researching
+  researching --> analyzing
+  analyzing --> scoring
+  scoring --> completed
+  queued --> failed
+  fetching --> failed
+  extracting --> failed
+  researching --> failed
+  analyzing --> failed
+  scoring --> failed
+  completed --> [*]
+  failed --> [*]
+```
+
+**Runner and concurrency model (ADR-003):**
+
+- Investigations run as asyncio tasks in the API process. A semaphore limits parallel runs (`MAX_CONCURRENT_INVESTIGATIONS`, default 3), and each run has a hard timeout (`INVESTIGATION_TIMEOUT_SECONDS`, default 180).
+- Errors become `failed` with `TIMEOUT` or `PIPELINE_ERROR` and a safe public message.
+- On startup, every non-terminal investigation from a previous process is marked `failed` / `INTERRUPTED`. On shutdown, running tasks are cancelled.
+- **Limits:** a restart interrupts running analyses (the user retries). Only one API process (`WORKERS=1`) may run investigations, because the runner and rate limits live in memory. The upgrade path is an `arq` worker on Redis.
+- The pipeline only starts investigations in `queued`, so a duplicate schedule is a no-op.
 
 ## 4. Configuration
 

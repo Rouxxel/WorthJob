@@ -2,7 +2,7 @@
 
 Manifest V3 **side panel**: the main WorthJob interface. Clicking the toolbar icon opens the panel, which stays open while you browse. Vanilla HTML, CSS and ES modules; no build step and no npm runtime dependencies.
 
-> Phase 1: sign in / create account, signed-in view, sign out, and a connection diagnostic. URL analysis, reports, onboarding and settings arrive in Phases 2–9 ([plan](../documentation/IMPLEMENTATION_PLAN.md)).
+> Phase 2: sign in, paste a job URL → Analyze → live progress → open the (placeholder) report; settings page placeholder. Full guide: [EXTENSION.md](../documentation/EXTENSION.md).
 
 ## Load it
 
@@ -57,6 +57,7 @@ The URL must also be allowed by `host_permissions`.
 | `authToken` | Access token (removed on sign-out, expiry or any 401) |
 | `authExpiresAt` | Token expiry (ms since epoch) |
 | `authUser` | Cached copy of `GET /users/me` |
+| `currentInvestigationId` | Investigation being polled (resumes when the panel reopens) |
 
 ## Rules
 

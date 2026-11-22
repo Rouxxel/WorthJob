@@ -4,7 +4,7 @@
 
 WorthJob is a personal AI career filter. It investigates job advertisements, checks employer credibility, evaluates your qualifications, and determines whether an opportunity fits your career goals and preferences. Every investigation answers three questions — *Can I trust it? Am I a good fit? Is it right for me?* — and gives one clear conclusion. See the [PRD](documentation/PRD.md).
 
-> **Status:** Phases 0–1 of the [implementation plan](documentation/IMPLEMENTATION_PLAN.md) are done: foundation, CI/CD, the database schema on Supabase, and email/password accounts in the API and extension. Job analysis and the three engines are **not implemented yet**.
+> **Status:** Phases 0–2 of the [implementation plan](documentation/IMPLEMENTATION_PLAN.md) are done: foundation, CI/CD, the database schema on Supabase, accounts, and the end-to-end investigation flow (paste URL → Analyze → progress → report) with **placeholder** results. Job retrieval and the three engines are **not implemented yet**.
 
 ## Architecture
 
@@ -61,6 +61,7 @@ Run every CI check locally: `scripts/ci_local.ps1` (Windows) or `scripts/ci_loca
 | [CI/CD](documentation/CI_CD.md) | Workflows, required checks, releases |
 | [Deployment](documentation/DEPLOYMENT.md) | Local deployment with Supabase |
 | [API](documentation/API.md) | Endpoints, schemas, error codes |
+| [Extension](documentation/EXTENSION.md) | Pages, flows, storage keys, permissions |
 | [Data model](documentation/DATA_MODEL.md) | Tables, constraints, migration history |
 | [Security & privacy](documentation/SECURITY_PRIVACY.md) | Auth design, Supabase posture, logging and secrets rules |
 | [Migrations](migrations/README.md) | Schema-change workflow and SQL rules |

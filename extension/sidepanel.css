@@ -222,3 +222,24 @@ body {
 [hidden] {
   display: none !important;
 }
+
+/* --- Phase 2: analyze progress and links --- */
+
+.progress {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--secondary);
+  overflow: hidden;
+  margin: 6px 0;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--primary);
+  transition: width 0.3s ease;
+}
+
+a {
+  color: var(--success);
+}

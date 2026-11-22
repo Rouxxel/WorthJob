@@ -1,0 +1,48 @@
+/* WorthJob report page (extends sidepanel.css) */
+
+body.page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.report .card h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.banner {
+  padding: 10px 12px;
+  border: 1px solid #8a6d3b;
+  border-radius: 8px;
+  background: #3a3220;
+  color: #f0d9a0;
+  line-height: 1.4;
+}
+
+.label {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.row .value {
+  color: var(--text-muted);
+}
+
+.report ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.report a {
+  color: var(--success);
+}

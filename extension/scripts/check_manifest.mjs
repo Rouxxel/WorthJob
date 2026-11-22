@@ -65,6 +65,7 @@ if (/unsafe-eval|unsafe-inline|https?:\/\//.test(csp)) fail('content_security_po
 const referenced = [
   manifest.side_panel?.default_path,
   manifest.background?.service_worker,
+  manifest.options_page,
   ...Object.values(manifest.icons || {}),
   ...Object.values(manifest.action?.default_icon || {}),
 ].filter(Boolean);

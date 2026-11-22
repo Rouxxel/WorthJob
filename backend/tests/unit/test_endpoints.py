@@ -51,7 +51,16 @@ def test_openapi_has_no_template_leftovers(client):
     assert "ExampleItem" not in text
     assert "tag_name" not in text
     assert "Template" not in text
-    assert set(schema["paths"]) == {"/", "/health", "/auth/register", "/auth/login", "/users/me"}
+    assert set(schema["paths"]) == {
+        "/",
+        "/health",
+        "/auth/register",
+        "/auth/login",
+        "/users/me",
+        "/jobs/analyze",
+        "/jobs/{investigation_id}/status",
+        "/reports/{investigation_id}",
+    }
 
 
 def test_cors_allows_configured_extension_origin(client):

@@ -1,15 +1,19 @@
 /**
  * WorthJob side panel.
  *
- * Phase 1: sign in / create account, signed-in home view, sign out, and the
- * connection diagnostic. A 401 from any API call signs the user out locally.
- * All server text is rendered with textContent (never innerHTML).
+ * Phase 2: sign in / create account, then paste a job URL → Analyze → live
+ * progress → "Report ready" → open the report in a tab. The current
+ * investigation id is kept in storage so polling resumes when the panel is
+ * reopened. A 401 from any API call signs the user out locally.
+ * All server text is rendered with textContent (no HTML parsing).
  */
 
 import { createApiClient } from './lib/api.js';
 import { createAuth } from './lib/auth.js';
-import { getBackendBaseUrl } from './lib/config.js';
+import { STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
+import { createPoller } from './lib/poller.js';
 import { createStorage } from './lib/storage.js';
+import { checkJobUrl } from './lib/url.js';
 
 const storage = createStorage();
 let auth;
@@ -17,6 +21,7 @@ const api = createApiClient({
   getBaseUrl: () => getBackendBaseUrl(storage),
   getToken: () => auth.getToken(),
   onUnauthorized: () => {
+    poller.stop();
     auth.logout().then(() => render(null, 'Your session ended. Please sign in again.'));
   },
 });
@@ -39,12 +44,31 @@ const els = {
   authStatus: $('authStatus'),
   userName: $('userName'),
   userEmail: $('userEmail'),
+  analyzeForm: $('analyzeForm'),
+  jobUrl: $('jobUrl'),
+  analyzeBtn: $('analyzeBtn'),
+  analyzeStatus: $('analyzeStatus'),
+  progressCard: $('progressCard'),
+  progressBar: $('progressBar'),
+  progressFill: $('progressFill'),
+  progressText: $('progressText'),
+  resultCard: $('resultCard'),
+  resultTitle: $('resultTitle'),
+  resultText: $('resultText'),
+  openReportBtn: $('openReportBtn'),
+  settingsLink: $('settingsLink'),
   backendUrl: $('backendUrl'),
   checkBtn: $('checkBtn'),
   checkStatus: $('checkStatus'),
 };
 
 let mode = 'login';
+let reportId = null;
+
+const poller = createPoller({
+  fetchStatus: (id) => api.get(`/jobs/${id}/status`),
+  onUpdate: showProgress,
+});
 
 function setStatus(el, text, kind) {
   el.textContent = text || '';
@@ -75,18 +99,78 @@ function render(user, message) {
     els.userEmail.textContent = user.email;
   } else {
     els.password.value = '';
+    els.progressCard.hidden = true;
+    els.resultCard.hidden = true;
     setStatus(els.authStatus, message || '', message ? 'error' : '');
   }
 }
 
-async function onSubmit(event) {
+function showProgress(status) {
+  const pct = Math.max(0, Math.min(100, Number(status.progress_pct) || 0));
+  els.progressCard.hidden = status.status === 'completed' || status.status === 'failed';
+  els.progressFill.style.width = `${pct}%`;
+  els.progressBar.setAttribute('aria-valuenow', String(pct));
+  els.progressText.textContent = status.stage_label || status.status;
+}
+
+async function finish(status) {
+  await storage.remove(STORAGE_KEYS.currentInvestigationId);
+  els.analyzeBtn.disabled = false;
+  els.progressCard.hidden = true;
+  if (!status) return;
+  if (status.status === 'completed') {
+    reportId = status.report_id;
+    els.resultTitle.textContent = 'Report ready';
+    els.resultText.textContent = 'Open the report to see what WorthJob found.';
+    els.openReportBtn.hidden = false;
+    els.resultCard.hidden = false;
+  } else {
+    reportId = null;
+    els.resultTitle.textContent = status.status === 'failed' ? 'Analysis failed' : 'More information needed';
+    els.resultText.textContent = status.error_message_public || status.stage_label || '';
+    els.openReportBtn.hidden = true;
+    els.resultCard.hidden = false;
+  }
+}
+
+async function follow(investigationId) {
+  els.analyzeBtn.disabled = true;
+  els.resultCard.hidden = true;
+  els.progressCard.hidden = false;
+  try {
+    await finish(await poller.start(investigationId));
+  } catch (error) {
+    els.analyzeBtn.disabled = false;
+    els.progressCard.hidden = true;
+    if (error.status === 404) await storage.remove(STORAGE_KEYS.currentInvestigationId);
+    if (error.status !== 401) setStatus(els.analyzeStatus, error.message || 'Could not check progress.', 'error');
+  }
+}
+
+async function onAnalyze(event) {
+  event.preventDefault();
+  const check = checkJobUrl(els.jobUrl.value);
+  if (!check.ok) return setStatus(els.analyzeStatus, check.message, 'error');
+  els.analyzeBtn.disabled = true;
+  setStatus(els.analyzeStatus, 'Starting…');
+  try {
+    const created = await api.post('/jobs/analyze', { url: check.url });
+    await storage.set(STORAGE_KEYS.currentInvestigationId, created.investigation_id);
+    setStatus(els.analyzeStatus, '');
+    els.jobUrl.value = '';
+    showProgress({ status: 'queued', progress_pct: 0, stage_label: 'Queued' });
+    await follow(created.investigation_id);
+  } catch (error) {
+    els.analyzeBtn.disabled = false;
+    if (error.status !== 401) setStatus(els.analyzeStatus, error.message || 'Could not start the analysis.', 'error');
+  }
+}
+
+async function onSubmitAuth(event) {
   event.preventDefault();
   const email = els.email.value.trim();
   const password = els.password.value;
-  if (!email || !password) {
-    setStatus(els.authStatus, 'Please enter your email and password.', 'error');
-    return;
-  }
+  if (!email || !password) return setStatus(els.authStatus, 'Please enter your email and password.', 'error');
   els.authSubmit.disabled = true;
   setStatus(els.authStatus, mode === 'register' ? 'Creating your account…' : 'Signing in…');
   try {
@@ -121,16 +205,26 @@ async function init() {
   els.backendUrl.textContent = await getBackendBaseUrl(storage);
   const cached = await auth.getUser();
   render(cached);
-  if (cached) {
-    // Refresh the profile in the background; a 401 signs the user out via onUnauthorized.
-    auth.refreshUser().then(render).catch(() => {});
-  }
+  if (!cached) return;
+  auth.refreshUser().then((user) => render(user)).catch(() => {});
+  const pending = await storage.get(STORAGE_KEYS.currentInvestigationId);
+  if (pending) follow(String(pending));
 }
 
 els.tabLogin.addEventListener('click', () => setMode('login'));
 els.tabRegister.addEventListener('click', () => setMode('register'));
-els.authForm.addEventListener('submit', onSubmit);
+els.authForm.addEventListener('submit', onSubmitAuth);
+els.analyzeForm.addEventListener('submit', onAnalyze);
+els.openReportBtn.addEventListener('click', () => {
+  if (reportId) chrome.tabs.create({ url: chrome.runtime.getURL(`report.html?id=${encodeURIComponent(reportId)}`) });
+});
+els.settingsLink.addEventListener('click', (event) => {
+  event.preventDefault();
+  chrome.runtime.openOptionsPage();
+});
 els.logoutBtn.addEventListener('click', async () => {
+  poller.stop();
+  await storage.remove(STORAGE_KEYS.currentInvestigationId);
   await auth.logout();
   render(null);
 });

@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.4 (Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–1 done; Phase 2 next (awaiting approval).
+**Version:** 1.5 (Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–2 done; Phase 3 next (awaiting approval).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -708,7 +708,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 |---|---|---|---|---|---|
 | 0 | Foundation and repository setup | P0 | 0–3 h | Clean backend and extension scaffolds, CI/CD workflows, test harness, local deployment script, docs skeleton, ADRs | **Done** (2026-11-22) |
 | 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me | **Done** (2026-11-22) |
-| 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end | Not started |
+| 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end | **Done** (2026-11-22) |
 | 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | Not started |
 | 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | Not started |
 | 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | Not started |
@@ -915,6 +915,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 2 — Extension Shell and Investigation Walking Skeleton
 
+> **Status: Done (2026-11-22).** All exit criteria met: a signed-in user can analyze any URL from the side panel, follow progress and open a placeholder report clearly marked as not analysed. Completion notes are at the end of this phase.
+
 **Goal:** The complete user flow (paste URL → Analyze → poll → open report) works end to end with **stub engines**, so every later phase plugs into a working pipeline.
 **PRD:** §4.1 Steps 4–5, §5.1, §14 (orchestration), §15.3, §16 (Investigations), §19 (reliable status handling).
 
@@ -951,6 +953,30 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - From the side panel, a logged-in user can analyze any URL and open a placeholder report clearly marked as not yet analysed (PRD §21.5, §21.11 in skeleton form).
+
+
+### Completion notes (Phase 2)
+
+**Delivered:**
+
+- **Backend:**
+  - `POST /jobs/analyze` (202, per-user 5/minute, daily quota), `GET /jobs/{id}/status`, `GET /reports/{id}`; other users' ids return 404.
+  - URL normalization into a shared `jobs` row, and snapshots frozen at creation.
+  - `InvestigationRunner` (semaphore, timeout, `TIMEOUT` / `PIPELINE_ERROR`, startup recovery `INTERRUPTED`).
+  - Stub pipeline through all stages, each in its own session, and the full report contract with explicit placeholders.
+  - Migration `0002` adds `manual_job_description`, kept per investigation so a pasted description never lands on the shared job.
+- **Extension:**
+  - Analyze form with a live progress bar, a result card and **Open report** (new tab).
+  - Polling with backoff that resumes on reopen (`lib/poller.js`).
+  - `report.html` with no HTML parsing (`lib/render.js`), and an `options.html` placeholder.
+- **Tests:** 125 unit + 28 integration (96.7% combined), 32 extension. End to end over HTTP: live stage progression, placeholder report, `URL_INVALID`. **Startup recovery verified live:** a row left in `researching` became `failed / INTERRUPTED` when the server started.
+- **Docs:** `EXTENSION.md` v1; ARCHITECTURE (pipeline sequence, state machine, runner limits); API, DATA_MODEL, TESTING, READMEs; CHANGELOG 0.3.0.
+
+**Notes for later phases:**
+
+1. The `job_description` field is accepted and stored now. Phase 3 uses it for extraction and adds `POST /jobs/{id}/manual-input` for the `needs_manual_input` path.
+2. The runner and rate limits are in memory, so the API must run with `WORKERS=1` (documented in ARCHITECTURE §3c).
+3. The analytics property `domain` records the job board's domain, which is not personal data.
 
 ---
 

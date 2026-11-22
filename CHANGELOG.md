@@ -4,6 +4,23 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.0] - Investigation walking skeleton (Phase 2)
+
+### Added
+
+- `POST /jobs/analyze` (202, per-user rate limit, daily quota `ANALYZE_DAILY_QUOTA_PER_USER`), `GET /jobs/{investigation_id}/status`, `GET /reports/{investigation_id}`. Other users' investigations return 404.
+- Job URL normalization (http/https only, no credentials, tracking parameters removed); one shared `jobs` row per normalized URL.
+- Candidate-profile and preference snapshots frozen into each investigation.
+- In-process investigation runner (semaphore, timeout, safe failure messages) and startup recovery (`failed` / `INTERRUPTED`). Stub pipeline through every PRD §14 stage, each stage in its own DB session.
+- Full report contract (PRD §11) with per-section `availability`; placeholder reports are explicit (`is_placeholder`, `not_implemented`, disclosures).
+- Migration `0002`: `investigations.manual_job_description` (pasted text stays per investigation, never on the shared job).
+- Extension: analyze form, live progress bar, result card, polling with backoff that resumes when the panel is reopened (`lib/poller.js`), `report.html` with safe rendering (`lib/render.js`), `options.html` placeholder, settings link.
+- Docs: `EXTENSION.md`; pipeline, state machine and runner sections in `ARCHITECTURE.md`; investigation endpoints in `API.md`.
+
+### Changed
+
+- Version 0.3.0.
+
 ## [0.2.0] - Database, authentication and users (Phase 1)
 
 ### Added

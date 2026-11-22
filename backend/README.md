@@ -2,7 +2,7 @@
 
 FastAPI service behind the WorthJob Chrome extension. It handles authentication, investigation orchestration, the Trust / Candidate Fit / Personal Alignment engines, and reports. Data lives in **Supabase** (PostgreSQL schema `worthjob`; CVs in a private Storage bucket from Phase 6).
 
-> Phases 0–1: settings, health check, error model, CORS, rate limiting, the database schema (ORM + Alembic `0001`) and accounts (register, login, current user). Profile, CV and investigation endpoints arrive in Phases 2–9 ([plan](../documentation/IMPLEMENTATION_PLAN.md)).
+> Phases 0–2: settings, health check, error model, CORS, rate limiting, the database schema, accounts, and investigations (analyze → background pipeline → status → placeholder report). Retrieval, engines, profile and CV arrive in Phases 3–9 ([plan](../documentation/IMPLEMENTATION_PLAN.md)).
 
 ## Quick start
 
@@ -33,7 +33,7 @@ backend/
 │   ├── core_specs/data/           general_data.json + data_loader.py
 │   ├── api_endpoints/routers/     auth/register.py, auth/login.py, users/get_me.py; dependencies.py
 │   ├── models/                    Pydantic schemas (user_models, auth_models)
-│   ├── services/                  auth_service, analytics_service
+│   ├── services/                  auth, analytics, investigation (service, runner, pipeline), report, retrieval/
 │   ├── resources/db/              engine.py, base.py, orm/ (tables), repositories/ (user-scoped access)
 │   ├── resources/cache/           optional Redis client and cache helpers
 │   └── utils/                     custom_logger, limiter (+ per-user key), request_limiter, errors, security, validators, secure_file_io
@@ -49,6 +49,9 @@ backend/
 | `POST` | `/auth/register` | Create an account, returns an access token |
 | `POST` | `/auth/login` | Sign in, returns an access token |
 | `GET` | `/users/me` | Current user and onboarding state (Bearer token) |
+| `POST` | `/jobs/analyze` | Start an investigation (202) |
+| `GET` | `/jobs/{investigation_id}/status` | Poll progress |
+| `GET` | `/reports/{investigation_id}` | Report (placeholder until the engines exist) |
 | `GET` | `/docs`, `/redoc`, `/openapi.json` | Interactive API documentation |
 
 Full reference: [API.md](../documentation/API.md).

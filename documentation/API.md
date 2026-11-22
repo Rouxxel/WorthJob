@@ -1,6 +1,6 @@
 # WorthJob — API reference
 
-**Version:** 1 (Phase 1). Updated with every endpoint change (plan §5.4).
+**Version:** 2 (Phase 2). Updated with every endpoint change (plan §5.4).
 
 - Base URL (local): `http://127.0.0.1:8000`
 - Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, generated from the code and always current
@@ -31,7 +31,7 @@ Limits are configured per endpoint in `config_file.json` and keyed per IP, or **
 
 ### `GET /health` — health check
 
-200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.2.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
+200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.3.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
 
 ### `POST /auth/register` — create an account
 
@@ -81,6 +81,54 @@ Requires a Bearer token. 200 → [User](#user). Limit: 60/minute **per user**.
 | 401 | `AUTH_REQUIRED` (no token), `AUTH_INVALID_TOKEN` (bad signature, issuer or type, or the account was deleted), `AUTH_TOKEN_EXPIRED` |
 | 429 | `RATE_LIMITED` |
 
+### `POST /jobs/analyze` — start an investigation
+
+Requires a Bearer token. Body:
+
+```json
+{ "url": "https://jobs.example.com/role/42", "job_description": "optional pasted text (≤ 30,000 chars)" }
+```
+
+202 `{ "investigation_id": "<uuid>", "status": "queued" }`. The investigation runs in the background; poll its status.
+
+- The URL must be http(s) with a host and no `user:pass@`. Tracking parameters (`utm_*`, `gclid`, `fbclid`, …) and fragments are dropped to build the shared job key. Network-level safety checks (SSRF) are added in Phase 3, before anything is fetched.
+- The user's current candidate profile and preferences are **copied into the investigation** (snapshots), so later edits don't change this report.
+- `job_description` is stored on this investigation only.
+
+| Status | `error_code` |
+|---|---|
+| 400 | `URL_INVALID` |
+| 401 | `AUTH_REQUIRED` / `AUTH_INVALID_TOKEN` / `AUTH_TOKEN_EXPIRED` |
+| 422 | `VALIDATION_ERROR` |
+| 429 | `RATE_LIMITED` (5/minute per user) or `ANALYZE_QUOTA_EXCEEDED` (daily per-user quota, default 20) |
+
+### `GET /jobs/{investigation_id}/status` — poll progress
+
+Requires a Bearer token. 200:
+
+```json
+{
+  "investigation_id": "…", "status": "analyzing", "stage": "analyzing",
+  "stage_label": "Evaluating trust, fit and alignment", "progress_pct": 70,
+  "report_id": null, "error_code": null, "error_message_public": null,
+  "created_at": "…", "updated_at": "…"
+}
+```
+
+`status` is one of `queued` → `fetching` → `extracting` → `researching` → `analyzing` → `scoring` → `completed`, or `failed` / `needs_manual_input` (plan §4.2). `report_id` is set when `completed`. Polling guidance: every 2 s, backing off to 5 s, and stop at `completed`, `failed` or `needs_manual_input`. Limit: 120/minute per user.
+
+| `error_code` on `failed` | Meaning |
+|---|---|
+| `TIMEOUT` | The investigation exceeded `INVESTIGATION_TIMEOUT_SECONDS` |
+| `PIPELINE_ERROR` | Unexpected processing error (details only in server logs) |
+| `INTERRUPTED` | The server restarted during the analysis |
+
+Errors: 401 (auth), 404 `INVESTIGATION_NOT_FOUND` (also for other users' ids), 422 (id isn't a UUID), 429.
+
+### `GET /reports/{investigation_id}` — report
+
+Requires a Bearer token. 200 → [Report](#report). Errors: 404 `INVESTIGATION_NOT_FOUND`, 409 `REPORT_NOT_READY`, 401, 429 (60/minute per user).
+
 ## 3. Schemas
 
 ### Token response
@@ -109,6 +157,30 @@ The token is an HS256 JWT with claims `sub` (user id), `iat`, `exp`, `jti`, `iss
 }
 ```
 
+### Report
+
+Contract for PRD §11, stable from Phase 2. Each engine section has `availability`: `available` | `limited` | `unavailable` | `not_implemented`.
+
+```json
+{
+  "investigation_id": "…", "status": "completed", "is_placeholder": true,
+  "created_at": "…", "completed_at": "…",
+  "job": { "title": null, "company": null, "location": null, "employment_type": null, "work_mode": null,
+           "salary": null, "original_url": "https://…", "domain": "jobs.example.com",
+           "retrieval_method": "fetch", "investigation_date": "…" },
+  "recommendation": { "availability": "not_implemented", "label": null, "overall_score": null,
+                      "explanation": "…", "key_positives": [], "key_concerns": [], "confidence": null },
+  "trust": { "availability": "not_implemented", "trust_score": null, "scam_risk": null, "ghost_job_risk": null,
+             "transparency": null, "confidence": null, "critical_flags": [], "findings": [], "verification_steps": [] },
+  "fit": { "availability": "not_implemented", "fit_score": null, "matching_skills": [], "missing_or_unverified": [], "...": "…" },
+  "alignment": { "availability": "not_implemented", "alignment_score": null, "matches": [], "conflicts": [], "unknowns": [], "dealbreakers": [], "...": "…" },
+  "community": null, "next_steps": [], "evidence": [],
+  "disclosures": ["Placeholder report: …"], "engine_versions": { "pipeline": "stub-0.1" }
+}
+```
+
+`label` is one of `strong_opportunity`, `worth_considering`, `proceed_with_caution`, `low_priority`, `do_not_apply`. `findings` follow the plan §4.3 contract (`type`: `verified_fact` | `ai_interpretation` | `community_opinion` | `unknown`).
+
 ## 4. Error-code catalogue
 
 | Code | HTTP | Meaning |
@@ -116,16 +188,20 @@ The token is an HS256 JWT with claims `sub` (user id), `iat`, `exp`, `jti`, `iss
 | `BAD_REQUEST` | 400 | Generic invalid request |
 | `AUTH_INVALID_EMAIL` | 400 | Email address is not valid |
 | `AUTH_WEAK_PASSWORD` | 400 | Password doesn't meet the rules |
+| `URL_INVALID` | 400 | Job URL is not an acceptable http(s) address |
 | `AUTH_REQUIRED` | 401 | No Bearer token sent |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Sign-in failed (any reason) |
 | `AUTH_INVALID_TOKEN` | 401 | Token invalid, or the account no longer exists |
 | `AUTH_TOKEN_EXPIRED` | 401 | Token expired; sign in again |
 | `FORBIDDEN` | 403 | Authenticated but not allowed (for example non-admin) |
 | `NOT_FOUND` | 404 | Unknown route or resource (also used for other users' resources) |
+| `INVESTIGATION_NOT_FOUND` | 404 | No such investigation for this user |
 | `METHOD_NOT_ALLOWED` | 405 | Wrong HTTP method |
 | `AUTH_EMAIL_TAKEN` | 409 | Email already registered |
+| `REPORT_NOT_READY` | 409 | Investigation not completed yet |
 | `VALIDATION_ERROR` | 422 | Body or parameters failed validation |
 | `RATE_LIMITED` | 429 | Too many requests |
+| `ANALYZE_QUOTA_EXCEEDED` | 429 | Daily analysis quota reached |
 | `INTERNAL_ERROR` | 500 | Unexpected error (details only in server logs) |
 | `DB_UNAVAILABLE` | 503 | Database not configured or unreachable |
 
@@ -135,7 +211,6 @@ From PRD §16, added in later phases:
 
 | Phase | Endpoints |
 |---|---|
-| 2 | `POST /jobs/analyze`, `GET /jobs/{id}/status`, `GET /reports/{id}` |
 | 3 | `POST /jobs/{id}/manual-input` |
 | 6 | `GET/PUT /profile`, `PUT /profile/preferences`, `GET /profile/questionnaire`, `POST/GET/DELETE /profile/cv` |
 | 9 | `GET /reports`, `DELETE /reports/{id}`, `POST /reports/{id}/feedback`, `GET /analytics/admin`, `POST /analytics/events`, `DELETE /users/me` |
