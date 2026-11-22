@@ -1,0 +1,193 @@
+# Backend CI: lint, unit, integration, migrations/SQL checks, Docker build, template hygiene.
+# Uses fake AI/research providers and NO repository secrets (ADR-013).
+name: ci-backend
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "migrations/**", "scripts/**", "VERSION", ".dockerignore", ".github/workflows/ci-backend.yml"]
+  pull_request:
+    paths: ["backend/**", "migrations/**", "scripts/**", "VERSION", ".dockerignore", ".github/workflows/ci-backend.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  ENV_FILE: ""
+  APP_ENV: test
+  LLM_PROVIDER: fake
+  RESEARCH_PROVIDER: fake
+  STORAGE_BACKEND: local
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pylint main.py src
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Unit tests with coverage gate
+        run: |
+          JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export JWT_SECRET
+          pytest -m unit --cov --cov-report=term --cov-report=xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-xml
+          path: backend/coverage.xml
+          if-no-files-found: ignore
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      testdb:
+        image: supabase/postgres:17.11.0.018
+        env:
+          POSTGRES_PASSWORD: worthjob_test
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 3s --health-timeout 3s --health-retries 40
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:worthjob_test@127.0.0.1:54329/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Integration tests
+        run: |
+          JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export JWT_SECRET
+          pytest -m integration
+
+  migrations-sql:
+    runs-on: ubuntu-latest
+    services:
+      testdb:
+        image: supabase/postgres:17.11.0.018
+        env:
+          POSTGRES_PASSWORD: worthjob_test
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 3s --health-timeout 3s --health-retries 40
+    env:
+      MIGRATIONS_DATABASE_URL: postgresql+psycopg://postgres:worthjob_test@127.0.0.1:54329/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Generate a throwaway JWT secret
+        run: echo "JWT_SECRET=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> "$GITHUB_ENV"
+      - name: Alembic upgrade / downgrade / upgrade (reversibility)
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+      - name: Exported SQL matches the Alembic revisions
+        working-directory: .
+        run: python scripts/export_sql_migrations.py --check
+      - name: No .sql files outside migrations/
+        working-directory: .
+        run: |
+          outside="$(git ls-files '*.sql' | grep -v '^migrations/' || true)"
+          if [ -n "$outside" ]; then echo "SQL files outside migrations/:"; echo "$outside"; exit 1; fi
+      - name: SQL files build the same schema as Alembic
+        working-directory: .
+        run: |
+          CID="${{ job.services.testdb.id }}"
+          shopt -s nullglob
+          files=(migrations/[0-9]*.up.sql)
+          if [ ${#files[@]} -eq 0 ]; then echo "No SQL migrations yet; skipping comparison"; exit 0; fi
+          docker exec "$CID" psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE sqlcheck"
+          for f in $(printf '%s\n' "${files[@]}" | sort); do
+            echo "Applying $f"; docker exec -i "$CID" psql -q -U postgres -d sqlcheck -v ON_ERROR_STOP=1 < "$f"
+          done
+          dump() { docker exec "$CID" pg_dump -U postgres -d "$1" --schema-only -n worthjob --no-owner --no-privileges | grep -vE '^\\(un)?restrict|^--'; }
+          diff <(dump postgres) <(dump sqlcheck)
+          for f in migrations/seeds/*.sql; do
+            echo "Seeding $f"; docker exec -i "$CID" psql -q -U postgres -d sqlcheck -v ON_ERROR_STOP=1 < "$f"
+          done
+      - name: RLS enabled on every WorthJob table, nothing in public
+        working-directory: .
+        run: |
+          CID="${{ job.services.testdb.id }}"
+          q() { docker exec "$CID" psql -U postgres -d postgres -tAc "$1"; }
+          no_rls="$(q "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='worthjob' AND c.relkind IN ('r','p') AND NOT c.relrowsecurity")"
+          in_public="$(q "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p')")"
+          [ -z "$no_rls" ] || { echo "Tables without RLS: $no_rls"; exit 1; }
+          [ -z "$in_public" ] || { echo "Tables in public schema: $in_public"; exit 1; }
+          echo "RLS check passed"
+
+  docker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build production image (context = repository root)
+        run: docker build -f backend/DOCKERFILE -t worthjob-api:ci .
+      - name: Image contains no .env file (T12)
+        run: |
+          found="$(docker run --rm --entrypoint sh worthjob-api:ci -c 'find / -xdev -name ".env" -not -path "/proc/*" 2>/dev/null')"
+          [ -z "$found" ] || { echo "Found .env in image: $found"; exit 1; }
+      - name: Container smoke test (GET /health)
+        run: |
+          docker run -d --name api -p 8000:8000 -e ENV_FILE= -e APP_ENV=production \
+            -e JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" worthjob-api:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then echo; exit 0; fi
+            sleep 2
+          done
+          docker logs api; exit 1
+
+  hygiene:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: No template/example leftovers (§4.10)
+        run: node scripts/check_no_template_refs.mjs backend

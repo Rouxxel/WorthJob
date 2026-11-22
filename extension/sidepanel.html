@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WorthJob</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="header">
+    <img src="assets/icon-48.png" alt="" class="header-logo" width="32" height="32">
+    <div>
+      <h1 class="title">WorthJob</h1>
+      <p class="tagline">Know if a job is worth your time.</p>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="card">
+      <h2 class="card-title">Getting ready</h2>
+      <p class="muted">Sign-in and job analysis are on the way. For now you can check that the WorthJob server is reachable.</p>
+    </section>
+
+    <details class="diagnostics">
+      <summary>Connection diagnostics</summary>
+      <p class="muted small">Server: <span id="backendUrl">…</span></p>
+      <button type="button" id="checkBtn" class="btn btn-secondary">Check connection</button>
+      <p id="checkStatus" class="status" aria-live="polite"></p>
+    </details>
+  </main>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

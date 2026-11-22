@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "WorthJob",
+  "version": "0.1.0",
+  "description": "Know if a job is worth your time.",
+  "icons": {
+    "16": "assets/icon-16.png",
+    "32": "assets/icon-32.png",
+    "48": "assets/icon-48.png",
+    "128": "assets/icon-128.png"
+  },
+  "permissions": ["storage", "sidePanel"],
+  "host_permissions": ["http://localhost:8000/*"],
+  "action": {
+    "default_title": "WorthJob",
+    "default_icon": {
+      "16": "assets/icon-16.png",
+      "32": "assets/icon-32.png",
+      "48": "assets/icon-48.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

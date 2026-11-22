@@ -1,0 +1,51 @@
+# CD for local deployment (ADR-012/013): on a version tag, build versioned artifacts and attach
+# them to a GitHub Release. Nothing is deployed automatically; run scripts/deploy_local instead.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Tag must match VERSION
+        id: version
+        run: |
+          version="$(cat VERSION)"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match VERSION $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build Docker image artifact
+        run: |
+          docker build -f backend/DOCKERFILE -t "worthjob-api:${{ steps.version.outputs.version }}" .
+          docker save "worthjob-api:${{ steps.version.outputs.version }}" | gzip > "worthjob-api-${{ steps.version.outputs.version }}.tar.gz"
+      - name: Package extension
+        working-directory: extension
+        run: npm run check && npm run package
+      - name: Package SQL migrations
+        run: |
+          shopt -s nullglob
+          files=(migrations/*.sql migrations/seeds/*.sql migrations/README.md)
+          zip -q "worthjob-migrations-${{ steps.version.outputs.version }}.zip" "${files[@]}"
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="${{ steps.version.outputs.version }}" '
+            $0 ~ "^## \\[" v "\\]" {grab=1; next}
+            grab && /^## \[/ {exit}
+            grab {print}' CHANGELOG.md > release-notes.md
+          [ -s release-notes.md ] || echo "See CHANGELOG.md" > release-notes.md
+      - uses: softprops/action-gh-release@v3
+        with:
+          body_path: release-notes.md
+          files: |
+            worthjob-api-${{ steps.version.outputs.version }}.tar.gz
+            extension/dist/worthjob-extension-${{ steps.version.outputs.version }}.zip
+            worthjob-migrations-${{ steps.version.outputs.version }}.zip

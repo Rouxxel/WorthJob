@@ -1,0 +1,121 @@
+"""
+#############################################################################
+### Main backend file
+###
+### @file main.py
+### @author Sebastian Russo
+### @date 2025
+#############################################################################
+
+This module creates the WorthJob FastAPI application: settings validation,
+routers, CORS, rate limiter, global error handlers, and startup/shutdown
+of shared resources (database engine, optional Redis).
+"""
+
+# Native imports
+import asyncio
+import sys
+from contextlib import asynccontextmanager
+
+# Third-party imports
+import uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
+
+# Configuration (validated first: the app refuses to start on invalid settings)
+from src.core_specs.configuration.config_loader import config_loader
+from src.core_specs.configuration.settings import get_settings
+
+# Other files imports
+from src.utils.custom_logger import log_handler
+from src.utils.errors import register_exception_handlers
+from src.utils.limiter import limiter
+from src.utils.request_limiter import rate_limit_handler
+
+# Resources imports
+from src.resources.cache.redis_client import close_redis
+from src.resources.db.engine import dispose_engine
+
+# Endpoints imports
+from src.api_endpoints.health_endpoint import router as health_router
+from src.api_endpoints.root_endpoint import router as root_router
+
+# psycopg's async mode cannot run on Windows' default ProactorEventLoop
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+
+"""API APP-----------------------------------------------------------"""
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Startup and shutdown of shared resources."""
+    settings = get_settings()
+    log_handler.info(
+        "WorthJob API %s starting (env=%s, llm=%s, research=%s, storage=%s)",
+        settings.version,
+        settings.app_env,
+        settings.llm_provider,
+        settings.research_provider,
+        settings.storage_backend,
+    )
+    yield
+    await dispose_engine()
+    close_redis()
+    log_handler.info("WorthJob API shutting down")
+
+
+def create_app() -> FastAPI:
+    """
+    Build the FastAPI application.
+
+    Returns:
+        FastAPI: Configured application instance.
+    """
+    settings = get_settings()
+    application = FastAPI(
+        lifespan=lifespan,
+        title=settings.api_title,
+        version=settings.version,
+        description=settings.api_description,
+    )
+
+    # Rate limiter and its 429 handler
+    application.state.limiter = limiter
+    application.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+
+    # Standard error responses without internals
+    register_exception_handlers(application)
+
+    # CORS: only the configured origins (the Chrome extension and local tools)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins_list,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    # Routers
+    application.include_router(root_router)
+    application.include_router(health_router)
+    return application
+
+
+app = create_app()
+
+
+"""Start server-----------------------------------------------------------"""
+if __name__ == "__main__":
+    uvicorn.run(
+        config_loader["network"]["uvicorn_app_reference"],
+        host=config_loader["network"]["host"],
+        port=config_loader["network"]["server_port"],
+        reload=config_loader["network"]["reload"],
+        workers=config_loader["network"]["workers"],
+        proxy_headers=config_loader["network"]["proxy_headers"],
+        loop="asyncio:SelectorEventLoop",  # psycopg async needs a selector loop (Windows)
+    )
+    # API docs available at: http://127.0.0.1:8000/docs

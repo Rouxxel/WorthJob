@@ -1,0 +1,22 @@
+# Throwaway PostgreSQL for integration tests ONLY (never the Supabase project).
+# Same image family as Supabase; keep the major version in sync with the project.
+#
+#   docker compose -f backend/docker-compose.test.yml up -d
+#   TEST_DATABASE_URL=postgresql+psycopg://postgres:worthjob_test@127.0.0.1:54329/postgres
+
+services:
+  test-db:
+    image: supabase/postgres:17.11.0.018
+    container_name: worthjob_test_db
+    environment:
+      # Fixed throwaway password: the container is local-only and holds no real data
+      POSTGRES_PASSWORD: worthjob_test
+    ports:
+      - "127.0.0.1:54329:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 30

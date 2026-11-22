@@ -1,0 +1,84 @@
+# WorthJob — Deployment (local)
+
+**Current target: local deployment** (ADR-012). The API runs on your machine and the extension is loaded unpacked. The database (and, from Phase 6, CV storage) is your **Supabase** project (ADR-015). Cloud hosting of the API (Railway) arrives in Phase 11, and this guide gains a cloud section then.
+
+## 1. One-time Supabase setup
+
+1. **Region:** the project is in `eu-west-1` (Ireland), an EU region as preferred for GDPR.
+2. **Database password:** use a long random password (Database Settings → *Reset database password* if needed). Percent-encode special characters when putting it in URLs.
+3. **Connection strings:** in the dashboard, click **Connect**.
+   - **Session pooler** → `DATABASE_URL` (the API). Works from Docker and IPv4-only networks.
+   - **Direct connection** → `MIGRATIONS_DATABASE_URL` (Alembic, `pg_dump`). Needs IPv6. If unsure, use the session pooler string here too.
+4. **Data API exposure:** in Project Settings → *Data API*, make sure `worthjob` is **not** among the exposed schemas. WorthJob tables must never be reachable with the anon key.
+5. **Storage (Phase 6):** create a **private** bucket `cv-documents`. Under Storage → *S3 configuration*, copy the endpoint and region, and create an access key (server-side only).
+6. **Plan limits:** free projects pause after a period of inactivity, and connections are limited. Keep the pool small (`DB_POOL_SIZE=5`), and upgrade before public launch.
+
+Keys you do **not** need: anon/publishable, service_role/secret, Supabase JWT secret.
+
+## 2. Configure `backend/.env`
+
+Copy `backend/.env.example` to `backend/.env` and fill in the values ([DEVELOPMENT.md §2.1](DEVELOPMENT.md#21-fill-in-backendenv)). At minimum: `JWT_SECRET`, `DATABASE_URL`, `MIGRATIONS_DATABASE_URL`, `SUPABASE_PROJECT_REF`, and `ALLOWED_ORIGINS` including your extension ID.
+
+## 3. Deploy
+
+```powershell
+scripts\deploy_local.ps1            # Windows
+scripts\deploy_local.ps1 -Seed      # also load migrations\seeds\*.sql (synthetic data)
+```
+
+```bash
+scripts/deploy_local.sh [--seed] [--no-migrate]
+```
+
+The script:
+
+1. Checks that `backend/.env` exists, has `JWT_SECRET` and `DATABASE_URL`, and has no `<placeholders>` (values are never printed).
+2. Builds and starts the API container (`backend/docker-compose.yml`; build context = repository root).
+3. Runs `alembic upgrade head` against Supabase (`MIGRATIONS_DATABASE_URL`). This creates the `worthjob` schema on first run.
+4. Optionally applies seed files.
+5. Waits for `GET /health` and warns if `db` isn't `ok`.
+
+Without Docker: `cd backend && python main.py` (and `alembic upgrade head` for migrations).
+
+## 4. Load the extension
+
+1. `chrome://extensions` → Developer mode → **Load unpacked** → `extension/` (or unzip `worthjob-extension-X.Y.Z.zip` from a release).
+2. Copy the extension ID into `ALLOWED_ORIGINS` and re-run the deploy script.
+3. Open the side panel → **Connection diagnostics** → **Check connection** should show "Connected · database ok".
+
+The ID of an unpacked extension depends on its folder path. A fixed `key` in `manifest.json` (to keep the ID stable) is added in Phase 10.
+
+## 5. Deploying a release
+
+```bash
+git fetch --tags && git checkout vX.Y.Z
+scripts/deploy_local.sh             # rebuilds from the tagged source
+# or use the release artifact instead of building:
+docker load < worthjob-api-X.Y.Z.tar.gz
+```
+
+Each release also includes `worthjob-migrations-X.Y.Z.zip`, which can be applied with `psql` (see [migrations/README.md](../migrations/README.md)).
+
+## 6. Backup and restore
+
+Dumps contain personal data, so write them **outside the repository**:
+
+```bash
+pg_dump "$MIGRATIONS_DATABASE_URL" -n worthjob -Fc -f ~/worthjob-backups/worthjob-$(date +%F).dump
+pg_restore -d "<target url>" --no-owner ~/worthjob-backups/worthjob-YYYY-MM-DD.dump
+```
+
+`pg_dump` must be the same major version as the server (Postgres 17) or newer. Also check which automatic backups your Supabase plan includes. A full backup/restore drill is part of Phase 10.
+
+## 7. Rollback
+
+1. Check out the previous tag and re-run `scripts/deploy_local`.
+2. If a migration must be reverted: `docker compose -f backend/docker-compose.yml exec api alembic downgrade -1`, or apply that revision's `.down.sql` file. Take a backup first.
+
+## 8. Stopping
+
+```bash
+docker compose -f backend/docker-compose.yml down        # keeps the local storage volume
+```
+
+The Docker image contains no `.env` file (`.dockerignore`, checked in CI). Settings come from `env_file: .env` at runtime.

@@ -1,0 +1,8 @@
+# Justified exceptions for scripts/check_no_template_refs.mjs (IMPLEMENTATION_PLAN.md §4.10).
+# Format: <path glob> :: <line regex> :: <justification>
+# Use <filename> as the regex to allow a matching file name.
+backend/alembic.ini :: ^file_template = :: Alembic's own option name for revision file names, not a template leftover
+backend/tests/unit/test_endpoints.py :: (subsection|demo-001|ExampleItem|tag_name|Template|template) :: Regression tests asserting the removed example routes/models stay gone
+extension/background.js :: clickCount :: Removes the legacy storage key from older dev installs (Phase 0 de-templating)
+extension/lib/config.js :: clickCount :: LEGACY_STORAGE_KEYS lists the old key so it can be cleaned up
+extension/tests/config.test.mjs :: clickCount :: Tests the legacy storage key cleanup

@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.2 (adds Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** Proposed
+**Version:** 1.3 (Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phase 0 done; Phase 1 next (awaiting approval).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -613,7 +613,7 @@ Both projects started as generic templates. Before WorthJob code is added, **eve
 
 - Alembic revisions use sequential ids instead of random hashes: `alembic revision --autogenerate --rev-id 0002 -m "add_investigation_feedback"` gives `0002_add_investigation_feedback.py` (set `file_template = %%(rev)s_%%(slug)s` in `alembic.ini`).
 - The SQL exports use the same number and slug, so `0002_add_investigation_feedback.py` ↔ `0002_add_investigation_feedback.up.sql` / `.down.sql`.
-- Each `.sql` file starts with a header comment: revision id, previous revision, slug, generation date, and "Generated from Alembic — do not edit by hand".
+- Each `.sql` file starts with a header comment: revision id, previous revision, slug, and "Generated from Alembic — do not edit by hand". There is deliberately **no generation date**, so the export is deterministic and CI can diff it.
 
 **Workflow for a schema change:**
 
@@ -704,22 +704,22 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 
 ## 6. Phase Overview
 
-| Phase | Name | Priority | PRD hackathon slot (§22) | Outcome |
-|---|---|---|---|---|
-| 0 | Foundation and repository setup | P0 | 0–3 h | Clean backend and extension scaffolds, CI/CD workflows, test harness, local deployment script, docs skeleton, ADRs |
-| 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me |
-| 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end |
-| 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback |
-| 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence |
-| 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) |
-| 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile |
-| 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines |
-| 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report |
-| 9 | History, feedback, analytics, deletion | P0 (+P1 feedback) | 17–20 h | Saved reports, events, admin metrics, deletion |
-| 10 | Hardening, local deployment, launch | P0 | 17–24 h | Security tests, `v1.0.0` release via CD, local deployment, real-ad testing, user testing, demo |
-| 11 | P1 improvements + cloud deployment | P1 | Post-hackathon | Caching, refresh tokens, better history and confidence, Railway deployment |
-| 12 | Community Intelligence (Reddit) | P2 | Post-MVP | Compliant, supplementary evidence layer |
-| 13 | P2/P3 backlog | P2/P3 | Later | Career actions, tab extraction, etc. |
+| Phase | Name | Priority | PRD hackathon slot (§22) | Outcome | Status |
+|---|---|---|---|---|---|
+| 0 | Foundation and repository setup | P0 | 0–3 h | Clean backend and extension scaffolds, CI/CD workflows, test harness, local deployment script, docs skeleton, ADRs | **Done** (2026-11-22) |
+| 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me | Not started |
+| 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end | Not started |
+| 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | Not started |
+| 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | Not started |
+| 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | Not started |
+| 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | Not started |
+| 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | Not started |
+| 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report | Not started |
+| 9 | History, feedback, analytics, deletion | P0 (+P1 feedback) | 17–20 h | Saved reports, events, admin metrics, deletion | Not started |
+| 10 | Hardening, local deployment, launch | P0 | 17–24 h | Security tests, `v1.0.0` release via CD, local deployment, real-ad testing, user testing, demo | Not started |
+| 11 | P1 improvements + cloud deployment | P1 | Post-hackathon | Caching, refresh tokens, better history and confidence, Railway deployment | Not started |
+| 12 | Community Intelligence (Reddit) | P2 | Post-MVP | Compliant, supplementary evidence layer | Not started |
+| 13 | P2/P3 backlog | P2/P3 | Later | Career actions, tab extraction, etc. | Not started |
 
 Dependency graph:
 
@@ -736,6 +736,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ---
 
 ## Phase 0 — Foundation and Repository Setup
+
+> **Status: Done (2026-11-22).** All exit criteria were met locally except two that need the repository owner: `db: ok` against Supabase (the `.env` database password is rejected; see the completion notes) and the `v0.1.0` tag (needs a push). Completion notes are at the end of this phase.
 
 **Goal:** Turn the two templates into WorthJob projects, removing every trace of their template/example identity, with working tooling, CI and a documentation skeleton.
 **PRD:** §15.1–15.3, §19 (maintainability), §22 (0–3 h).
@@ -804,6 +806,37 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 - The extension loads unpacked, opens as a side panel and successfully pings `/health`.
 - All Phase 0 docs are merged.
 
+
+### Completion notes (Phase 0)
+
+**Delivered:** everything listed above, plus:
+
+- `backend/` and `extension/` were renamed with `git mv`. Template example code, data, banners and per-folder ignore files were removed. `scripts/check_no_template_refs.mjs` reports "No template leftovers".
+- Tests: 72 backend unit tests (94% coverage, gate 80%), 3 integration tests on the throwaway `supabase/postgres:17.11.0.018` container, and 15 extension tests. `scripts/ci_local.ps1` and `scripts/ci_local.sh` both pass, including the Docker build. actionlint and gitleaks are clean.
+- Migration tooling was proven end to end with a temporary revision: online up/down, deterministic SQL export, a `psql` apply on a fresh database, and the RLS query. The revision was then removed, and no revisions exist yet.
+- The production image runs as `appuser`, contains `/migrations` and `/VERSION`, has no `.env`, and its `/health` responds.
+
+**Findings that changed the plan or docs:**
+
+1. Windows: `localhost` connections to Docker Postgres take about 130 s (IPv6 first), so test URLs use `127.0.0.1`.
+2. psycopg's async mode can't use Windows' Proactor loop, and uvicorn uses Proactor unless reloading. The app runs uvicorn with `loop="asyncio:SelectorEventLoop"` and sets the selector policy (ADR-002).
+3. Supabase's direct connection (`db.<ref>.supabase.co`) resolves to IPv6 only, and this network has no IPv6. `DATABASE_URL` (and `MIGRATIONS_DATABASE_URL` here) must use the **session pooler**: `aws-0-eu-west-1.pooler.supabase.com:5432`, user `postgres.mqbjhjsicdgpirkrzued`.
+4. Alembic creates `worthjob.alembic_version` without RLS, so revision `0001` must enable RLS on it (Phase 1 task 3; the CI RLS check covers it).
+5. `docker compose` interpolates `backend/.env`, so the test database uses a fixed throwaway password (`worthjob_test`, bound to `127.0.0.1` only).
+6. `SUPABASE_PROJECT_REF` must be the 20-character ref, not the project URL. Settings now validate this.
+7. `JWT_SECRET` must be at least 43 characters and not a UUID. Settings validate this without ever printing values.
+
+**Owner actions before Phase 1:**
+
+- [ ] In `backend/.env`:
+  - Set `JWT_SECRET` to `python -c "import secrets; print(secrets.token_urlsafe(64))"` (the current value is a UUID and is rejected).
+  - Set `SUPABASE_PROJECT_REF=mqbjhjsicdgpirkrzued` (it currently holds the URL).
+  - Set `DATABASE_URL` and `MIGRATIONS_DATABASE_URL` to the **session pooler** string with the correct database password. The current password is rejected by Supabase; reset it in Database Settings if needed.
+  - Recreate `TEST_DATABASE_URL` from the new `.env.example` line.
+- [ ] Rotate the Gemini and Tavily keys that were shared in chat.
+- [ ] Confirm `worthjob` is **not** in Supabase's Data API exposed schemas.
+- [ ] Push to GitHub, then tag `v0.1.0` to exercise `release.yml`, and enable branch protection with the required checks (`documentation/CI_CD.md` §6).
+
 ---
 
 ## Phase 1 — Database, Authentication and Users
@@ -815,7 +848,7 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 1. Connect to Supabase: `settings.py` reads `DATABASE_URL` (session pooler) and `MIGRATIONS_DATABASE_URL` (direct connection), enforces `sslmode=require`, and sets `DB_SCHEMA=worthjob` as the `search_path`. The pool is small (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`) with `pool_pre_ping`. In the Supabase dashboard, make sure `worthjob` is **not** listed in the Data API's exposed schemas.
 2. `src/resources/db/engine.py`: async engine, session dependency `get_db`.
-3. Alembic init with its environment in the root `migrations/alembic/` folder (`backend/alembic.ini` → `script_location = ../migrations/alembic`, sequential `--rev-id`). Write the **initial revision `0001_initial_schema` with all MVP tables from §4.1** (empty JSONB columns are fine), so later phases only add columns. Export it to `migrations/0001_initial_schema.up.sql` and `.down.sql` with `scripts/export_sql_migrations` and commit all three files (§4.11).
+3. Alembic init with its environment in the root `migrations/alembic/` folder (`backend/alembic.ini` → `script_location = ../migrations/alembic`, sequential `--rev-id`). Write the **initial revision `0001_initial_schema` with all MVP tables from §4.1** (empty JSONB columns are fine), so later phases only add columns. The revision must also run `ALTER TABLE "worthjob"."alembic_version" ENABLE ROW LEVEL SECURITY` (Phase 0 finding 4). Export it to `migrations/0001_initial_schema.up.sql` and `.down.sql` with `scripts/export_sql_migrations` and commit all three files (§4.11).
 4. Add `migrations/seeds/0001_dev_users.sql` (synthetic admin and test accounts with placeholder password hashes generated by a script, never real data) for local development.
 5. Repositories with mandatory `user_id` scoping (`UserRepository`, `ProfileRepository`, and so on).
 6. `utils/security.py`: Argon2id hash/verify, JWT encode/decode (`sub`, `exp`, `iat`, `jti`), with `JWT_SECRET` from env and a configurable TTL.

@@ -1,0 +1,8 @@
+{
+    "product": {
+        "name": "WorthJob",
+        "tagline": "Know if a job is worth your time."
+    },
+
+    "supported_languages": ["en"]
+}

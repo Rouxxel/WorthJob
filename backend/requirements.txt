@@ -1,0 +1,14 @@
+# WorthJob API runtime dependencies (UTF-8, pinned; each release is at least 7 days old when added)
+fastapi==0.163.0
+uvicorn==0.54.0
+pydantic==2.14.3
+pydantic-settings==2.16.3
+python-dotenv==1.2.4
+slowapi==0.1.10
+sqlalchemy[asyncio]==2.1.8
+psycopg[binary]==3.3.9
+alembic==1.20.1
+email-validator==2.4.0
+phonenumbers==9.0.43
+pyyaml==6.0.3
+redis==8.1.0

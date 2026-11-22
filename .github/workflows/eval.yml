@@ -1,0 +1,40 @@
+# Engine evaluation harness (labelled job-ad fixtures, recorded LLM outputs, fake providers).
+# Placeholder until Phase 5 adds tests marked `eval`; pytest exit code 5 (no tests) is accepted.
+name: eval
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * *" # nightly 03:41 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      ENV_FILE: ""
+      APP_ENV: test
+      LLM_PROVIDER: fake
+      RESEARCH_PROVIDER: fake
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Run evaluation harness
+        run: |
+          JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export JWT_SECRET
+          set +e
+          pytest -m eval
+          code=$?
+          if [ $code -eq 5 ]; then echo "No eval tests yet (Phase 5)"; exit 0; fi
+          exit $code

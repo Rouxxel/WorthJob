@@ -1,0 +1,67 @@
+[project]
+name = "worthjob-api"
+description = "WorthJob API — know if a job is worth your time"
+requires-python = ">=3.12"
+dynamic = ["version"]
+
+# ---------------------------------------------------------------------------
+# pytest (see documentation/TESTING.md)
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Default run = unit + integration. `live` and `eval` only when selected explicitly.
+addopts = "-ra --strict-markers --basetemp=.pytest_tmp -m \"not live and not eval\""
+markers = [
+    "unit: pure logic, no network, no database",
+    "integration: real PostgreSQL test container (TEST_DATABASE_URL)",
+    "eval: engine evaluation harness on labelled fixtures (nightly/manual)",
+    "live: real Gemini/Tavily/Supabase calls with your own keys (local only, never CI)",
+]
+filterwarnings = [
+    # Starlette's TestClient suggests httpx2; the project stays on httpx until Phase 3 (respx).
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
+
+# ---------------------------------------------------------------------------
+# coverage (gates from IMPLEMENTATION_PLAN.md §4.9)
+# ---------------------------------------------------------------------------
+[tool.coverage.run]
+source = ["src", "main"]
+branch = true
+omit = ["src/utils/pycache_n_logs_deleter.py"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "pragma: no cover",
+]
+
+# ---------------------------------------------------------------------------
+# ruff (lint + format)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "S"]
+ignore = [
+    "E402",   # imports after the Windows event-loop policy / env setup are intentional
+    "B008",   # FastAPI dependency defaults
+    "UP007",  # keep Optional[...] for readability in the inherited modules
+    "UP045",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"src/utils/pycache_n_logs_deleter.py" = ["E501", "B006", "B007"]
+
+[tool.ruff.format]
+quote-style = "double"

@@ -1,0 +1,24 @@
+# Build context is the repository root (ADR-014): only backend/, migrations/
+# and VERSION are sent to the Docker build. Everything else is excluded.
+*
+!VERSION
+!backend/
+!migrations/
+
+# Never ship secrets or local state inside the image (template issue T12)
+**/.env
+**/.env.*
+!backend/.env.example
+**/*.pem
+**/__pycache__/
+**/*.py[cod]
+backend/.venv/
+backend/logs/
+backend/data/
+backend/tests/
+backend/.pytest_cache/
+backend/.ruff_cache/
+backend/.coverage
+backend/*.md
+migrations/*.md
+backend/.pytest_tmp/

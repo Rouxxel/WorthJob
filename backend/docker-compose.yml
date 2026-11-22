@@ -1,0 +1,39 @@
+# WorthJob local stack (ADR-012): the API runs here; the database and CV
+# storage are the Supabase project configured in backend/.env.
+#
+#   docker compose -f backend/docker-compose.yml up -d --build
+#   docker compose -f backend/docker-compose.yml --profile redis up -d   # with optional Redis
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: backend/DOCKERFILE
+    image: worthjob-api:local
+    container_name: worthjob_api
+    env_file: .env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ENV_FILE=
+    ports:
+      - "${SERVER_PORT:-8000}:8000"
+    restart: unless-stopped
+    volumes:
+      - ./logs:/app/logs
+      - worthjob_storage:/app/data/storage
+
+  # Optional cache — start with `--profile redis` and set REDIS_ENABLED=true, REDIS_HOST=redis
+  redis:
+    image: redis:7-alpine
+    container_name: worthjob_redis
+    profiles: ["redis"]
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+volumes:
+  worthjob_storage:
+  redis_data:

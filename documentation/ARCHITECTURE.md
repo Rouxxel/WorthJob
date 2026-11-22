@@ -1,0 +1,109 @@
+# WorthJob — Architecture
+
+**Version:** 1 (Phase 0). Updated in Phases 2, 4 and 8 (plan §5.1).
+
+## 1. Components
+
+```mermaid
+graph TB
+  subgraph Browser
+    SP[Side panel<br/>sidepanel.html]
+    PG[Extension pages<br/>report / onboarding / options — Phase 2+]
+    SW[Service worker<br/>background.js]
+  end
+  subgraph Local machine
+    API[FastAPI API<br/>backend/main.py]
+    REDIS[(Redis — optional, off)]
+  end
+  subgraph Supabase project eu-west-1
+    DB[(PostgreSQL<br/>schema worthjob, RLS on)]
+    ST[(Storage<br/>private bucket cv-documents — Phase 6)]
+  end
+  GEM[Google Gemini — Phase 4]
+  TAV[Tavily — Phase 4]
+
+  SP -->|fetch + Bearer JWT| API
+  PG -->|fetch + Bearer JWT| API
+  API -->|session pooler, SSL| DB
+  API -->|S3 API, server keys| ST
+  API -.-> REDIS
+  API --> GEM
+  API --> TAV
+```
+
+| Component | Technology | Responsibility | Status |
+|---|---|---|---|
+| Chrome extension | MV3 side panel, vanilla ES modules | User interaction; talks **only** to the WorthJob API | Shell + diagnostic (Phase 0) |
+| API | FastAPI, Python 3.12, uvicorn | Auth, orchestration, engines, reports | Health, errors, CORS, settings (Phase 0) |
+| Database | Supabase PostgreSQL, SQLAlchemy 2 async + psycopg 3 | Persistent data in the `worthjob` schema | Engine + health check (Phase 0); tables in Phase 1 |
+| CV storage | Supabase Storage (S3 API, `boto3`) | Private CV files | Phase 6 |
+| AI / research | Gemini, Tavily behind provider interfaces | Extraction, signals, research | Phase 4 (fakes by default) |
+| Cache | Redis (optional) | Research caching | Off until P1 |
+
+## 2. Backend structure
+
+```
+backend/
+├── main.py                         create_app(): settings, CORS, limiter, error handlers, routers, lifespan
+├── src/core_specs/configuration/   config_file.json + config_loader (tunables), settings.py (env, secrets)
+├── src/core_specs/data/            general_data.json + data_loader (static reference data)
+├── src/api_endpoints/              root_endpoint.py, health_endpoint.py, routers/<group>/<one endpoint>.py
+├── src/resources/db/               engine.py (lazy async engine), base.py (DeclarativeBase, schema worthjob)
+├── src/resources/cache/            optional Redis client + cache helpers
+└── src/utils/                      logger, limiter, 429 handler, errors, validators, secure_file_io
+```
+
+Migrations live outside the backend, in the root [`migrations/`](../migrations/README.md) folder (ADR-014).
+
+## 3. Request flow (Phase 0)
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant SP as Side panel
+  participant API as FastAPI
+  participant DB as Supabase Postgres
+  U->>SP: Connection diagnostics → Check connection
+  SP->>API: GET /health
+  API->>DB: SELECT 1 (timeout 3 s, search_path worthjob)
+  DB-->>API: ok / error
+  API-->>SP: {status, db, redis, version}
+  SP-->>U: "Connected · database ok · v0.1.0"
+```
+
+The full investigation pipeline (PRD §14) and its state machine are specified in plan §4.2 and added to this document in Phase 2.
+
+## 4. Configuration
+
+| Source | Holds | Accessed via |
+|---|---|---|
+| Environment / `backend/.env` | Secrets, URLs, provider switches | `get_settings()` (validated; values never printed) |
+| `config_file.json` | Routes, rate limits, timeouts, later weights and thresholds | `config_loader` |
+| `general_data.json` | Product metadata, supported languages, later catalogues | `data_loader` |
+| `VERSION` (repo root) | Product version (API and extension) | `settings.version`, `check_manifest.mjs` |
+
+Tests set `ENV_FILE=""`, so `backend/.env` is never read and Supabase or paid APIs are never used.
+
+## 5. Database access
+
+- `DATABASE_URL` is normalized to `postgresql+psycopg://…`, with `sslmode=require` added for non-local hosts.
+- Each new connection runs `SET search_path TO "worthjob", public`, which works through Supabase's session pooler.
+- The pool is small (`DB_POOL_SIZE=5`, `DB_MAX_OVERFLOW=2`) with `pool_pre_ping`, because Supabase plans limit connections.
+- psycopg's async mode needs a **selector** event loop. On Windows, `main.py` sets the selector policy, and uvicorn runs with `loop="asyncio:SelectorEventLoop"`.
+
+## 6. Error model
+
+All errors return `{"error_code": "...", "message": "..."}` (plus optional `details` for validation, listing field names only, never submitted values). Unexpected exceptions are logged server-side and returned as a generic `INTERNAL_ERROR`. Error codes are catalogued in `API.md` from Phase 1.
+
+## 7. Security boundaries (Phase 0)
+
+- The extension has only `storage` and `sidePanel` permissions, and host permission for the backend origin only. The CSP forbids inline and remote scripts.
+- CORS allows only `ALLOWED_ORIGINS`.
+- The Docker image runs as a non-root user and contains no `.env` (checked in CI).
+- No Supabase, Gemini or Tavily keys are ever shipped to the extension.
+
+See plan §4.5 and, from Phase 1, `SECURITY_PRIVACY.md`.
+
+## 8. Deployment topology (current)
+
+Local only (ADR-012): the API runs on the developer machine (Docker or Python) and the extension is loaded unpacked; the database and storage are the hosted Supabase project. See [DEPLOYMENT.md](DEPLOYMENT.md).

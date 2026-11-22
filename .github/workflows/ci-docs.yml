@@ -1,0 +1,30 @@
+# Documentation CI: Markdown lint and relative-link check.
+name: ci-docs
+
+on:
+  push:
+    branches: [main]
+    paths: ["**/*.md", ".markdownlint-cli2.jsonc", "scripts/check_md_links.mjs", ".github/workflows/ci-docs.yml"]
+  pull_request:
+    paths: ["**/*.md", ".markdownlint-cli2.jsonc", "scripts/check_md_links.mjs", ".github/workflows/ci-docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Markdown lint
+        run: npx --yes markdownlint-cli2@0.24.1 "**/*.md"
+      - name: Relative links resolve
+        run: node scripts/check_md_links.mjs

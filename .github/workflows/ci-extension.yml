@@ -1,0 +1,41 @@
+# Extension CI: template hygiene, manifest/permission checks, JS unit tests, packaging.
+name: ci-extension
+
+on:
+  push:
+    branches: [main]
+    paths: ["extension/**", "VERSION", "scripts/check_no_template_refs.mjs", "scripts/template_refs_allowlist.txt", ".github/workflows/ci-extension.yml"]
+  pull_request:
+    paths: ["extension/**", "VERSION", "scripts/check_no_template_refs.mjs", "scripts/template_refs_allowlist.txt", ".github/workflows/ci-extension.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-extension-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: No template/example leftovers (§4.10)
+        run: node scripts/check_no_template_refs.mjs extension
+      - name: Manifest and permission checks
+        working-directory: extension
+        run: npm run check
+      - name: Unit tests (node:test)
+        working-directory: extension
+        run: npm test
+      - name: Package
+        working-directory: extension
+        run: npm run package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-zip
+          path: extension/dist/*.zip

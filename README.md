@@ -1,2 +1,65 @@
 # WorthJob
-Is it really worth your time?
+
+**Know if a job is worth your time.**
+
+WorthJob is a personal AI career filter. It investigates job advertisements, checks employer credibility, evaluates your qualifications, and determines whether an opportunity fits your career goals and preferences. Every investigation answers three questions — *Can I trust it? Am I a good fit? Is it right for me?* — and gives one clear conclusion. See the [PRD](documentation/PRD.md).
+
+> **Status:** Phase 0 (foundation) of the [implementation plan](documentation/IMPLEMENTATION_PLAN.md). The API, the Chrome extension shell, CI/CD and the migration tooling are in place. Sign-in, job analysis and the three engines are **not implemented yet**.
+
+## Architecture
+
+```mermaid
+graph LR
+  EXT[Chrome extension<br/>MV3 side panel] -->|HTTPS + JWT| API[FastAPI backend<br/>runs locally]
+  API -->|SQLAlchemy + psycopg| DB[(Supabase PostgreSQL<br/>schema worthjob)]
+  API -->|S3 API, Phase 6| ST[(Supabase Storage<br/>private CV bucket)]
+  API -->|Phase 4| GEM[Google Gemini]
+  API -->|Phase 4| TAV[Tavily]
+```
+
+The extension only talks to the WorthJob API. Database and storage credentials and AI keys stay on the backend. More detail: [ARCHITECTURE.md](documentation/ARCHITECTURE.md).
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| [`backend/`](backend/README.md) | FastAPI API (Python 3.12) |
+| [`extension/`](extension/README.md) | Chrome extension (Manifest V3 side panel, vanilla JS, no build step) |
+| [`migrations/`](migrations/README.md) | **All SQL**: Alembic environment and revisions, plus exported `.up.sql` / `.down.sql` files |
+| [`scripts/`](scripts/) | Local CI, local deployment, SQL export and repository checks |
+| [`documentation/`](documentation/) | PRD, implementation plan, architecture, ADRs and guides |
+| `.github/` | CI/CD workflows, Dependabot, PR template |
+| `VERSION` | Single source of truth for the product version |
+
+## Quick start (local)
+
+Prerequisites: Python 3.12, Node.js 22, Docker Desktop, Google Chrome. Full guide: [DEVELOPMENT.md](documentation/DEVELOPMENT.md).
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/activate            # Windows (Unix: source .venv/bin/activate)
+pip install -r requirements-dev.txt
+cp .env.example .env              # then fill in JWT_SECRET and your Supabase DATABASE_URL
+python main.py                    # http://127.0.0.1:8000/health and /docs
+```
+
+Load the extension: `chrome://extensions` → Developer mode → **Load unpacked** → select `extension/`.
+
+Run every CI check locally: `scripts/ci_local.ps1` (Windows) or `scripts/ci_local.sh` (Unix).
+
+## Documentation
+
+| Document | Purpose |
+|---|---|
+| [PRD](documentation/PRD.md) | Product requirements |
+| [Implementation plan](documentation/IMPLEMENTATION_PLAN.md) | Phases, decisions, specifications, status |
+| [Architecture](documentation/ARCHITECTURE.md) | Components, flows, provider abstraction |
+| [ADRs](documentation/adr/) | Architecture decision records |
+| [Development](documentation/DEVELOPMENT.md) | Local setup, environment variables, commands |
+| [Testing](documentation/TESTING.md) | Test layers, markers, coverage gates |
+| [CI/CD](documentation/CI_CD.md) | Workflows, required checks, releases |
+| [Deployment](documentation/DEPLOYMENT.md) | Local deployment with Supabase |
+| [Migrations](migrations/README.md) | Schema-change workflow and SQL rules |
+| [AGENTS.md](AGENTS.md) | Commands and conventions for contributors |
+| [CHANGELOG](CHANGELOG.md) | Release history |

@@ -1,0 +1,37 @@
+// Markdown lint settings for documentation (ci-docs.yml, scripts/ci_local).
+// Structural rules stay on; purely stylistic ones that conflict with the
+// existing PRD/plan style are relaxed.
+{
+  "config": {
+    "default": true,
+    "MD003": { "style": "atx" },
+    "MD004": false,
+    "MD007": false,
+    "MD009": false,
+    "MD012": false,
+    "MD013": false,
+    "MD022": false,
+    "MD024": { "siblings_only": true },
+    "MD025": false,
+    "MD026": false,
+    "MD028": false,
+    "MD029": false,
+    "MD031": false,
+    "MD032": false,
+    "MD033": false,
+    "MD034": false,
+    "MD036": false,
+    "MD040": false,
+    "MD041": false,
+    "MD046": false,
+    "MD047": false,
+    "MD049": false,
+    "MD050": false,
+    "MD051": false,
+    "MD055": false,
+    "MD056": false,
+    "MD058": false,
+    "MD060": false
+  },
+  "ignores": ["**/node_modules/**", "**/.venv/**", "**/dist/**", "**/.pytest_cache/**", "**/.pytest_tmp/**"]
+}
