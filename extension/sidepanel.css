@@ -1,3 +1,14 @@
+/* Brand font: BBH Bogle (SIL OFL 1.1, assets/fonts/OFL.txt), bundled locally (MV3: no remote
+   resources). Single weight, condensed: used for headings, titles, labels and scores; body
+   text stays in the system font for readability at small sizes. */
+@font-face {
+  font-family: "BBH Bogle";
+  src: url("assets/fonts/BBHBogle-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* WorthJob side panel styles */
 
 :root {
@@ -326,4 +337,12 @@ a {
 .recent .btn-link {
   padding: 8px 0;
   line-height: 1.4;
+}
+
+/* Brand font on headings and key labels (one weight only, so no synthetic bold) */
+h1, h2, h3, .title, .card-title, .score-value, .score-title, .recommendation .label, .btn-primary, .step, summary.card-title {
+  font-family: "BBH Bogle", system-ui, -apple-system, sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0.01em;
 }

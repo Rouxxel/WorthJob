@@ -37,6 +37,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- **Onboarding layout:**
+  - Card titles are now larger than the question labels, and labels have space above their inputs.
+  - Steps are separated from the header, and the file picker is styled.
+  - The salary row is a responsive grid, so the Period field no longer overflows.
+  - Buttons keep their size, and "Skip for now" no longer wraps.
+- **Brand font BBH Bogle** (SIL OFL 1.1, bundled in `extension/assets/fonts/` with `OFL.txt`) for headings, titles, labels and scores. Body text stays in the system font, because BBH Bogle is a single condensed weight.
 - **UI polish (from user testing):**
   - Citations show readable source chips ("job ad", "worldsoftware.com") instead of `[ev_0]`, and the evidence list is now "Sources checked", with "independent source" / "official company source".
   - Feedback form: Yes/No buttons are styled, the "inaccurate" checkbox sits on its own line, and the comment field is full width with a label.

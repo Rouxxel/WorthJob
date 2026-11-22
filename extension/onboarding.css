@@ -98,3 +98,82 @@
 .disclosure li {
   margin-bottom: 6px;
 }
+
+/* ---- Layout polish (user testing) ---- */
+/* Type scale: card title > question label > helper text */
+.page .card-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.page .card h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.page .card-title + h3,
+.page .card-title + .muted + h3,
+.page .card > div:first-of-type > h3:first-child {
+  margin-top: 14px;
+}
+.page .card .muted.small {
+  margin: 0 0 4px;
+  line-height: 1.45;
+}
+
+/* Fields: label above its input with a clear gap; space between fields */
+.page .field {
+  gap: 6px;
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.page .field > span {
+  font-weight: 600;
+}
+.page .field input[type="file"] {
+  padding: 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+/* Step navigation: separated from the header */
+.steps {
+  margin: 14px 0 16px;
+}
+
+/* Salary row: responsive grid that never overflows the card */
+.row-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.row-inputs .field {
+  margin-top: 0;
+  min-width: 0;
+}
+.row-inputs .field input,
+.row-inputs .field select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Actions: buttons keep their natural size and never wrap their label */
+.actions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.actions .btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 140px;
+  white-space: nowrap;
+}
+
+/* Option chips: a little more room between rows */
+.page .chips {
+  gap: 8px;
+  margin: 4px 0 8px;
+}
