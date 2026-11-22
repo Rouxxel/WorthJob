@@ -1,0 +1,57 @@
+# Render blueprint for the WorthJob API (Dashboard → New → Blueprint → this repository).
+# Secrets use `sync: false`: Render asks for their values when the blueprint is applied,
+# and they are never stored in the repository.
+services:
+  - type: web
+    name: worthjob-api
+    runtime: docker
+    dockerfilePath: ./backend/DOCKERFILE
+    dockerContext: .
+    healthCheckPath: /health
+    # In-memory analysis runner and rate limits: exactly one instance (see DEPLOYMENT.md)
+    numInstances: 1
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ENV_FILE
+        value: none
+      - key: WORKERS
+        value: "1"
+      - key: LOG_LEVEL
+        value: info
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_STORAGE_BUCKET
+        value: cv-documents
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: RESEARCH_PROVIDER
+        value: tavily
+      - key: ALLOWED_ORIGINS
+        value: chrome-extension://jlibbdlndcpddiihjdmeffmgoplcgmad
+      # --- secrets / per-project values (entered in the Render dashboard) ---
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATIONS_DATABASE_URL
+        sync: false
+      - key: SUPABASE_PROJECT_REF
+        sync: false
+      - key: SUPABASE_STORAGE_S3_ENDPOINT
+        sync: false
+      - key: SUPABASE_STORAGE_S3_REGION
+        sync: false
+      - key: SUPABASE_STORAGE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: SUPABASE_STORAGE_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
