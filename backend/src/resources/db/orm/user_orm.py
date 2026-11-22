@@ -98,6 +98,8 @@ class CvDocumentOrm(IdMixin, TimestampMixin, Base):
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="uploaded")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    # User-facing reason when parsing failed (for example "no readable text"); never internals
+    parse_error: Mapped[Optional[str]] = mapped_column(String(300))
 
 
 class CandidateProfileOrm(IdMixin, TimestampMixin, Base):

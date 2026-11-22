@@ -22,6 +22,7 @@ import uuid
 from datetime import UTC, datetime
 
 # Third-party imports
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Other files imports
@@ -33,8 +34,6 @@ from src.models.investigation_models import (
     ManualInputRequest,
 )
 from src.models.report_models import ReportResponse
-from sqlalchemy import select
-
 from src.resources.db.orm import EvidenceOrm, InvestigationOrm, RiskReportOrm, UserOrm
 from src.resources.db.repositories.investigation_repository import (
     InvestigationRepository,

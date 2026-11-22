@@ -1,6 +1,6 @@
 # WorthJob — Chrome extension
 
-**Version:** 1.1 (Phase 3). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
+**Version:** 2 (Phase 6). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
 
 ## 1. Pages
 
@@ -8,7 +8,8 @@
 |---|---|---|---|
 | `sidepanel.html` | Toolbar icon (MV3 side panel, `openPanelOnActionClick`) | Sign in / create account, paste a job URL → **Analyze**, live progress, "Report ready" card, settings link, connection diagnostics | 0–2 |
 | `report.html?id=<investigation id>` | **Open report** (new tab via `chrome.tabs.create`) | Full report rendered from `GET /reports/{id}` | 2 (placeholder) → 8 |
-| `options.html` | **Settings** link (`chrome.runtime.openOptionsPage`) | Account info; later CV, questionnaire, history and deletion | 2 (placeholder) → 6, 9 |
+| `onboarding.html?step=…` | Automatically after registration; Settings buttons; side-panel "Complete your profile" | Privacy disclosure → CV upload with parse progress → review extracted profile (skill chips: remove / "don't have" / add; career goals) → questionnaire, one step per catalogue section (chips, radios, ranked values, salary with currency and period). Every step is skippable | 6 |
+| `options.html` | **Settings** link (`chrome.runtime.openOptionsPage`) | Account, completeness, edit profile/preferences/CV (opens onboarding steps), delete CV | 6 (history and account deletion: 9) |
 | `background.js` | Service worker | Opens the panel on icon click; removes legacy storage keys on install | 0 |
 
 ## 2. Main flow (PRD §5.1)
@@ -52,6 +53,7 @@ sequenceDiagram
 | `auth.js` | Sign-in state: login/register/logout, token expiry (30 s margin), cached user | `tests/auth.test.mjs` |
 | `poller.js` | Status polling with backoff and cancellation | `tests/poller.test.mjs` |
 | `url.js` | Client-side job URL check (the backend is authoritative) | `tests/render.test.mjs` |
+| `profile.js` | Pure onboarding helpers: `toggleMulti` (exclusive option), `toggleRanked`, `parseTextList`, `buildPreferences`, skill editing (`removeSkill`, `markLacking`, `unmarkLacking`, `addSkill`), `completenessHint` | `tests/profile.test.mjs` |
 | `render.js` | `reportViewModel` (pure), `bandText`, `groupFindings`, and `renderReport` / `el` / `link` (Trust section: bands, critical banner, findings grouped by type with `[ev_n]` evidence links, verification steps). DOM building **without any HTML parsing**; links are http(s) only with `rel="noopener noreferrer"` | `tests/render.test.mjs` (fake DOM, XSS strings stay text) |
 
 ## 4. Storage keys (`chrome.storage.local`)
@@ -62,6 +64,7 @@ sequenceDiagram
 | `authToken` | Access token (JWT) | Sign-out, expiry, any 401 |
 | `authExpiresAt` | Token expiry, ms since epoch | With the token |
 | `authUser` | Cached `GET /users/me` | With the token |
+| `privacyAcknowledgedAt` | When the onboarding privacy disclosure was acknowledged | Manually |
 | `currentInvestigationId` | Investigation being polled or waiting for a pasted description | On `completed` / `failed`, sign-out, or 404 |
 
 `chrome.storage.sync` is never used: tokens must not leave the device.

@@ -53,6 +53,9 @@ step "Exported SQL matches revisions; SQL only in migrations/"
 outside="$(git ls-files '*.sql' | grep -v '^migrations/' || true)"
 [ -z "$outside" ] || { echo "SQL files outside migrations/: $outside"; exit 1; }
 
+step "Control characters in text files"
+node scripts/check_control_chars.mjs
+
 step "Template leftovers (§4.10)"
 node scripts/check_no_template_refs.mjs
 

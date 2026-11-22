@@ -1,0 +1,166 @@
+{
+    "version": 1,
+    "sections": [
+        {
+            "id": "career",
+            "title": "Career preferences",
+            "core": true,
+            "fields": [
+                {"id": "desired_titles", "label": "Job titles you're aiming for", "type": "text_list", "max_items": 10},
+                {"id": "industries", "label": "Preferred industries", "type": "text_list", "max_items": 10},
+                {"id": "employment_types", "label": "Employment type", "type": "multi", "options": [
+                    {"id": "full_time", "label": "Full-time"},
+                    {"id": "part_time", "label": "Part-time"},
+                    {"id": "internship", "label": "Internship"},
+                    {"id": "contract", "label": "Contract"},
+                    {"id": "freelance", "label": "Freelance"}
+                ]},
+                {"id": "work_modes", "label": "Work mode", "type": "multi", "options": [
+                    {"id": "remote", "label": "Remote"},
+                    {"id": "hybrid", "label": "Hybrid"},
+                    {"id": "onsite", "label": "Onsite"}
+                ]},
+                {"id": "locations", "label": "Preferred locations", "type": "text_list", "max_items": 10},
+                {"id": "relocation", "label": "Willing to relocate?", "type": "single", "options": [
+                    {"id": "yes", "label": "Yes"},
+                    {"id": "maybe", "label": "Maybe, for the right role"},
+                    {"id": "no", "label": "No"}
+                ]}
+            ]
+        },
+        {
+            "id": "company",
+            "title": "Company preferences",
+            "core": false,
+            "fields": [
+                {"id": "company_sizes", "label": "Company size", "type": "multi", "options": [
+                    {"id": "startup", "label": "Startup"},
+                    {"id": "small", "label": "Small"},
+                    {"id": "medium", "label": "Medium"},
+                    {"id": "large", "label": "Large"},
+                    {"id": "enterprise", "label": "Enterprise"}
+                ]},
+                {"id": "company_stages", "label": "Company stage", "type": "multi", "options": [
+                    {"id": "early_stage", "label": "Early-stage"},
+                    {"id": "growth", "label": "Growth"},
+                    {"id": "established", "label": "Established"}
+                ]},
+                {"id": "culture", "label": "Culture", "type": "multi", "options": [
+                    {"id": "collaborative", "label": "Collaborative"},
+                    {"id": "independent", "label": "Independent"},
+                    {"id": "fast_paced", "label": "Fast-paced"},
+                    {"id": "structured", "label": "Structured"}
+                ]},
+                {"id": "management_style", "label": "Management style", "type": "multi", "options": [
+                    {"id": "hands_on", "label": "Hands-on"},
+                    {"id": "autonomous", "label": "Autonomous"},
+                    {"id": "mentorship_driven", "label": "Mentorship-driven"}
+                ]},
+                {"id": "team_structure", "label": "Team structure", "type": "multi", "options": [
+                    {"id": "small_teams", "label": "Small teams"},
+                    {"id": "cross_functional", "label": "Cross-functional teams"},
+                    {"id": "specialized", "label": "Specialized teams"}
+                ]},
+                {"id": "hierarchy", "label": "Hierarchy", "type": "single", "options": [
+                    {"id": "flat", "label": "Flat"},
+                    {"id": "moderate", "label": "Moderate"},
+                    {"id": "hierarchical", "label": "Hierarchical"}
+                ]}
+            ]
+        },
+        {
+            "id": "conditions",
+            "title": "Salary and working conditions",
+            "core": true,
+            "fields": [
+                {"id": "salary", "label": "Salary", "type": "salary",
+                 "currencies": ["EUR", "USD", "GBP", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK"],
+                 "periods": [
+                    {"id": "annual_gross", "label": "Annual gross"},
+                    {"id": "monthly_gross", "label": "Monthly gross"},
+                    {"id": "hourly", "label": "Hourly"}
+                 ],
+                 "defaults": {"currency": "EUR", "period": "annual_gross"}},
+                {"id": "salary_flexibility", "label": "Flexibility on salary", "type": "single", "options": [
+                    {"id": "firm", "label": "Firm"},
+                    {"id": "somewhat_flexible", "label": "Somewhat flexible"},
+                    {"id": "flexible", "label": "Flexible"}
+                ]},
+                {"id": "working_hours", "label": "Preferred working hours", "type": "multi", "options": [
+                    {"id": "standard", "label": "Standard office hours"},
+                    {"id": "flexible_hours", "label": "Flexible hours"},
+                    {"id": "reduced_hours", "label": "Reduced hours"},
+                    {"id": "shifts", "label": "Shift work"}
+                ]},
+                {"id": "overtime", "label": "Overtime expectations", "type": "single", "options": [
+                    {"id": "none", "label": "No overtime"},
+                    {"id": "occasional", "label": "Occasional"},
+                    {"id": "regular_if_paid", "label": "Regular, if compensated"},
+                    {"id": "no_preference", "label": "No preference"}
+                ]},
+                {"id": "benefits", "label": "Benefits that matter to you", "type": "multi", "options": [
+                    {"id": "health_insurance", "label": "Health insurance"},
+                    {"id": "pension", "label": "Pension or retirement plan"},
+                    {"id": "learning_budget", "label": "Learning budget"},
+                    {"id": "extra_vacation", "label": "Extra vacation days"},
+                    {"id": "parental_leave", "label": "Parental leave"},
+                    {"id": "equity", "label": "Equity or stock options"},
+                    {"id": "home_office_budget", "label": "Home-office budget"},
+                    {"id": "public_transport", "label": "Public transport or mobility support"}
+                ]}
+            ]
+        },
+        {
+            "id": "methodologies",
+            "title": "Work methodologies",
+            "core": false,
+            "fields": [
+                {"id": "methodologies", "label": "Ways of working you prefer", "type": "multi", "exclusive": "no_preference", "options": [
+                    {"id": "agile", "label": "Agile"},
+                    {"id": "scrum", "label": "Scrum"},
+                    {"id": "kanban", "label": "Kanban"},
+                    {"id": "continuous_delivery", "label": "Continuous delivery"},
+                    {"id": "structured_workflows", "label": "Structured workflows"},
+                    {"id": "outcome_oriented", "label": "Outcome-oriented work"},
+                    {"id": "no_preference", "label": "No preference"}
+                ]}
+            ]
+        },
+        {
+            "id": "values",
+            "title": "Professional values",
+            "core": true,
+            "fields": [
+                {"id": "values", "label": "What matters most (in priority order)", "type": "ranked", "max_items": 5, "options": [
+                    {"id": "autonomy", "label": "Autonomy"},
+                    {"id": "mentorship", "label": "Mentorship"},
+                    {"id": "work_life_balance", "label": "Work-life balance"},
+                    {"id": "innovation", "label": "Innovation"},
+                    {"id": "stability", "label": "Stability"},
+                    {"id": "transparent_communication", "label": "Transparent communication"},
+                    {"id": "inclusion", "label": "Inclusion"},
+                    {"id": "teamwork", "label": "Teamwork"},
+                    {"id": "low_bureaucracy", "label": "Low bureaucracy"},
+                    {"id": "career_development", "label": "Career development"}
+                ]}
+            ]
+        },
+        {
+            "id": "dealbreakers",
+            "title": "Dealbreakers",
+            "core": false,
+            "fields": [
+                {"id": "dealbreakers", "label": "Things you won't accept", "type": "multi", "options": [
+                    {"id": "unpaid_overtime", "label": "Unpaid overtime"},
+                    {"id": "salary_below_minimum", "label": "Salary below my minimum"},
+                    {"id": "unclear_responsibilities", "label": "Unclear responsibilities"},
+                    {"id": "poor_management", "label": "Poor management"},
+                    {"id": "high_turnover", "label": "Excessive employee turnover"},
+                    {"id": "unethical_practices", "label": "Unethical business practices"},
+                    {"id": "no_remote_flexibility", "label": "Lack of required remote flexibility"},
+                    {"id": "no_salary_transparency", "label": "Lack of salary transparency"}
+                ]}
+            ]
+        }
+    ]
+}

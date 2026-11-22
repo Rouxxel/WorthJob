@@ -196,3 +196,5 @@ jobs:
           node-version: "22"
       - name: No template/example leftovers (§4.10)
         run: node scripts/check_no_template_refs.mjs backend
+      - name: No control characters in text files (G-904)
+        run: node scripts/check_control_chars.mjs

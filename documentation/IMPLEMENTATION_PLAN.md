@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.8 (Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–5 done; Phase 6 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
+**Version:** 1.9 (Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–6 done; Phase 7 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -712,7 +712,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | **Done** (2026-11-22) |
 | 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | **Done** (2026-11-22) |
 | 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | **Done** (2026-11-22) |
-| 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | Not started |
+| 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | **Done** (2026-11-22) |
 | 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | Not started |
 | 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report | Not started |
 | 9 | History, feedback, analytics, deletion | P0 (+P1 feedback) | 17–20 h | Saved reports, events, admin metrics, deletion | Not started |
@@ -1173,6 +1173,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 6 — Career Profile: CV and Preferences Questionnaire
 
+> **Status: Done (2026-11-22).** Exit criteria met locally: a user uploads a PDF, sees and corrects the extracted profile, completes or skips the questionnaire, and can edit everything later. Supabase Storage itself is untested live (gap G-072). Completion notes are at the end of this phase.
+
 **Goal:** Persistent personal career context.
 **PRD:** §4.1 Steps 2–3, §5.2, §7.1, §8 (entire), §12 (entire), §16 (Profile, CV), §17, §21.2–21.4.
 *(This phase can run in parallel with Phases 3–5.)*
@@ -1224,6 +1226,30 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - A user uploads a PDF, sees and corrects the extracted profile, completes or skips the questionnaire, and can edit everything later (PRD §21.2–21.4).
+
+
+### Completion notes (Phase 6)
+
+**Delivered:**
+
+- **Storage:** `StorageProvider` with `LocalStorage` (key-validated, can't escape its root) and `SupabaseStorage` (`boto3`, path-style, worker threads, private bucket). A startup reachability check.
+- **CV:**
+  - Strict validation, plus bounded `pypdf` extraction in a background task.
+  - **Contact-detail redaction** before Gemini `cv_extraction.v1`.
+  - `CandidateProfile` with no protected characteristics.
+  - Replacement keeps user input, and deletion removes files, rows and the profile.
+  - Migration `0005` (`parse_error`).
+- **Preferences:** a catalogue covering all of PRD §8 (size and stage separate, EUR annual gross default), the catalogue-validated `Preferences` model, completion tracking with a single `preferences_completed` event, and no automatic changes.
+- **Endpoints:** `GET/PUT /profile`, `GET /profile/questionnaire`, `PUT /profile/preferences`, `POST/GET/DELETE /profile/cv`.
+- **Extension:** onboarding (privacy, CV with parse progress, review chips with "don't have", the questionnaire), Settings editing and CV deletion, the side-panel completeness hint, onboarding after registration, and `api.upload`.
+- **Tests:** 401 backend tests at 96.9% (real generated PDFs: text, blank, multi-page, encrypted) and 40 extension tests. End to end over HTTP: upload → parsed skills → preferences → invalid type rejected → delete removes the file.
+- **Docs:** DATA_MODEL §4 (schemas, versioning, snapshots), API, SECURITY_PRIVACY §2d (CV lifecycle, protected characteristics, retention), AI_PROMPTS, EXTENSION, DEVELOPMENT, TESTING, `user/PRIVACY_NOTICE.md` (draft), CHANGELOG 0.7.0, GAPS G-070–G-077.
+
+**Findings:**
+
+1. **Heredoc escapes:** writing regexes through shell heredocs silently turned `\b` into a backspace character, which broke address redaction. A repository-wide scan then found the same defect in `scripts/export_sql_migrations.ps1` from Phase 0 (closed as G-904). Regex-heavy files are now written only with the file tools.
+2. Names in CVs are still sent to Gemini (G-070). Contact details are removed, but full pseudonymization is still to do.
+3. FastAPI background tasks are enough for CV parsing, but they need startup recovery like investigations (G-073).
 
 ---
 

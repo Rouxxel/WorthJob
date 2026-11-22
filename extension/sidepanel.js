@@ -12,6 +12,7 @@ import { createApiClient } from './lib/api.js';
 import { createAuth } from './lib/auth.js';
 import { STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
 import { createPoller } from './lib/poller.js';
+import { completenessHint } from './lib/profile.js';
 import { createStorage } from './lib/storage.js';
 import { checkJobUrl } from './lib/url.js';
 
@@ -59,6 +60,9 @@ const els = {
   manualCount: $('manualCount'),
   manualBtn: $('manualBtn'),
   manualStatus: $('manualStatus'),
+  profileHint: $('profileHint'),
+  profileHintText: $('profileHintText'),
+  completeProfileBtn: $('completeProfileBtn'),
   resultCard: $('resultCard'),
   resultTitle: $('resultTitle'),
   resultText: $('resultText'),
@@ -105,7 +109,9 @@ function render(user, message) {
   if (signedIn) {
     els.userName.textContent = user.display_name || user.email.split('@')[0];
     els.userEmail.textContent = user.email;
+    refreshProfileHint();
   } else {
+    els.profileHint.hidden = true;
     els.password.value = '';
     els.progressCard.hidden = true;
     els.resultCard.hidden = true;
@@ -120,6 +126,20 @@ function showProgress(status) {
   els.progressFill.style.width = `${pct}%`;
   els.progressBar.setAttribute('aria-valuenow', String(pct));
   els.progressText.textContent = status.stage_label || status.status;
+}
+
+const openOnboarding = (step) =>
+  chrome.tabs.create({ url: chrome.runtime.getURL(step ? `onboarding.html?step=${step}` : 'onboarding.html') });
+
+async function refreshProfileHint() {
+  try {
+    const profile = await api.get('/profile');
+    const hint = completenessHint(profile.completeness);
+    els.profileHint.hidden = !hint;
+    els.profileHintText.textContent = hint || '';
+  } catch {
+    els.profileHint.hidden = true;
+  }
 }
 
 async function finish(status) {
@@ -218,6 +238,8 @@ async function onSubmitAuth(event) {
         ? await auth.register({ email, password, displayName: els.displayName.value })
         : await auth.login({ email, password });
     render(user);
+    // First sign-in after registration: start onboarding (privacy, CV, preferences)
+    if (mode === 'register') openOnboarding();
   } catch (error) {
     setStatus(els.authStatus, error.message || 'Something went wrong.', 'error');
   } finally {
@@ -261,6 +283,7 @@ els.manualText.addEventListener('input', () => {
 els.openReportBtn.addEventListener('click', () => {
   if (reportId) chrome.tabs.create({ url: chrome.runtime.getURL(`report.html?id=${encodeURIComponent(reportId)}`) });
 });
+els.completeProfileBtn.addEventListener('click', () => openOnboarding());
 els.settingsLink.addEventListener('click', (event) => {
   event.preventDefault();
   chrome.runtime.openOptionsPage();

@@ -17,8 +17,9 @@ them with **fenced untrusted content** (ADR-011, prompt-injection defence):
   untrusted values into instructions).
 * Content is length-capped before it reaches the provider.
 
-Only job, company and evidence data is rendered; CV and preference data are
-not part of Phase 4 prompts (data minimization).
+Job prompts contain only job, company and evidence data. The CV prompt
+(``cv_extraction``) receives CV text that has already been **redacted** of
+contact details (``utils.redaction``); preferences are never sent.
 """
 
 # Native imports
@@ -31,10 +32,12 @@ from typing import Any
 
 """VARIABLES-----------------------------------------------------------"""
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
-ACTIVE_VERSIONS = {"job_normalization": 1, "evidence_analysis": 1}
+ACTIVE_VERSIONS = {"job_normalization": 1, "evidence_analysis": 1, "cv_extraction": 1}
 MAX_JOB_TEXT_CHARS = 20_000
 MAX_CONTEXT_CHARS = 30_000
-_FENCES = re.compile(r"</?\s*(untrusted_job_advertisement|context_json)\b[^>]*>", re.IGNORECASE)
+_FENCES = re.compile(
+    r"</?\s*(untrusted_job_advertisement|untrusted_cv_text|context_json)\b[^>]*>", re.IGNORECASE
+)
 _HEADER = re.compile(r"\A<!--.*?-->\s*", re.DOTALL)
 
 

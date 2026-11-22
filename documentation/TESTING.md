@@ -69,7 +69,9 @@ Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tes
 
 Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests.
 
-Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 5: Trust Engine unit tests (one per signal and guardrail) and the **eval harness**.
+Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 6: 401 backend tests (96.9%) and 40 extension tests. CV tests use real PDFs built by `tests/pdf_factory.py` (text, blank/scanned-like, multi-page, encrypted); storage uses a temporary local folder or a fake S3 client.
+
+Phase 5: Trust Engine unit tests (one per signal and guardrail) and the **eval harness**.
 
 ### Eval harness
 
@@ -99,5 +101,9 @@ Integration tests replace page retrieval with `FakeFetch` (autouse `fake_fetch` 
 - [ ] A real job advertisement URL shows the extracted title and company in the report.
 - [ ] A page that needs sign-in (or `https://example.com/`) asks for the description; pasting it completes the analysis.
 - [ ] `http://localhost:5432/` is rejected immediately with a "private or local network" message.
+- [ ] Registering opens onboarding. Upload a text PDF CV and the extracted skills appear; mark one as "don't have", add one, save, then reopen Settings → Edit profile and both changes are still there.
+- [ ] Upload a scanned or image PDF and you get the "couldn't read text" message. A `.docx` renamed to `.pdf` is rejected.
+- [ ] Skip every questionnaire section, and the side panel still works and shows the completeness hint. Complete the core sections and the hint updates.
+- [ ] Settings → Delete my CV removes it; the profile shows "No CV uploaded."
 - [ ] No secrets appear in the browser console, API logs or `docker logs`.
 - Later phases add steps: login, analyze, report, onboarding, deletion.

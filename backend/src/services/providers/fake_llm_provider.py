@@ -22,10 +22,36 @@ from typing import Any
 
 # Other files imports
 from src.models.llm.analysis_schemas import EvidenceAnalysis, JobNormalization
+from src.models.llm.candidate_schemas import CandidateProfile
 from src.services.providers.errors import LLMOutputError
 from src.services.providers.llm_provider import T
 
 _CONTEXT = re.compile(r"<context_json>\s*(.*?)\s*</context_json>", re.DOTALL)
+_CV_TEXT = re.compile(r"<untrusted_cv_text>\s*(.*?)\s*</untrusted_cv_text>", re.DOTALL)
+KNOWN_SKILLS = (
+    "Python",
+    "SQL",
+    "Java",
+    "Go",
+    "JavaScript",
+    "TypeScript",
+    "React",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "Azure",
+    "GCP",
+    "Airflow",
+    "Spark",
+    "PostgreSQL",
+    "Excel",
+    "Tableau",
+    "Git",
+    "Machine Learning",
+    "Project management",
+    "Stakeholder management",
+    "Scrum",
+)
 
 
 def read_context(prompt: str) -> dict[str, Any]:
@@ -54,6 +80,9 @@ class FakeLLMProvider:
         context = read_context(prompt)
         if schema is JobNormalization:
             return schema.model_validate(_normalization(context))
+        if schema is CandidateProfile:
+            match = _CV_TEXT.search(prompt)
+            return schema.model_validate(_candidate(match.group(1) if match else ""))
         if schema is EvidenceAnalysis:
             return schema.model_validate(_analysis(context))
         raise LLMOutputError(self.name, f"no fake response for {prompt_id}")
@@ -116,4 +145,23 @@ def _analysis(context: dict[str, Any]) -> dict[str, Any]:
         "vacancy_on_official_site": "not_checked",
         "findings": findings,
         "unknowns": [] if evidence else ["No independent sources were available."],
+    }
+
+
+def _candidate(cv_text: str) -> dict[str, Any]:
+    """Skills found by whole-word match against a small known list (deterministic)."""
+    lowered = cv_text.lower()
+    skills = [
+        {"name": skill, "source": "cv"}
+        for skill in KNOWN_SKILLS
+        if re.search(rf"(?<![\w+#]){re.escape(skill.lower())}(?![\w+#])", lowered)
+    ]
+    years = [int(y) for y in re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)", cv_text)]
+    span = (max(years) - min(years)) if len(years) >= 2 else None
+    return {
+        "headline": None,
+        "seniority": None,
+        "years_of_experience": float(span) if span is not None and span <= 60 else None,
+        "skills": skills,
+        "explicitly_lacking_skills": [],
     }

@@ -35,6 +35,13 @@ def test_config_has_only_worthjob_endpoints():
         "jobs_status",
         "jobs_manual_input",
         "reports_get",
+        "profile_get",
+        "profile_update",
+        "profile_questionnaire",
+        "profile_preferences",
+        "profile_cv_upload",
+        "profile_cv_get",
+        "profile_cv_delete",
     }
 
 

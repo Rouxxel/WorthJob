@@ -1,6 +1,6 @@
 # WorthJob — Data model
 
-**Version:** 1.3 (Phase 4). Updated in Phases 6, 9 and 12 (plan §5.1).
+**Version:** 1.4 (Phase 6). Updated in Phases 6, 9 and 12 (plan §5.1).
 
 Database: the WorthJob **Supabase** PostgreSQL project (ADR-015). All tables live in the **`worthjob` schema** (never `public`) and have **Row Level Security enabled with no policies**, so the Supabase Data API (`anon`/`authenticated` roles) can't read them. Only the backend connects, as the database owner.
 
@@ -45,7 +45,7 @@ erDiagram
 |---|---|---|
 | `users` | `email` (unique, stored lower-case), `password_hash` (Argon2id), `is_admin`, `is_test_account`, `failed_login_count`, `locked_until`, `last_login_at`, `deleted_at` | `is_admin` from `ADMIN_EMAILS`; `is_test_account` from `TEST_ACCOUNT_DOMAINS` (excluded from metrics) |
 | `user_profiles` | `user_id` (unique), `display_name`, `career_goals`, `current_priorities` JSONB, `profile_updated_at` | Created empty on registration |
-| `cv_documents` | `user_id`, `storage_key`, `original_filename`, `size_bytes`, `sha256`, `uploaded_at`, `status` (`uploaded`/`parsed`/`failed`), `is_active` | The file lives in the private Supabase bucket, never in the database (Phase 6) |
+| `cv_documents` | `user_id`, `storage_key`, `original_filename`, `size_bytes`, `sha256`, `uploaded_at`, `status` (`uploaded`/`parsed`/`failed`), `is_active`, `parse_error` (user-facing reason) | The file lives in the private Supabase bucket, never in the database (Phase 6) |
 | `candidate_profiles` | `user_id`, `cv_document_id` (`SET NULL` on CV deletion), `data` JSONB, `user_reviewed_at`, `version` | Extracted, user-reviewed profile (Phase 6) |
 | `user_preferences` | `user_id` (unique), `data` JSONB, `completed_at`, `version` | Questionnaire answers (Phase 6); `completed_at` drives `onboarding.preferences_completed` |
 
@@ -72,6 +72,52 @@ Deferred tables: `investigation_feedback` (Phase 9) and `community_sources` / `c
 
 ## 4. JSONB shapes
 
+### 4.1 Candidate profile (`candidate_profiles.data`, Phase 6)
+
+Schema `src/models/llm/candidate_schemas.py → CandidateProfile` (every model `extra="forbid"`):
+
+```json
+{
+  "headline": null, "seniority": "mid", "years_of_experience": 5, "career_direction": "…",
+  "experience": [{ "title": "Data Engineer", "organization": "Acme", "start": "2019", "end": "2024", "summary": "…", "skills": ["Python"] }],
+  "skills": [{ "name": "Python", "source": "cv", "level": null }, { "name": "Terraform", "source": "user", "level": null }],
+  "explicitly_lacking_skills": ["Kubernetes"],
+  "education": [{ "institution": "…", "degree": "BSc", "field": "Computer Science", "end_year": "2018" }],
+  "certifications": [], "languages": [{ "language": "German", "proficiency": "professional" }], "projects": []
+}
+```
+
+- **Skill states** (PRD §6.2): listed in `skills` = confirmed; in `explicitly_lacking_skills` = the user doesn't have it; anything else = not mentioned. A skill can't be in both lists.
+- **No protected characteristics:** keys such as `age`, `date_of_birth`, `gender`, `nationality`, `ethnicity`, `religion`, `marital_status`, `disability`, `health` and `photo` are rejected at any depth.
+- **Versioning:** `version` is bumped by every user save (`PUT /profile`, which also sets `user_reviewed_at`) and every re-parse after a CV replacement (which resets `user_reviewed_at`; user-added and "don't have" skills are kept). One row per user.
+
+### 4.2 Preferences (`user_preferences.data`, Phase 6)
+
+Field ids and option ids come from `src/core_specs/data/questionnaire_catalogue.json` (served by `GET /profile/questionnaire`). Every field is optional; an empty list or `null` means "skipped". Illustrative example (not defaults):
+
+```json
+{
+  "desired_titles": ["Data Engineer"], "industries": [], "employment_types": ["full_time"],
+  "work_modes": ["hybrid", "remote"], "locations": ["Berlin"], "relocation": "maybe",
+  "company_sizes": ["medium"], "company_stages": ["growth"], "culture": ["collaborative"],
+  "management_style": ["autonomous"], "team_structure": ["cross_functional"], "hierarchy": "flat",
+  "salary": { "minimum": 55000, "preferred": 65000, "currency": "EUR", "period": "annual_gross" },
+  "salary_flexibility": "somewhat_flexible", "working_hours": ["flexible_hours"], "overtime": "occasional",
+  "benefits": ["learning_budget"], "methodologies": ["scrum"],
+  "values": ["work_life_balance", "career_development"], "dealbreakers": ["unpaid_overtime"]
+}
+```
+
+- `values` is ordered by priority (≤ 5). `methodologies` can't combine `no_preference` with other options.
+- `completed_at` is set the first time every core section (career, conditions, values) has an answer.
+- `version` increments on every save. Preferences are **never changed automatically** (PRD §7.4).
+
+### 4.3 Snapshots
+
+At `POST /jobs/analyze`, the investigation copies `{version, data}` of the candidate profile and the preferences into `candidate_profile_snapshot` / `preferences_snapshot`. Later edits, CV replacement or CV deletion never change existing snapshots (integration-tested); they're deleted with the report (Phase 9).
+
+### 4.4 Other shapes
+
 Shapes are validated by Pydantic before storage and specified in the phase that writes them:
 
 - `user_preferences.data`: PRD §15.4 example (illustrative, not defaults). Specified in Phase 6.
@@ -86,6 +132,7 @@ Shapes are validated by Pydantic before storage and specified in the phase that 
 | `0002` investigation_manual_job_description | `migrations/0002_investigation_manual_job_description.up.sql` / `.down.sql` | `investigations.manual_job_description` (Phase 2) |
 | `0003` investigation_extracted_job | `migrations/0003_investigation_extracted_job.up.sql` / `.down.sql` | `investigations.extracted_job` (Phase 3) |
 | `0004` investigation_analysis | `migrations/0004_investigation_analysis.up.sql` / `.down.sql` | `investigations.analysis` (Phase 4) |
+| `0005` cv_parse_error | `migrations/0005_cv_parse_error.up.sql` / `.down.sql` | `cv_documents.parse_error` (Phase 6) |
 
 Seeds: `migrations/seeds/0001_dev_test_accounts.sql` adds two synthetic test accounts (`seed.admin@test.local`, `seed.user@test.local`) whose password hash is a disabled placeholder, so they can't sign in.
 

@@ -36,6 +36,7 @@ Or run `start.bat` / `start.sh`, which do the same and then start the server.
 | `MIGRATIONS_DATABASE_URL` | Yes, from Phase 1 | Supabase → **Connect** → **Direct connection** (`db.<ref>.supabase.co`; needs IPv6), or the session pooler string on IPv4-only networks |
 | `LLM_PROVIDER` / `GEMINI_API_KEY` / `GEMINI_MODEL` | Optional (Phase 4+) | Google AI Studio. `fake` works fully offline; set `gemini` plus a key and a valid model id for real analysis |
 | `RESEARCH_PROVIDER` / `TAVILY_API_KEY` | Optional (Phase 4+) | Tavily dashboard. `fake` returns synthetic `*.example` results |
+| `STORAGE_BACKEND` / `LOCAL_STORAGE_ROOT` / `SUPABASE_STORAGE_S3_*` | Phase 6 | `local` (default) keeps CVs in `backend/data/storage/` (gitignored, excluded from Docker images). `supabase` needs the private `cv-documents` bucket and S3 keys from Storage → S3 configuration; the API logs at startup whether storage is reachable |
 | `SUPABASE_STORAGE_S3_*` | From Phase 6 | Supabase → Storage → S3 configuration |
 | `ALLOWED_ORIGINS` | Yes | Add `chrome-extension://<your extension id>` (from `chrome://extensions`) |
 

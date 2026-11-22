@@ -1,6 +1,6 @@
 # WorthJob — Security and privacy
 
-**Version:** 3 (Phase 4). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
+**Version:** 4 (Phase 6). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
 
 ## 1. Data we hold (Phase 1)
 
@@ -74,6 +74,39 @@ The API fetches URLs supplied by users, so it must never become a way to reach i
 - Prompts treat job content as untrusted (fenced and neutralized), and findings are validated in code (`AI_PROMPTS.md` §1).
 - Vendor terms: review Google's and Tavily's data-use and retention terms before inviting real users (gap G-030). Free tiers may use inputs to improve services.
 
+## 2d. CV lifecycle (Phase 6)
+
+```mermaid
+graph LR
+  U[Upload PDF] --> V{validate: .pdf, application/pdf, %PDF-, size, not encrypted, pages}
+  V -->|reject| E[400, nothing stored]
+  V --> S[private storage: cv/user_id/uuid.pdf]
+  S --> R[cv_documents row: uploaded]
+  R --> P[background parse: pypdf, bounded]
+  P -->|no text| F[failed: clear message]
+  P --> X[redact emails, phones, links, addresses]
+  X --> G[Gemini cv_extraction.v1]
+  G --> C[candidate_profiles: CandidateProfile, no protected fields]
+  C --> UR[user reviews and corrects]
+```
+
+| Stage | Control |
+|---|---|
+| Upload | Extension, content type and magic-byte checks; size (`CV_MAX_SIZE_MB`, default 5) checked while reading; encrypted, corrupt and over-long PDFs rejected; filename sanitized (display only) |
+| Storage | Random key `cv/{user_id}/{uuid}.pdf`, validated against a strict pattern (local storage can't escape its root); Supabase bucket `cv-documents` is **private**, accessed only with backend S3 keys, no public URLs or ACLs |
+| Parsing | Page cap and 40k-character cap; runs after the response in a worker thread; the **CV text is never stored or logged**; only the structured profile is stored |
+| Before the LLM | `redact_contact_details`: emails, phone numbers, URLs and street addresses become placeholders (tested with realistic German and UK formats). Names aren't removed yet (gap G-070) |
+| Model output | `CandidateProfile` forbids unknown fields and rejects protected characteristics at any depth; the prompt tells the model to ignore them |
+| Replacement | The previous file is deleted immediately and its row marked inactive; user-added and "don't have" skills are kept |
+| Deletion | `DELETE /profile/cv` removes **all** CV files, CV rows and the candidate profile. Snapshots inside past investigations remain until those reports are deleted (Phase 9) |
+| Logs | A redacting filter on the application logger masks emails and phone numbers in every message (defence in depth) |
+
+**Protected characteristics policy:**
+- Age, date of birth, gender, nationality, citizenship, ethnicity/race, religion, marital or family status, children, disability, health, pregnancy, sexual orientation, photos and political views are never stored in the profile and never used in scoring.
+- Fit scoring (Phase 7) compares skills and experience only.
+
+**Retention:** the CV and profile are kept until you replace or delete them. The draft user-facing notice is [user/PRIVACY_NOTICE.md](user/PRIVACY_NOTICE.md).
+
 ## 3. Supabase posture (ADR-015)
 
 - The backend is the only client. The extension holds no Supabase URL or key; the anon/publishable and service_role keys aren't used at all.
@@ -104,6 +137,6 @@ If a secret is exposed: **rotate it first** (Supabase password reset, new API ke
 - [x] EU hosting region (Supabase `eu-west-1`)
 - [x] Data minimization for accounts (email, optional name, password hash only)
 - [x] Personal data excluded from logs and analytics properties
-- [ ] Privacy notice disclosing processing and third-party AI (Phase 6, `user/PRIVACY_NOTICE.md`)
+- [x] Privacy notice drafted (`user/PRIVACY_NOTICE.md`, pending legal review) and onboarding disclosure of third-party AI processing
 - [ ] Account, CV and report deletion, plus retention jobs (Phase 9)
 - [ ] Review the Supabase, Google (Gemini) and Tavily data-processing terms before inviting real users (Phase 10)

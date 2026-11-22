@@ -4,7 +4,7 @@ A living list of gaps found during implementation: things that are missing, defe
 
 **Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
 
-Last updated: 2026-11-22 (end of Phase 5).
+Last updated: 2026-11-22 (end of Phase 6).
 
 ## Open
 
@@ -65,6 +65,19 @@ Last updated: 2026-11-22 (end of Phase 5).
 | G-063 | The 404/410 "advertisement removed" outcome (G-045) still isn't passed to the Trust Engine, because it's lost when the user pastes the description. | Medium | Dev | Phase 8 |
 | G-064 | Recorded real-LLM outputs aren't part of the eval yet; fixtures inject AI analysis fields directly. | Medium | Dev | After G-050 (live keys) |
 
+### Career profile (Phase 6)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-070 | **Names aren't redacted** from CV text sent to Gemini (only emails, phones, links and addresses). The first CV line is usually the candidate's name. Option: drop the first lines or use name detection. | Medium | Dev | Phase 7 |
+| G-071 | **No OCR:** scanned or image-only CVs can't be parsed (clear message; the user can add skills manually). | Low | Dev | P1 (Phase 11) |
+| G-072 | Supabase Storage has only been tested with a fake S3 client; the real bucket, keys and path-style endpoint need a live check (`STORAGE_BACKEND=supabase`). | High | Owner + Dev | With G-001 |
+| G-073 | CV parsing uses FastAPI background tasks in the API process: a restart during parsing leaves the CV `uploaded` forever (the user can re-upload). Add startup recovery like investigations. | Medium | Dev | Phase 9 |
+| G-074 | The onboarding and Settings UI isn't covered by automated browser tests (logic helpers are unit-tested); see G-021. | Medium | Dev | Phase 10 |
+| G-075 | The privacy acknowledgement is stored only in the extension (`privacyAcknowledgedAt`), not server-side with a notice version; consent can't be proven later. | Medium | Dev + Owner | Phase 9 |
+| G-076 | The questionnaire catalogue and UI are English-only; the free-text lists (titles, industries, locations) aren't normalized. | Low | Dev | P1 |
+| G-077 | `pypdf` text order can be wrong for multi-column CVs, which may reduce extraction quality. | Low | Dev | Phase 10 (real CV testing) |
+
 ### Extension
 
 | ID | Gap | Severity | Owner | Target |
@@ -77,7 +90,7 @@ Last updated: 2026-11-22 (end of Phase 5).
 
 | ID | Gap | Severity | Owner | Target |
 |---|---|---|---|---|
-| G-030 | `PRIVACY_NOTICE.md`, the onboarding disclosure of third-party AI processing, and the GDPR review of vendor terms are pending. | High (before real users) | Dev + Owner | Phases 6 and 10 |
+| G-030 | `user/PRIVACY_NOTICE.md` is drafted and onboarding shows the AI-processing disclosure (Phase 6), but **legal/GDPR review** and the vendor DPA review are pending. | High (before real users) | Owner | Phase 10 |
 | G-031 | Open questions in plan §23 (authorship headers, Supabase plan and production project, report sharing, account model, distribution, scoring thresholds, admin access, languages, GHCR, Supabase Auth) are unanswered. | Medium | Owner | Before the phase that needs each answer |
 
 ## Closed
@@ -88,3 +101,4 @@ Last updated: 2026-11-22 (end of Phase 5).
 | G-901 | `scripts/ci_local.ps1` could read the real `backend/.env` (PowerShell deletes empty variables). | 2026-11-22 | Phase 1: `ENV_FILE=none` sentinel |
 | G-902 | `.env` would have been baked into Docker images (template `.dockerignore`). | 2026-11-22 | Phase 0: root `.dockerignore`, plus a CI check that the image has no `.env` |
 | G-903 | The template's test-file ignore patterns would have excluded the test suite from git. | 2026-11-22 | Phase 0 |
+| G-904 | `scripts/export_sql_migrations.ps1` pointed to a mangled path (an escape character instead of `\e`). | 2026-11-22 | Phase 6: fixed and verified; a repository-wide control-character scan found no other cases |

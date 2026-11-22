@@ -1,6 +1,6 @@
 # WorthJob — AI prompts
 
-**Version:** 1 (Phase 4). Updated in Phases 5–8 as engine prompts are added (plan §5.1).
+**Version:** 2 (Phase 6). Updated in Phases 5–8 as engine prompts are added (plan §5.1).
 
 Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active versions are set in `prompt_service.ACTIVE_VERSIONS`. The versions used are stored on every investigation (`investigations.prompt_versions`), so results stay reproducible. **Never edit a released prompt in place: add a new version file.**
 
@@ -13,7 +13,7 @@ Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active
 | No invented facts | The prompt says unknown means `null` / `"unknown"`; in code, `verified_fact` without a valid evidence id becomes `ai_interpretation` (`findings.validate_findings`) |
 | Safety-gate integrity | In code, `critical` severity needs evidence and confidence ≥ medium, otherwise it's lowered to `high` |
 | Size limits | Job text ≤ 20,000 characters, context JSON ≤ 30,000 characters per prompt |
-| Data minimization | Phase 4 prompts contain **only** job, company and evidence data. CV and preference data are never sent (integration-tested); they're added for the Fit and Alignment prompts in Phase 7 with redaction |
+| Data minimization | Job prompts contain **only** job, company and evidence data. The CV prompt receives **redacted** CV text only; preferences are never sent (integration-tested). Fit and Alignment prompts (Phase 7) will use the structured profile, not raw CV text |
 | Low temperature | `temperature = 0.2` |
 
 ## 2. Prompts
@@ -37,6 +37,17 @@ Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active
 | Output schema | `EvidenceAnalysis`: company identity confirmed (yes/no/unknown), official website, vacancy on official site (yes/no/unknown/not_checked), findings (category, signal, statement, type, direction, severity, confidence, evidence ids), unknowns |
 | On failure | `evidence_analysis.available = false` and an unknown is added; degradation `evidence_analysis:<code>` |
 | Known failure modes | Treating search snippets as facts (mitigated by the evidence-id rule); over-flagging long-running listings |
+
+### `cv_extraction` v1 (Phase 6)
+
+| | |
+|---|---|
+| When | Background CV parse after upload |
+| Inputs | CV text **after redaction** of contact details, fenced in `untrusted_cv_text`; no other user data |
+| Output schema | `src/models/llm/candidate_schemas.py → CandidateProfile` (no protected characteristics; unknown fields rejected) |
+| Rules | Extract only what's stated; never guess levels, dates or seniority; ignore protected characteristics and personal data; leave `explicitly_lacking_skills` empty |
+| On failure | The CV is marked `failed` with "try uploading it again later"; nothing is stored |
+| Known failure modes | Multi-column layouts lose reading order in `pypdf`; skill lists in images are missed |
 
 ### Trust signals (Phase 5)
 

@@ -53,21 +53,23 @@ export function createApiClient({
    * @param {string} path Path starting with '/'.
    * @param {{ body?: unknown }} [options]
    */
-  async function request(method, path, { body } = {}) {
+  async function request(method, path, { body, timeout = timeoutMs } = {}) {
     const baseUrl = await getBaseUrl();
     const token = await getToken();
     const headers = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    // FormData sets its own multipart boundary; JSON bodies are serialized here
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeout);
     let response;
     try {
       response = await fetchImpl(`${baseUrl}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined || isForm ? body : JSON.stringify(body),
         signal: controller.signal,
         credentials: 'omit',
       });
@@ -104,5 +106,7 @@ export function createApiClient({
     post: (path, body) => request('POST', path, { body }),
     put: (path, body) => request('PUT', path, { body }),
     delete: (path) => request('DELETE', path),
+    /** Multipart upload (for example the CV); allows up to 60 s. */
+    upload: (path, formData) => request('POST', path, { body: formData, timeout: 60000 }),
   };
 }

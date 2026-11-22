@@ -6,6 +6,7 @@
   <title>WorthJob settings</title>
   <link rel="stylesheet" href="sidepanel.css">
   <link rel="stylesheet" href="report.css">
+  <link rel="stylesheet" href="onboarding.css">
 </head>
 <body class="page">
   <header class="header">
@@ -19,10 +20,26 @@
     <section class="card">
       <h2 class="card-title">Account</h2>
       <p class="muted" id="accountInfo">Not signed in.</p>
+      <p class="muted small" id="completeness"></p>
     </section>
-    <section class="card">
-      <h2 class="card-title">Coming soon</h2>
-      <p class="muted">CV upload, the career preferences questionnaire, and history and data deletion will appear here in later updates.</p>
+
+    <section class="card" id="profileCard" hidden>
+      <h2 class="card-title">Career profile</h2>
+      <p class="muted small" id="cvInfo"></p>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="editProfile">Edit profile</button>
+        <button type="button" class="btn btn-secondary" id="editPreferences">Edit preferences</button>
+        <button type="button" class="btn btn-secondary" id="replaceCv">Upload or replace CV</button>
+      </div>
+    </section>
+
+    <section class="card" id="dataCard" hidden>
+      <h2 class="card-title">Your data</h2>
+      <p class="muted small">Deleting your CV removes the stored file and the profile extracted from it. Past reports keep the snapshot they were created with until you delete them.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" id="deleteCv">Delete my CV</button>
+      </div>
+      <p class="status" id="dataStatus" aria-live="polite"></p>
     </section>
   </main>
   <script type="module" src="options.js"></script>

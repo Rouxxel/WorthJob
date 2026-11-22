@@ -122,6 +122,55 @@
             "endpoint_prefix": "/jobs",
             "endpoint_tag": "investigations",
             "endpoint_route": "/{investigation_id}/manual-input"
+        },
+        "profile_get": {
+            "request_limit": 60,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/profile",
+            "endpoint_tag": "profile",
+            "endpoint_route": ""
+        },
+        "profile_update": {
+            "request_limit": 20,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/profile",
+            "endpoint_tag": "profile",
+            "endpoint_route": ""
+        },
+        "profile_questionnaire": {
+            "request_limit": 60,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/profile",
+            "endpoint_tag": "profile",
+            "endpoint_route": "/questionnaire"
+        },
+        "profile_preferences": {
+            "request_limit": 20,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/profile",
+            "endpoint_tag": "profile",
+            "endpoint_route": "/preferences"
+        },
+        "profile_cv_upload": {
+            "request_limit": 5,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/profile",
+            "endpoint_tag": "profile",
+            "endpoint_route": "/cv"
+        },
+        "profile_cv_get": {
+            "request_limit": 120,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/profile",
+            "endpoint_tag": "profile",
+            "endpoint_route": "/cv"
+        },
+        "profile_cv_delete": {
+            "request_limit": 10,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/profile",
+            "endpoint_tag": "profile",
+            "endpoint_route": "/cv"
         }
     }
 }

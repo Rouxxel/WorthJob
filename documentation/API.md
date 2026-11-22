@@ -1,6 +1,6 @@
 # WorthJob — API reference
 
-**Version:** 5 (Phase 5). Updated with every endpoint change (plan §5.4).
+**Version:** 6 (Phase 6). Updated with every endpoint change (plan §5.4).
 
 - Base URL (local): `http://127.0.0.1:8000`
 - Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, generated from the code and always current
@@ -31,7 +31,7 @@ Limits are configured per endpoint in `config_file.json` and keyed per IP, or **
 
 ### `GET /health` — health check
 
-200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.6.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
+200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.7.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
 
 ### `POST /auth/register` — create an account
 
@@ -144,6 +144,20 @@ Errors: 404 `INVESTIGATION_NOT_FOUND`, 409 `MANUAL_INPUT_NOT_EXPECTED` (not wait
 
 Requires a Bearer token. 200 → [Report](#report). Errors: 404 `INVESTIGATION_NOT_FOUND`, 409 `REPORT_NOT_READY`, 401, 429 (60/minute per user).
 
+### Career profile (Phase 6)
+
+All endpoints below require a Bearer token and only ever act on the signed-in user.
+
+| Endpoint | Body / response | Errors |
+|---|---|---|
+| `GET /profile` | → `{display_name, career_goals, candidate_profile, candidate_profile_version, candidate_profile_reviewed_at, preferences, preferences_version, cv, completeness: {has_cv, profile_reviewed, preferences_completed, percent}}` | 401, 429 (60/minute) |
+| `PUT /profile` | `{display_name?, career_goals?, candidate_profile?}`, where `candidate_profile` is the full reviewed profile ([DATA_MODEL §4.1](DATA_MODEL.md)); bumps the version and sets `reviewed_at`. → profile | 422 `VALIDATION_ERROR` (unknown fields, **protected characteristics**), 429 (20/minute) |
+| `GET /profile/questionnaire` | → catalogue `{version, sections: [{id, title, core, fields: [{id, label, type: multi/single/ranked/text_list/salary, options?, max_items?, exclusive?, currencies?, periods?, defaults?}]}]}` | 401 |
+| `PUT /profile/preferences` | Preferences ([DATA_MODEL §4.2](DATA_MODEL.md)); replaces the saved answers. → profile | 422 (unknown option ids, too many entries, bad salary), 429 (20/minute) |
+| `POST /profile/cv` | multipart `file` (PDF ≤ `CV_MAX_SIZE_MB`, ≤ `CV_MAX_PAGES` pages) → **202** `{id, original_filename, size_bytes, uploaded_at, status: "uploaded", parse_error: null}`; parsing runs in the background | 400 `CV_INVALID_TYPE` / `CV_TOO_LARGE` / `CV_EMPTY` / `CV_ENCRYPTED` / `CV_TOO_MANY_PAGES` / `CV_UNREADABLE`, 503 `STORAGE_UNAVAILABLE`, 429 (5/minute) |
+| `GET /profile/cv` | → CV status (`uploaded` = analysing, `parsed`, `failed` + `parse_error`). Poll every 1.5–4 s after upload | 404 `CV_NOT_FOUND` |
+| `DELETE /profile/cv` | → **204**; deletes all CV files and rows and the candidate profile | 404 `CV_NOT_FOUND`, 503 `STORAGE_UNAVAILABLE` |
+
 ## 3. Schemas
 
 ### Token response
@@ -218,6 +232,11 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 | `AUTH_EMAIL_TAKEN` | 409 | Email already registered |
 | `REPORT_NOT_READY` | 409 | Investigation not completed yet |
 | `MANUAL_INPUT_NOT_EXPECTED` | 409 | The investigation isn't waiting for a pasted description |
+| `CV_INVALID_TYPE` | 400 | Not a PDF (name, content type or magic bytes) |
+| `CV_TOO_LARGE` / `CV_TOO_MANY_PAGES` | 400 | Over the size or page limit |
+| `CV_EMPTY` / `CV_ENCRYPTED` / `CV_UNREADABLE` | 400 | Empty, password-protected or corrupt PDF |
+| `CV_NOT_FOUND` | 404 | No CV uploaded |
+| `STORAGE_UNAVAILABLE` | 503 | CV storage unreachable or not configured |
 | `VALIDATION_ERROR` | 422 | Body or parameters failed validation |
 | `RATE_LIMITED` | 429 | Too many requests |
 | `ANALYZE_QUOTA_EXCEEDED` | 429 | Daily analysis quota reached |
@@ -230,5 +249,4 @@ From PRD §16, added in later phases:
 
 | Phase | Endpoints |
 |---|---|
-| 6 | `GET/PUT /profile`, `PUT /profile/preferences`, `GET /profile/questionnaire`, `POST/GET/DELETE /profile/cv` |
 | 9 | `GET /reports`, `DELETE /reports/{id}`, `POST /reports/{id}/feedback`, `GET /analytics/admin`, `POST /analytics/events`, `DELETE /users/me` |

@@ -36,6 +36,7 @@ from src.utils.request_limiter import rate_limit_handler
 # Resources imports
 from src.resources.cache.redis_client import close_redis
 from src.resources.db.engine import dispose_engine
+from src.services.cv_service import check_storage_on_startup
 from src.services.investigation_runner import get_runner, recover_interrupted_investigations
 
 # Endpoints imports
@@ -47,6 +48,17 @@ from src.api_endpoints.routers.jobs.analyze import router as jobs_analyze_router
 from src.api_endpoints.routers.jobs.get_status import router as jobs_status_router
 from src.api_endpoints.routers.jobs.submit_manual_input import router as jobs_manual_router
 from src.api_endpoints.routers.reports.get_report import router as reports_get_router
+from src.api_endpoints.routers.profile.get_profile import router as profile_get_profile_router
+from src.api_endpoints.routers.profile.update_profile import router as profile_update_profile_router
+from src.api_endpoints.routers.profile.get_questionnaire import (
+    router as profile_get_questionnaire_router,
+)
+from src.api_endpoints.routers.profile.update_preferences import (
+    router as profile_update_preferences_router,
+)
+from src.api_endpoints.routers.profile.upload_cv import router as profile_upload_cv_router
+from src.api_endpoints.routers.profile.get_cv import router as profile_get_cv_router
+from src.api_endpoints.routers.profile.delete_cv import router as profile_delete_cv_router
 from src.api_endpoints.routers.users.get_me import router as users_me_router
 
 # psycopg's async mode cannot run on Windows' default ProactorEventLoop
@@ -74,6 +86,7 @@ async def lifespan(_app: FastAPI):
             await recover_interrupted_investigations()
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log_handler.warning("Startup recovery skipped: %s", type(exc).__name__)
+    await check_storage_on_startup()
     yield
     await get_runner().shutdown()
     await dispose_engine()
@@ -122,6 +135,13 @@ def create_app() -> FastAPI:
     application.include_router(jobs_status_router)
     application.include_router(jobs_manual_router)
     application.include_router(reports_get_router)
+    application.include_router(profile_get_profile_router)
+    application.include_router(profile_update_profile_router)
+    application.include_router(profile_get_questionnaire_router)
+    application.include_router(profile_update_preferences_router)
+    application.include_router(profile_upload_cv_router)
+    application.include_router(profile_get_cv_router)
+    application.include_router(profile_delete_cv_router)
     return application
 
 

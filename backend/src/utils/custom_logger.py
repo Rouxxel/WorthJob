@@ -13,6 +13,8 @@ This module initializes a custom logger to handle log messages for the other mod
 # Native imports
 import os
 import logging
+
+from src.utils.redaction import RedactingFilter
 import sys
 import datetime
 
@@ -39,6 +41,8 @@ log_level = LOG_LEVELS.get(LOG_LEVEL_STR.lower(), logging.INFO)
 
 # --- Log basic configuration and formatting ---
 log_handler = logging.getLogger(LOG_FILE_NAME)
+# Defence in depth: emails and phone numbers are redacted from every message (plan §4.5)
+log_handler.addFilter(RedactingFilter())
 log_handler.setLevel(log_level)
 
 # --- Logger formatter ---

@@ -3,5 +3,5 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Py = Join-Path $Root "backend\.venv\Scripts\python.exe"
 if (-not (Test-Path $Py)) { $Py = "python" }
-& $Py (Join-Path $Root "scriptsxport_sql_migrations.py") @args
+& $Py (Join-Path $Root "scripts/export_sql_migrations.py") @args
 exit $LASTEXITCODE

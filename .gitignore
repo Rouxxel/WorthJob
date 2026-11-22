@@ -26,7 +26,7 @@ htmlcov/
 # --- Logs and runtime data ---
 logs/
 *.log
-data/storage/
+**/data/storage/
 backend/data/
 
 # --- Database dumps contain personal data: keep them OUTSIDE the repository ---

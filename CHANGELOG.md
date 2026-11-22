@@ -4,6 +4,38 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.7.0] - Career profile: CV and preferences (Phase 6)
+
+### Added
+
+- **CV upload** (`POST /profile/cv`, multipart):
+  - Validates the extension, content type, `%PDF-` magic bytes, size, encryption and page count.
+  - Stores the file under a random key in **private storage**: Supabase S3 via `boto3` (path-style), or a local folder for tests and offline use. Replacing a CV deletes the previous file.
+- **Background CV parsing:** bounded `pypdf` text extraction → **redaction** of emails, phone numbers, links and addresses → Gemini `cv_extraction.v1` → `CandidateProfile`. Scanned PDFs get a clear message.
+- **Candidate profile schema with no protected characteristics** (`extra="forbid"`, explicit protected-key rejection) and the skill states from PRD §6.2 (confirmed / explicitly lacking). User-added and "don't have" skills survive a CV replacement.
+- **Questionnaire catalogue** (`questionnaire_catalogue.json`): every option in PRD §8 with stable ids (company size and stage kept separate; salary defaults to EUR annual gross). The `Preferences` model is validated against the catalogue.
+- Endpoints:
+  - `GET/PUT /profile`, with completeness indicators.
+  - `GET /profile/questionnaire`, `PUT /profile/preferences` (`preferences_completed` event emitted once).
+  - `GET/DELETE /profile/cv`. Deleting removes the files, the rows and the candidate profile.
+- A redacting log filter (emails and phone numbers) on the application logger.
+- Storage reachability check at startup.
+- Migration `0005`: `cv_documents.parse_error`.
+- **Extension:**
+  - `onboarding.html`: privacy disclosure, CV upload with parse progress, profile review (skill chips with remove and "don't have", add skill, career goals), multi-step questionnaire (chips, ranked values, salary with currency and period).
+  - Settings page: edit links and CV deletion. Side-panel completeness hint; onboarding opens after registration.
+  - `api.upload` for multipart requests.
+- Docs: `user/PRIVACY_NOTICE.md` (draft for legal review), plus CV lifecycle, profile schemas and endpoints.
+
+### Fixed
+
+- `scripts/export_sql_migrations.ps1` pointed to a mangled path (an escape character instead of `\e`) since Phase 0; found by a repository-wide control-character scan.
+
+### Changed
+
+- New pinned dependencies (each at least 7 days old): `pypdf==7.1.0`, `boto3==1.44.3`, `python-multipart==0.0.33`.
+- Version 0.7.0.
+
 ## [0.6.0] - Trust Engine (Phase 5)
 
 ### Added

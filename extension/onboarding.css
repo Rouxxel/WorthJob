@@ -1,0 +1,100 @@
+/* WorthJob onboarding and settings (extends sidepanel.css and report.css) */
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.step {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  background: none;
+  cursor: pointer;
+}
+
+.step.active {
+  color: var(--text);
+  border-color: var(--primary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chip.selected {
+  border-color: var(--primary);
+  background: var(--secondary);
+}
+
+.chip.lacking {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.chip .rank {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.chip-action {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+.chip-action:hover {
+  color: var(--text);
+}
+
+.row-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.row-inputs .field {
+  flex: 1;
+  min-width: 120px;
+}
+
+.field select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.disclosure li {
+  margin-bottom: 6px;
+}

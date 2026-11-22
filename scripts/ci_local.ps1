@@ -52,6 +52,9 @@ try {
     $outside = git ls-files "*.sql" | Where-Object { $_ -notmatch "^migrations/" }
     if ($outside) { throw "SQL files outside migrations/: $outside" }
 
+    Step "Control characters in text files"
+    Run { node scripts/check_control_chars.mjs }
+
     Step "Template leftovers (plan section 4.10)"
     Run { node scripts/check_no_template_refs.mjs }
 

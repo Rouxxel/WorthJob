@@ -61,6 +61,10 @@ def test_openapi_has_no_template_leftovers(client):
         "/jobs/{investigation_id}/status",
         "/jobs/{investigation_id}/manual-input",
         "/reports/{investigation_id}",
+        "/profile",
+        "/profile/questionnaire",
+        "/profile/preferences",
+        "/profile/cv",
     }
 
 
