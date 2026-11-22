@@ -3,6 +3,8 @@
 #
 #   docker compose -f backend/docker-compose.yml up -d --build
 #   docker compose -f backend/docker-compose.yml --profile redis up -d   # with optional Redis
+# Own Compose project name, so tearing down one stack never stops the other
+name: worthjob
 
 services:
   api:
