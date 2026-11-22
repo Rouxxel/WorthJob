@@ -30,7 +30,14 @@ from src.models.report_models import (
     ReportResponse,
     TrustSection,
 )
-from src.resources.db.orm import EvidenceOrm, InvestigationOrm, JobOrm, RiskReportOrm
+from src.resources.db.orm import (
+    AlignmentAssessmentOrm,
+    EvidenceOrm,
+    FitAssessmentOrm,
+    InvestigationOrm,
+    JobOrm,
+    RiskReportOrm,
+)
 
 """VARIABLES-----------------------------------------------------------"""
 PLACEHOLDER_EXPLANATION = (
@@ -52,8 +59,8 @@ def _disclosures(investigation: InvestigationOrm, extracted: dict[str, Any]) -> 
         ]
     else:
         notes = [
-            "Trust-only assessment: Candidate Fit and Personal Alignment are not implemented yet, "
-            "so the recommendation reflects trust signals only."
+            "Trust-only recommendation: Candidate Fit and Personal Alignment are shown separately "
+            "and will be combined into the overall recommendation in a later update."
         ]
     source = extracted.get("source")
     if source == "manual":
@@ -109,8 +116,41 @@ def _evidence_items(evidence: list[EvidenceOrm]) -> list[EvidenceItem]:
 
 TRUST_ONLY_EXPLANATION = (
     "Trust-only assessment: this label is based on scam risk, ghost-job risk and employer "
-    "transparency. Candidate Fit and Personal Alignment will be added in a later update."
+    "transparency. Candidate Fit and Personal Alignment are shown separately below and will be "
+    "combined into the overall recommendation in a later update."
 )
+
+
+def _fit_section(fit: FitAssessmentOrm | None) -> FitSection:
+    if fit is None:
+        return FitSection(availability="not_implemented")
+    return FitSection(
+        availability=fit.status,
+        fit_score=fit.fit_score,
+        confidence=fit.confidence,
+        matching_skills=list(fit.matching_skills or []),
+        relevant_experience=list(fit.relevant_experience or []),
+        missing_or_unverified=list(fit.missing_or_unverified or []),
+        experience_gaps=list(fit.experience_gaps or []),
+        explanation=fit.explanation,
+        requirements=list(fit.requirements or []),
+    )
+
+
+def _alignment_section(alignment: AlignmentAssessmentOrm | None) -> AlignmentSection:
+    if alignment is None:
+        return AlignmentSection(availability="not_implemented")
+    return AlignmentSection(
+        availability=alignment.status,
+        alignment_score=alignment.alignment_score,
+        confidence=alignment.confidence,
+        matches=list(alignment.matches or []),
+        conflicts=list(alignment.conflicts or []),
+        unknowns=list(alignment.unknowns or []),
+        dealbreakers=list(alignment.dealbreakers or []),
+        explanation=alignment.explanation,
+        dimensions=list(alignment.dimensions or []),
+    )
 
 
 def _trust_section(risk: RiskReportOrm | None) -> TrustSection:
@@ -161,6 +201,8 @@ def build_report(
     job: JobOrm,
     evidence: list[EvidenceOrm] | None = None,
     risk: RiskReportOrm | None = None,
+    fit: FitAssessmentOrm | None = None,
+    alignment: AlignmentAssessmentOrm | None = None,
 ) -> ReportResponse:
     """
     Build the report for a completed investigation.
@@ -203,8 +245,8 @@ def build_report(
         ),
         recommendation=_recommendation(investigation, risk),
         trust=_trust_section(risk),
-        fit=FitSection(availability="not_implemented"),
-        alignment=AlignmentSection(availability="not_implemented"),
+        fit=_fit_section(fit),
+        alignment=_alignment_section(alignment),
         evidence=_evidence_items(evidence or []),
         disclosures=_disclosures(investigation, extracted),
         engine_versions=dict(investigation.engine_versions or {}),

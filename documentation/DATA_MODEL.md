@@ -1,6 +1,6 @@
 # WorthJob — Data model
 
-**Version:** 1.4 (Phase 6). Updated in Phases 6, 9 and 12 (plan §5.1).
+**Version:** 1.5 (Phase 7). Updated in Phases 6, 9 and 12 (plan §5.1).
 
 Database: the WorthJob **Supabase** PostgreSQL project (ADR-015). All tables live in the **`worthjob` schema** (never `public`) and have **Row Level Security enabled with no policies**, so the Supabase Data API (`anon`/`authenticated` roles) can't read them. Only the backend connects, as the database owner.
 
@@ -56,8 +56,8 @@ erDiagram
 | `jobs` | `normalized_url` (unique), `source_url`, `domain`, `title`, `company`, `location`, `employment_type`, `work_mode`, `salary` JSONB, `description_text`, `structured` JSONB, `retrieval_method` (`fetch`/`manual`/`apify`), `content_hash`, `retrieved_at` | Shared by all users who investigate the same URL (PRD §15.4). Filled from fetched pages only (never from pasted text); `structured.extracted` caches the extraction and is reused for 24 h (`job_refresh_hours`) |
 | `investigations` | `user_id`, `job_id` (`RESTRICT`), `status`, `stage`, `progress_pct` (0–100), `error_code`, `error_message_public`, `candidate_profile_snapshot` JSONB, `preferences_snapshot` JSONB, `recommendation_label`, `overall_score`, `confidence`, `weights_used`, `engine_versions`, `prompt_versions`, `manual_job_description` (pasted text, per investigation only), `extracted_job` JSONB (job details used for this investigation: `source` fetched/manual, title, company, location, employment type, work mode, salary, `date_posted`, `valid_through`, description text, warnings), `analysis` JSONB (`normalized_job`, `evidence_analysis` with validated findings, `research` coverage, `degradations`), `started_at`, `completed_at`, `deleted_at` | Status values from plan §4.2. **Snapshots are written once and never updated**, so editing preferences or replacing a CV doesn't change historical reports (PRD §5.3). |
 | `risk_reports` | `investigation_id` (unique), `scam_risk`, `ghost_job_risk`, `transparency`, `trust_score`, `confidence`, `critical_flags`, `findings`, `verification_steps` | Trust Engine (Phase 5). Risk scores: higher = more risk |
-| `fit_assessments` | `investigation_id` (unique), `status` (`available`/`limited`/`unavailable`), `fit_score`, `confidence`, `matching_skills`, `missing_or_unverified`, `relevant_experience`, `experience_gaps`, `explanation` | Candidate Fit (Phase 7) |
-| `alignment_assessments` | `investigation_id` (unique), `alignment_score`, `confidence`, `matches`, `conflicts`, `unknowns`, `dealbreakers`, `explanation` | Personal Alignment (Phase 7) |
+| `fit_assessments` | `investigation_id` (unique), `status` (`available`/`limited`/`unavailable`), `fit_score`, `confidence`, `matching_skills`, `missing_or_unverified`, `relevant_experience`, `experience_gaps`, `explanation`, `requirements` (per-requirement state) | Candidate Fit (Phase 7) |
+| `alignment_assessments` | `investigation_id` (unique), `status` (`available`/`limited`/`unavailable`), `alignment_score`, `confidence`, `matches`, `conflicts`, `unknowns`, `dealbreakers`, `explanation`, `dimensions` (per-dimension result) | Personal Alignment (Phase 7) |
 | `evidence` | `investigation_id`, `source_type` (`job_page`/`official_site`/`careers_page`/`search_result`/`community`), `url`, `title`, `publisher`, `published_at`, `retrieved_at`, `summary`, `reliability` (`official`/`independent`/`anecdotal`), `position` | Links plus concise summaries only, no bulk copies of content |
 
 Allowed values (CHECK constraints): `investigations.status` is one of `queued`, `fetching`, `extracting`, `researching`, `analyzing`, `scoring`, `completed`, `needs_manual_input`, `failed`. `recommendation_label` is one of `strong_opportunity`, `worth_considering`, `proceed_with_caution`, `low_priority`, `do_not_apply`. `confidence` is one of `low`, `medium`, `high`.
@@ -114,7 +114,7 @@ Field ids and option ids come from `src/core_specs/data/questionnaire_catalogue.
 
 ### 4.3 Snapshots
 
-At `POST /jobs/analyze`, the investigation copies `{version, data}` of the candidate profile and the preferences into `candidate_profile_snapshot` / `preferences_snapshot`. Later edits, CV replacement or CV deletion never change existing snapshots (integration-tested); they're deleted with the report (Phase 9).
+At `POST /jobs/analyze`, the investigation copies `{version, data}` of the candidate profile and `{version, data, career_goals}` of the preferences into `candidate_profile_snapshot` / `preferences_snapshot`. Later edits, CV replacement or CV deletion never change existing snapshots (integration-tested); they're deleted with the report (Phase 9).
 
 ### 4.4 Other shapes
 
@@ -133,6 +133,7 @@ Shapes are validated by Pydantic before storage and specified in the phase that 
 | `0003` investigation_extracted_job | `migrations/0003_investigation_extracted_job.up.sql` / `.down.sql` | `investigations.extracted_job` (Phase 3) |
 | `0004` investigation_analysis | `migrations/0004_investigation_analysis.up.sql` / `.down.sql` | `investigations.analysis` (Phase 4) |
 | `0005` cv_parse_error | `migrations/0005_cv_parse_error.up.sql` / `.down.sql` | `cv_documents.parse_error` (Phase 6) |
+| `0006` fit_alignment_details | `migrations/0006_fit_alignment_details.up.sql` / `.down.sql` | `fit_assessments.requirements`, `alignment_assessments.status` (+ `ck_alignment_assessments_status`), `alignment_assessments.dimensions` (Phase 7) |
 
 Seeds: `migrations/seeds/0001_dev_test_accounts.sql` adds two synthetic test accounts (`seed.admin@test.local`, `seed.user@test.local`) whose password hash is a disabled placeholder, so they can't sign in.
 

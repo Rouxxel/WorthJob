@@ -232,6 +232,10 @@ class FitAssessmentOrm(IdMixin, TimestampMixin, Base):
         JSONB, nullable=False, server_default=_JSONB_ARRAY
     )
     explanation: Mapped[Optional[str]] = mapped_column(Text)
+    # Per-requirement mapping: requirement, importance, state, evidence (Phase 7)
+    requirements: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default=_JSONB_ARRAY
+    )
 
 
 class AlignmentAssessmentOrm(IdMixin, TimestampMixin, Base):
@@ -240,6 +244,7 @@ class AlignmentAssessmentOrm(IdMixin, TimestampMixin, Base):
     __tablename__ = "alignment_assessments"
     __table_args__ = (
         Index("uq_alignment_assessments_investigation_id", "investigation_id", unique=True),
+        CheckConstraint(check_in("status", FIT_STATUSES), name="status"),
         _score_check("alignment_score"),
         CheckConstraint(
             "confidence IS NULL OR " + check_in("confidence", CONFIDENCE_LEVELS), name="confidence"
@@ -247,6 +252,7 @@ class AlignmentAssessmentOrm(IdMixin, TimestampMixin, Base):
     )
 
     investigation_id: Mapped[uuid.UUID] = _investigation_fk()
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="unavailable")
     alignment_score: Mapped[Optional[int]] = mapped_column(SmallInteger)
     confidence: Mapped[Optional[str]] = mapped_column(String(10))
     matches: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default=_JSONB_ARRAY)
@@ -256,6 +262,10 @@ class AlignmentAssessmentOrm(IdMixin, TimestampMixin, Base):
         JSONB, nullable=False, server_default=_JSONB_ARRAY
     )
     explanation: Mapped[Optional[str]] = mapped_column(Text)
+    # Per-dimension results: dimension, label, status, detail, evidence_ids (Phase 7)
+    dimensions: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default=_JSONB_ARRAY
+    )
 
 
 class EvidenceOrm(IdMixin, TimestampMixin, Base):

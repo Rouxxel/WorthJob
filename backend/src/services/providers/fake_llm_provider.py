@@ -23,11 +23,24 @@ from typing import Any
 # Other files imports
 from src.models.llm.analysis_schemas import EvidenceAnalysis, JobNormalization
 from src.models.llm.candidate_schemas import CandidateProfile
+from src.models.llm.engine_schemas import AlignmentSignals, FitMapping
 from src.services.providers.errors import LLMOutputError
 from src.services.providers.llm_provider import T
 
 _CONTEXT = re.compile(r"<context_json>\s*(.*?)\s*</context_json>", re.DOTALL)
 _CV_TEXT = re.compile(r"<untrusted_cv_text>\s*(.*?)\s*</untrusted_cv_text>", re.DOTALL)
+_JOB_TEXT = re.compile(
+    r"<untrusted_job_advertisement>\s*(.*?)\s*</untrusted_job_advertisement>", re.DOTALL
+)
+MANAGEMENT_CUES = (
+    "manage a team",
+    "people management",
+    "line management",
+    "direct reports",
+    "lead a team of",
+)
+HANDS_ON_CUES = ("hands-on", "individual contributor", "coding", "technical work", "build things")
+LEADERSHIP_CUES = ("lead", "manage", "management", "head of")
 KNOWN_SKILLS = (
     "Python",
     "SQL",
@@ -80,6 +93,11 @@ class FakeLLMProvider:
         context = read_context(prompt)
         if schema is JobNormalization:
             return schema.model_validate(_normalization(context))
+        if schema is FitMapping:
+            return schema.model_validate(_fit(context))
+        if schema is AlignmentSignals:
+            match = _JOB_TEXT.search(prompt)
+            return schema.model_validate(_alignment(context, match.group(1) if match else ""))
         if schema is CandidateProfile:
             match = _CV_TEXT.search(prompt)
             return schema.model_validate(_candidate(match.group(1) if match else ""))
@@ -165,3 +183,98 @@ def _candidate(cv_text: str) -> dict[str, Any]:
         "skills": skills,
         "explicitly_lacking_skills": [],
     }
+
+
+def _mentions(text: str, term: str) -> bool:
+    term = term.strip().lower()
+    return (
+        bool(term)
+        and re.search(rf"(?<![\w+#]){re.escape(term)}(?![\w+#])", text.lower()) is not None
+    )
+
+
+def _fit(context: dict[str, Any]) -> dict[str, Any]:
+    """Map requirements by whole-word skill matches; unmatched means not_mentioned (unverified)."""
+    profile = context.get("profile") or {}
+    skills = profile.get("skills") or []
+    lacking = profile.get("explicitly_lacking_skills") or []
+    mappings = []
+    for requirement in (context.get("job") or {}).get("requirements") or []:
+        text = requirement.get("text", "")
+        state, evidence = "not_mentioned", None
+        if any(_mentions(text, name) for name in lacking):
+            state = "explicitly_lacking"
+        else:
+            for skill in skills:
+                if _mentions(text, skill.get("name", "")):
+                    state = (
+                        "confirmed_by_user" if skill.get("source") == "user" else "confirmed_by_cv"
+                    )
+                    evidence = f"skills: {skill.get('name')}"
+                    break
+        mappings.append(
+            {
+                "requirement": text,
+                "importance": requirement.get("importance", "unknown"),
+                "state": state,
+                "evidence": evidence,
+            }
+        )
+    job_level, own_level = (context.get("job") or {}).get("seniority"), profile.get("seniority")
+    order = ["intern", "junior", "mid", "senior", "lead", "principal", "executive"]
+    seniority = "unknown"
+    if job_level in order and own_level in order:
+        diff = order.index(own_level) - order.index(job_level)
+        seniority = "match" if diff == 0 else ("candidate_above" if diff > 0 else "candidate_below")
+    return {
+        "requirements": mappings,
+        "seniority_match": seniority,
+        "relevant_experience": [],
+        "explanation": None,
+    }
+
+
+def _alignment(context: dict[str, Any], job_text: str) -> dict[str, Any]:
+    """Unknown unless the text is explicit; role_intent compares management cues with goals."""
+    text = job_text.lower()
+    intent = " ".join(
+        str(context.get(key) or "") for key in ("career_direction", "career_goals")
+    ).lower()
+    dimensions = []
+    for dimension in context.get("dimensions_to_assess") or []:
+        status, detail = "unknown", "The advertisement doesn't say."
+        if dimension == "role_intent" and intent:
+            management_role = any(cue in text for cue in MANAGEMENT_CUES)
+            wants_hands_on = any(cue in intent for cue in HANDS_ON_CUES)
+            wants_leadership = any(cue in intent for cue in LEADERSHIP_CUES) and not wants_hands_on
+            if management_role and wants_hands_on:
+                status, detail = (
+                    "conflict",
+                    "The role is mainly people management, but you want hands-on work.",
+                )
+            elif management_role and wants_leadership:
+                status, detail = "match", "The role involves leading people, which fits your goals."
+            elif not management_role and wants_hands_on:
+                status, detail = "match", "The role is hands-on, which fits your goals."
+        dimensions.append(
+            {
+                "dimension": dimension,
+                "status": status,
+                "detail": detail,
+                "evidence_ids": ["ev_0"] if status != "unknown" else [],
+            }
+        )
+    dealbreakers = []
+    for dealbreaker in context.get("dealbreakers_to_check") or []:
+        triggered = dealbreaker == "unpaid_overtime" and "unpaid overtime" in text
+        dealbreakers.append(
+            {
+                "id": dealbreaker,
+                "status": "triggered" if triggered else "unknown",
+                "detail": "The advertisement mentions unpaid overtime."
+                if triggered
+                else "No information.",
+                "evidence_ids": ["ev_0"] if triggered else [],
+            }
+        )
+    return {"dimensions": dimensions, "dealbreakers": dealbreakers, "intent_summary": None}

@@ -1,6 +1,6 @@
 {
   "name": "worthjob-extension",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "WorthJob Chrome extension (MV3 side panel). Scripts only; no dependencies.",
   "type": "module",

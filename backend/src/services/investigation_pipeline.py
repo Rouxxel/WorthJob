@@ -38,10 +38,25 @@ from typing import Optional
 # Other files imports
 from src.core_specs.configuration.config_loader import config_loader
 from src.resources.db.engine import get_sessionmaker
+from src.engines.alignment_engine import (
+    ALIGNMENT_ENGINE_VERSION,
+    assess_alignment,
+    dimensions_to_assess,
+    llm_dealbreakers,
+)
+from src.engines.fit_engine import FIT_ENGINE_VERSION, assess_fit
 from src.engines.trust_engine import TRUST_ENGINE_VERSION, assess_trust, interim_label
-from src.resources.db.orm import InvestigationOrm, JobOrm, RiskReportOrm, UserOrm
+from src.resources.db.orm import (
+    AlignmentAssessmentOrm,
+    FitAssessmentOrm,
+    InvestigationOrm,
+    JobOrm,
+    RiskReportOrm,
+    UserOrm,
+)
 from src.resources.db.repositories.investigation_repository import PipelineRepository
 from src.models.llm.analysis_schemas import EvidenceAnalysis, JobNormalization
+from src.models.llm.engine_schemas import AlignmentSignals, FitMapping
 from src.services import analytics_service, prompt_service, research_service
 from src.services.findings import validate_findings
 from src.services.job_extraction_service import ExtractedJob, extract_from_html, extract_from_text
@@ -264,6 +279,76 @@ async def _analyze_evidence(
     return data
 
 
+def _requirements(normalized: JobNormalization) -> list[dict]:
+    return [
+        {"text": r.text, "importance": r.importance}
+        for r in normalized.requirements
+        if r.text.strip()
+    ]
+
+
+async def _fit_signals(
+    llm, normalized, job_text, candidate_snapshot, degradations
+) -> Optional[FitMapping]:
+    """LLM requirement mapping (skipped without a profile or requirements)."""
+    requirements = _requirements(normalized)
+    if not candidate_snapshot or not candidate_snapshot.get("data") or not requirements:
+        return None
+    context = {
+        "job": {
+            "title": normalized.title,
+            "seniority": normalized.seniority,
+            "requirements": requirements,
+            "responsibilities": normalized.responsibilities,
+        },
+        "profile": candidate_snapshot["data"],
+    }
+    prompt = prompt_service.render("fit_mapping", job_text, context)
+    try:
+        return await llm.generate_structured(prompt.versioned_id, prompt.text, FitMapping)
+    except ProviderError as exc:
+        log_handler.warning("Fit mapping degraded (%s %s)", exc.provider, exc.code)
+        degradations.append(f"fit_mapping:{exc.code}")
+        return None
+
+
+async def _alignment_signals(
+    llm, normalized, job_text, evidence, preferences_snapshot, career_direction, degradations
+) -> Optional[AlignmentSignals]:
+    """LLM soft-dimension and dealbreaker signals (skipped when there's nothing to judge)."""
+    if not preferences_snapshot or not preferences_snapshot.get("data"):
+        return None
+    prefs = preferences_snapshot["data"]
+    intent = " ".join(filter(None, [career_direction, preferences_snapshot.get("career_goals")]))
+    dimensions = dimensions_to_assess(prefs, intent)
+    dealbreakers = llm_dealbreakers(prefs)
+    if not dimensions and not dealbreakers:
+        return None
+    context = {
+        "preferences": {k: v for k, v in prefs.items() if k != "salary"},
+        "values_in_priority_order": prefs.get("values") or [],
+        "career_direction": career_direction,
+        "career_goals": preferences_snapshot.get("career_goals"),
+        "job": normalized.model_dump(exclude={"research_queries", "salary"}),
+        "evidence": [
+            {
+                k: item.get(k)
+                for k in ("id", "source_type", "url", "title", "summary", "reliability")
+            }
+            for item in evidence
+        ],
+        "dimensions_to_assess": dimensions,
+        "dealbreakers_to_check": dealbreakers,
+    }
+    prompt = prompt_service.render("alignment_signals", job_text, context)
+    try:
+        return await llm.generate_structured(prompt.versioned_id, prompt.text, AlignmentSignals)
+    except ProviderError as exc:
+        log_handler.warning("Alignment signals degraded (%s %s)", exc.provider, exc.code)
+        degradations.append(f"alignment_signals:{exc.code}")
+        return None
+
+
 async def run(investigation_id: uuid.UUID) -> None:
     """
     Run one investigation until it completes, fails or needs manual input.
@@ -308,6 +393,9 @@ async def run(investigation_id: uuid.UUID) -> None:
 
         research = None
         evidence_analysis: dict = {}
+        fit_mapping: Optional[FitMapping] = None
+        alignment_signals: Optional[AlignmentSignals] = None
+        career_direction: Optional[str] = None
         for status, progress in LATER_STAGES:
             await _set(investigation_id, status, progress)
             if status == "researching":
@@ -319,8 +407,30 @@ async def run(investigation_id: uuid.UUID) -> None:
                 if research.coverage == "none":
                     degradations.append("research:unavailable")
             elif status == "analyzing":
-                evidence_analysis = await _analyze_evidence(
-                    llm, normalized, extracted.description_text, research.evidence, degradations
+                candidate_snapshot = investigation.candidate_profile_snapshot
+                career_direction = ((candidate_snapshot or {}).get("data") or {}).get(
+                    "career_direction"
+                )
+                evidence_analysis, fit_mapping, alignment_signals = await asyncio.gather(
+                    _analyze_evidence(
+                        llm, normalized, extracted.description_text, research.evidence, degradations
+                    ),
+                    _fit_signals(
+                        llm,
+                        normalized,
+                        extracted.description_text,
+                        candidate_snapshot,
+                        degradations,
+                    ),
+                    _alignment_signals(
+                        llm,
+                        normalized,
+                        extracted.description_text,
+                        research.evidence,
+                        investigation.preferences_snapshot,
+                        career_direction,
+                        degradations,
+                    ),
                 )
             await _stub_stage(investigation_id, status)
         await _set(
@@ -341,6 +451,8 @@ async def run(investigation_id: uuid.UUID) -> None:
             prompt_versions={
                 "job_normalization": f"v{prompt_service.ACTIVE_VERSIONS['job_normalization']}",
                 "evidence_analysis": f"v{prompt_service.ACTIVE_VERSIONS['evidence_analysis']}",
+                "fit_mapping": f"v{prompt_service.ACTIVE_VERSIONS['fit_mapping']}",
+                "alignment_signals": f"v{prompt_service.ACTIVE_VERSIONS['alignment_signals']}",
             },
         )
     except _StopPipeline:
@@ -358,7 +470,48 @@ async def run(investigation_id: uuid.UUID) -> None:
         evidence=research.evidence,
         research_coverage=research.coverage,
     )
+    fit = assess_fit(
+        job_requirements=_requirements(normalized),
+        candidate_snapshot=investigation.candidate_profile_snapshot,
+        mapping=fit_mapping,
+    )
+    alignment = assess_alignment(
+        normalized=analysis["normalized_job"],
+        extracted=extracted.to_dict(),
+        preferences_snapshot=investigation.preferences_snapshot,
+        career_direction=career_direction,
+        signals=alignment_signals,
+        evidence_ids={item["id"] for item in research.evidence},
+    )
     async with get_sessionmaker()() as session:
+        session.add(
+            FitAssessmentOrm(
+                investigation_id=investigation_id,
+                status=fit.status,
+                fit_score=fit.fit_score,
+                confidence=fit.confidence,
+                matching_skills=fit.matching_skills,
+                missing_or_unverified=fit.missing_or_unverified,
+                relevant_experience=fit.relevant_experience,
+                experience_gaps=fit.experience_gaps,
+                explanation=fit.explanation,
+                requirements=fit.requirements,
+            )
+        )
+        session.add(
+            AlignmentAssessmentOrm(
+                investigation_id=investigation_id,
+                status=alignment.status,
+                alignment_score=alignment.alignment_score,
+                confidence=alignment.confidence,
+                matches=alignment.matches,
+                conflicts=alignment.conflicts,
+                unknowns=alignment.unknowns,
+                dealbreakers=alignment.dealbreakers,
+                explanation=alignment.explanation,
+                dimensions=alignment.dimensions,
+            )
+        )
         session.add(
             RiskReportOrm(
                 investigation_id=investigation_id,
@@ -390,6 +543,8 @@ async def run(investigation_id: uuid.UUID) -> None:
             "llm": f"{llm.name}:{llm.model}",
             "research": providers.get_research_provider().name,
             "trust": TRUST_ENGINE_VERSION,
+            "fit": FIT_ENGINE_VERSION,
+            "alignment": ALIGNMENT_ENGINE_VERSION,
         },
     )
     log_handler.info("Investigation %s completed (trust-only)", investigation_id)

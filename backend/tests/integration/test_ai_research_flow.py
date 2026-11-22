@@ -53,7 +53,12 @@ async def test_evidence_is_stored_and_reported(api, fake_fetch, clean_db):
     assert analysis[0]["degradations"] == []
     assert analysis[0]["normalized_job"]["title"] == "Data Engineer"
     assert analysis[0]["evidence_analysis"]["available"] is True
-    assert analysis[1] == {"job_normalization": "v1", "evidence_analysis": "v1"}
+    assert analysis[1] == {
+        "job_normalization": "v1",
+        "evidence_analysis": "v1",
+        "fit_mapping": "v1",
+        "alignment_signals": "v1",
+    }
 
 
 async def test_research_outage_degrades_gracefully(api, fake_fetch, clean_db, monkeypatch):

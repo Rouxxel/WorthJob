@@ -45,7 +45,7 @@ from src.services.providers.errors import ProviderError
 from src.services.storage.storage_provider import StorageError, get_storage, new_cv_key
 from src.utils.custom_logger import log_handler
 from src.utils.errors import AppError
-from src.utils.redaction import redact_contact_details
+from src.utils.redaction import redact_contact_details, strip_leading_name
 
 """VARIABLES-----------------------------------------------------------"""
 NO_TEXT_MESSAGE = (
@@ -174,7 +174,9 @@ async def parse(cv_id: uuid.UUID) -> None:
 
         llm = providers.get_llm_provider()
         prompt = prompt_service.render(
-            "cv_extraction", redact_contact_details(text), {"task": "candidate_profile"}
+            "cv_extraction",
+            strip_leading_name(redact_contact_details(text)),
+            {"task": "candidate_profile"},
         )
         try:
             profile = await llm.generate_structured(

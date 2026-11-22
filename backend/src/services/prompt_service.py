@@ -32,7 +32,13 @@ from typing import Any
 
 """VARIABLES-----------------------------------------------------------"""
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
-ACTIVE_VERSIONS = {"job_normalization": 1, "evidence_analysis": 1, "cv_extraction": 1}
+ACTIVE_VERSIONS = {
+    "job_normalization": 1,
+    "evidence_analysis": 1,
+    "cv_extraction": 1,
+    "fit_mapping": 1,
+    "alignment_signals": 1,
+}
 MAX_JOB_TEXT_CHARS = 20_000
 MAX_CONTEXT_CHARS = 30_000
 _FENCES = re.compile(

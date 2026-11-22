@@ -4,7 +4,7 @@ A living list of gaps found during implementation: things that are missing, defe
 
 **Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
 
-Last updated: 2026-11-22 (end of Phase 6).
+Last updated: 2026-11-22 (end of Phase 7).
 
 ## Open
 
@@ -69,7 +69,6 @@ Last updated: 2026-11-22 (end of Phase 6).
 
 | ID | Gap | Severity | Owner | Target |
 |---|---|---|---|---|
-| G-070 | **Names aren't redacted** from CV text sent to Gemini (only emails, phones, links and addresses). The first CV line is usually the candidate's name. Option: drop the first lines or use name detection. | Medium | Dev | Phase 7 |
 | G-071 | **No OCR:** scanned or image-only CVs can't be parsed (clear message; the user can add skills manually). | Low | Dev | P1 (Phase 11) |
 | G-072 | Supabase Storage has only been tested with a fake S3 client; the real bucket, keys and path-style endpoint need a live check (`STORAGE_BACKEND=supabase`). | High | Owner + Dev | With G-001 |
 | G-073 | CV parsing uses FastAPI background tasks in the API process: a restart during parsing leaves the CV `uploaded` forever (the user can re-upload). Add startup recovery like investigations. | Medium | Dev | Phase 9 |
@@ -77,6 +76,17 @@ Last updated: 2026-11-22 (end of Phase 6).
 | G-075 | The privacy acknowledgement is stored only in the extension (`privacyAcknowledgedAt`), not server-side with a notice version; consent can't be proven later. | Medium | Dev + Owner | Phase 9 |
 | G-076 | The questionnaire catalogue and UI are English-only; the free-text lists (titles, industries, locations) aren't normalized. | Low | Dev | P1 |
 | G-077 | `pypdf` text order can be wrong for multi-column CVs, which may reduce extraction quality. | Low | Dev | Phase 10 (real CV testing) |
+
+### Fit and Alignment (Phase 7)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-080 | The fairness and intent tests use **fake LLM outputs**; a periodic live check with real Gemini (same CV with different protected cues, management vs hands-on role) is still needed. | High | Dev | With G-050 |
+| G-081 | Fit, alignment and value weights are **untuned**; calibrate with real ads and user feedback (Phase 9 feedback). | Medium | Dev | Phase 10 |
+| G-082 | Requirement-to-skill matching relies on the model plus a whole-word override for "don't have"; synonyms (for example "k8s" vs "Kubernetes") aren't normalized. | Medium | Dev | P1 |
+| G-083 | Hourly and daily salaries assume full-time hours (2080 h, 220 days), and there's no tax or region context; currencies are never converted, by design. | Low | Dev | P1 |
+| G-084 | The overall recommendation still uses Trust only; Fit and Alignment are shown separately until Phase 8 combines them (40/35/25 with reweighting). | Medium | Dev | Phase 8 |
+| G-085 | Name redaction only targets a leading name line (2–4 capitalised words in the first 3 lines); names elsewhere (references, signatures) still reach Gemini. | Medium | Dev | Phase 10 |
 
 ### Extension
 
@@ -101,4 +111,5 @@ Last updated: 2026-11-22 (end of Phase 6).
 | G-901 | `scripts/ci_local.ps1` could read the real `backend/.env` (PowerShell deletes empty variables). | 2026-11-22 | Phase 1: `ENV_FILE=none` sentinel |
 | G-902 | `.env` would have been baked into Docker images (template `.dockerignore`). | 2026-11-22 | Phase 0: root `.dockerignore`, plus a CI check that the image has no `.env` |
 | G-903 | The template's test-file ignore patterns would have excluded the test suite from git. | 2026-11-22 | Phase 0 |
+| G-070 | Names weren't redacted from CV text sent to Gemini. | 2026-11-22 | Phase 7: `strip_leading_name` removes the leading name line, including hyphenated names (bug found by the fairness test). Remaining cases are in G-085 |
 | G-904 | `scripts/export_sql_migrations.ps1` pointed to a mangled path (an escape character instead of `\e`). | 2026-11-22 | Phase 6: fixed and verified; a repository-wide control-character scan found no other cases |

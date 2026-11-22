@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.9 (Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–6 done; Phase 7 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
+**Version:** 1.10 (Phase 7 done; 1.9 Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–7 done; Phase 8 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -713,7 +713,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | **Done** (2026-11-22) |
 | 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | **Done** (2026-11-22) |
 | 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | **Done** (2026-11-22) |
-| 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | Not started |
+| 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | **Done** (2026-11-22) |
 | 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report | Not started |
 | 9 | History, feedback, analytics, deletion | P0 (+P1 feedback) | 17–20 h | Saved reports, events, admin metrics, deletion | Not started |
 | 10 | Hardening, local deployment, launch | P0 | 17–24 h | Security tests, `v1.0.0` release via CD, local deployment, real-ad testing, user testing, demo | Not started |
@@ -1255,6 +1255,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 7 — Candidate Fit and Personal Alignment Engines
 
+> **Status: Done (2026-11-22).** Exit criteria met with fake providers: both engines produce independent, explainable assessments from the snapshots, unknowns are explicit, dealbreakers are surfaced, and the fairness and intent tests pass. Live-model fairness checks are pending (G-080). Completion notes are at the end of this phase.
+
 **Goal:** Two more independent, explainable engines.
 **PRD:** §6.2, §6.3, §7.2, §7.3, §11.4, §11.5, §21.8.
 
@@ -1302,6 +1304,29 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - All three engines produce separate results with explanations, and the report shows them independently (PRD §21.8).
+
+
+### Completion notes (Phase 7)
+
+**Delivered:**
+
+- **Fit Engine (`fit-1.0`):** five requirement states with unverified ≠ missing (30 % weight), must/nice weighting, seniority adjustment, user "don't have" override, unavailable/limited states and the hiring-prediction disclaimer.
+- **Alignment Engine (`alignment-1.0`):**
+  - Deterministic salary (period normalization, no currency conversion), work mode, employment type, location and relocation.
+  - Evidence-validated soft dimensions (company size and stage separate) and role intent against career goals.
+  - Dealbreakers (triggered/possible/clear/unknown).
+  - Value-priority weighted score over known dimensions; confidence from known share.
+- Prompts `fit_mapping.v1` and `alignment_signals.v1`, run in parallel with evidence analysis and degrading gracefully. Engines run on snapshots only (integration-tested: deleting the CV and changing preferences leaves the report unchanged).
+- Leading-name redaction (G-070 closed), and career goals added to the preferences snapshot.
+- Migration `0006`, the report Fit and Alignment sections, and the extension chips, table and badges.
+- **Tests:** 435 backend (96.7%) and 41 extension.
+- **Docs:** SCORING_METHODOLOGY §8–10 (fit, alignment, fairness), AI_PROMPTS, API, DATA_MODEL, EXTENSION, TESTING, `user/FAQ.md`, CHANGELOG 0.8.0, GAPS G-080–G-085.
+
+**Findings:**
+
+1. **The fairness test caught a redaction bug:** hyphenated names ("Fatima Example-Haddad") weren't removed because the name pattern excluded hyphens. Fixed.
+2. Alembic's naming convention applies to explicitly named constraints too: `op.f()` is required, or the name gets prefixed twice. Caught by the downgrade step of the migration round-trip.
+3. Salary is the most error-prone dimension. Refusing currency conversion and marking missing periods as unknown avoids confident but wrong conflicts.
 
 ---
 

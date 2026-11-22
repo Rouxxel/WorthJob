@@ -71,6 +71,47 @@ export function bandText(value, higherIsWorse = true) {
   return { low: 'Limited', medium: 'Moderate', high: 'Good' }[level];
 }
 
+export const REQUIREMENT_STATES = {
+  confirmed_by_cv: { group: 'matched', text: 'Confirmed by your CV' },
+  confirmed_by_user: { group: 'matched', text: 'Confirmed by you' },
+  partially_met: { group: 'gap', text: 'Partially met' },
+  explicitly_lacking: { group: 'gap', text: "You don't have this" },
+  not_mentioned: { group: 'unverified', text: 'Unverified: not in your profile' },
+};
+
+const STATUS_TEXT = { match: 'Match', conflict: 'Conflict', unknown: 'Unknown' };
+const DEALBREAKER_TEXT = { triggered: 'Triggered', possible: 'Possible', clear: 'Clear', unknown: 'Unknown' };
+
+/** Fit requirement chips grouped as matched / unverified / gaps. */
+export function fitGroups(requirements = []) {
+  const groups = { matched: [], unverified: [], gap: [] };
+  for (const req of requirements) {
+    const state = REQUIREMENT_STATES[req.state] || REQUIREMENT_STATES.not_mentioned;
+    groups[state.group].push({ text: req.requirement, state: req.state, label: state.text, importance: req.importance, evidence: req.evidence || null });
+  }
+  return groups;
+}
+
+/** Alignment rows; a missing status is always shown as "Unknown", never blank. */
+export function alignmentRows(dimensions = []) {
+  return dimensions.map((d) => ({
+    label: d.label || d.dimension,
+    status: STATUS_TEXT[d.status] ? d.status : 'unknown',
+    statusText: STATUS_TEXT[d.status] || 'Unknown',
+    detail: d.detail || 'Unknown',
+  }));
+}
+
+/** Dealbreaker badges. */
+export function dealbreakerBadges(dealbreakers = []) {
+  return dealbreakers.map((d) => ({
+    label: d.label || d.id,
+    status: DEALBREAKER_TEXT[d.status] ? d.status : 'unknown',
+    statusText: DEALBREAKER_TEXT[d.status] || 'Unknown',
+    detail: d.detail || '',
+  }));
+}
+
 const TYPE_GROUPS = [
   ['verified_fact', 'Verified facts'],
   ['ai_interpretation', 'AI interpretation'],
@@ -119,6 +160,18 @@ export function reportViewModel(report) {
         ['Alignment score', scoreText(report.alignment?.alignment_score)],
       ]),
     ],
+    fit: {
+      confidence: report.fit?.confidence || null,
+      explanation: report.fit?.explanation || '',
+      groups: fitGroups(report.fit?.requirements || []),
+      relevantExperience: report.fit?.relevant_experience || [],
+    },
+    alignment: {
+      confidence: report.alignment?.confidence || null,
+      explanation: report.alignment?.explanation || '',
+      rows: alignmentRows(report.alignment?.dimensions || []),
+      dealbreakers: dealbreakerBadges(report.alignment?.dealbreakers || []),
+    },
     trust: {
       confidence: report.trust?.confidence || null,
       criticalFlags: report.trust?.critical_flags || [],
@@ -213,6 +266,9 @@ export function renderReport(doc, container, report) {
         extra.push(el(doc, 'ol', {}, vm.trust.verificationSteps.map((step) => el(doc, 'li', { text: step }))));
       }
     }
+    const usable = sectionVm.availability === 'available' || sectionVm.availability === 'limited';
+    if (sectionVm.title === 'Candidate Fit' && usable) extra.push(...renderFit(doc, vm.fit));
+    if (sectionVm.title === 'Personal Alignment' && usable) extra.push(...renderAlignment(doc, vm.alignment));
     container.appendChild(
       el(doc, 'section', { className: 'card' }, [
         el(doc, 'h2', { text: sectionVm.title }),
@@ -234,4 +290,74 @@ export function renderReport(doc, container, report) {
     if (block) container.appendChild(block);
   }
   return vm;
+}
+
+
+function chips(doc, title, items, className) {
+  if (!items.length) return [];
+  return [
+    el(doc, 'h3', { text: title }),
+    el(
+      doc,
+      'div',
+      { className: 'chips' },
+      items.map((item) =>
+        el(doc, 'span', { className: `chip ${className}`, attrs: { title: item.label } }, [
+          el(doc, 'span', { text: item.text }),
+          item.importance === 'must' ? el(doc, 'span', { className: 'rank', text: 'required' }) : null,
+        ]),
+      ),
+    ),
+  ];
+}
+
+/** Fit details: confidence, matched / unverified / gap chips, relevant experience, explanation. */
+export function renderFit(doc, fit) {
+  const nodes = [];
+  if (fit.confidence) nodes.push(el(doc, 'p', { className: 'muted small', text: `Confidence: ${fit.confidence}` }));
+  nodes.push(...chips(doc, 'Matched', fit.groups.matched, 'selected'));
+  nodes.push(...chips(doc, 'Unverified (not counted as missing)', fit.groups.unverified, ''));
+  nodes.push(...chips(doc, 'Gaps', fit.groups.gap, 'lacking'));
+  if (fit.relevantExperience.length) {
+    nodes.push(el(doc, 'h3', { text: 'Relevant experience' }));
+    nodes.push(el(doc, 'ul', {}, fit.relevantExperience.map((item) => el(doc, 'li', { text: item }))));
+  }
+  if (fit.explanation) nodes.push(el(doc, 'p', { className: 'muted small', text: fit.explanation }));
+  return nodes;
+}
+
+/** Alignment details: confidence, matches/conflicts/unknowns table, dealbreaker badges, explanation. */
+export function renderAlignment(doc, alignment) {
+  const nodes = [];
+  if (alignment.confidence) nodes.push(el(doc, 'p', { className: 'muted small', text: `Confidence: ${alignment.confidence}` }));
+  if (alignment.rows.length) {
+    nodes.push(
+      el(doc, 'table', { className: 'alignment' }, [
+        el(doc, 'tbody', {}, alignment.rows.map((row) =>
+          el(doc, 'tr', { className: `status-${row.status}` }, [
+            el(doc, 'th', { text: row.label, attrs: { scope: 'row' } }),
+            el(doc, 'td', { className: 'status', text: row.statusText }),
+            el(doc, 'td', { text: row.detail }),
+          ]),
+        )),
+      ]),
+    );
+  }
+  if (alignment.dealbreakers.length) {
+    nodes.push(el(doc, 'h3', { text: 'Your dealbreakers' }));
+    nodes.push(
+      el(
+        doc,
+        'div',
+        { className: 'chips' },
+        alignment.dealbreakers.map((d) =>
+          el(doc, 'span', { className: `badge badge-${d.status}`, attrs: { title: d.detail } }, [
+            el(doc, 'span', { text: `${d.label}: ${d.statusText}` }),
+          ]),
+        ),
+      ),
+    );
+  }
+  if (alignment.explanation) nodes.push(el(doc, 'p', { className: 'muted small', text: alignment.explanation }));
+  return nodes;
 }

@@ -34,7 +34,14 @@ from src.models.investigation_models import (
     ManualInputRequest,
 )
 from src.models.report_models import ReportResponse
-from src.resources.db.orm import EvidenceOrm, InvestigationOrm, RiskReportOrm, UserOrm
+from src.resources.db.orm import (
+    AlignmentAssessmentOrm,
+    EvidenceOrm,
+    FitAssessmentOrm,
+    InvestigationOrm,
+    RiskReportOrm,
+    UserOrm,
+)
 from src.resources.db.repositories.investigation_repository import (
     InvestigationRepository,
     JobRepository,
@@ -203,9 +210,18 @@ async def get_report(
             .order_by(EvidenceOrm.position)
         )
     ).scalars()
-    risk = (
-        await session.execute(
-            select(RiskReportOrm).where(RiskReportOrm.investigation_id == investigation.id)
+
+    async def one(model):
+        result = await session.execute(
+            select(model).where(model.investigation_id == investigation.id)
         )
-    ).scalar_one_or_none()
-    return report_service.build_report(investigation, job, list(evidence), risk)
+        return result.scalar_one_or_none()
+
+    return report_service.build_report(
+        investigation,
+        job,
+        list(evidence),
+        await one(RiskReportOrm),
+        await one(FitAssessmentOrm),
+        await one(AlignmentAssessmentOrm),
+    )

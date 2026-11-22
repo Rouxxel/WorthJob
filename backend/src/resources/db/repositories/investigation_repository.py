@@ -26,7 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # Other files imports
 from src.models.investigation_models import TERMINAL_STATUSES
-from src.resources.db.orm import CandidateProfileOrm, InvestigationOrm, JobOrm, UserPreferencesOrm
+from src.resources.db.orm import (
+    CandidateProfileOrm,
+    InvestigationOrm,
+    JobOrm,
+    UserPreferencesOrm,
+    UserProfileOrm,
+)
 from src.resources.db.repositories.scoped_repository import UserScopedRepository
 from src.services.retrieval.url_normalization import NormalizedJobUrl
 
@@ -110,8 +116,19 @@ class SnapshotRepository:
             if profile_row
             else None
         )
+        profile_row = (
+            await self.session.execute(
+                select(UserProfileOrm).where(UserProfileOrm.user_id == self.user_id)
+            )
+        ).scalar_one_or_none()
+        # Career goals travel with the preferences: the Alignment Engine compares the role
+        # with the user's intent (PRD §7.2)
         preferences_snapshot = (
-            {"version": preferences_row.version, "data": dict(preferences_row.data)}
+            {
+                "version": preferences_row.version,
+                "data": dict(preferences_row.data),
+                "career_goals": profile_row.career_goals if profile_row else None,
+            }
             if preferences_row
             else None
         )

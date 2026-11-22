@@ -148,3 +148,55 @@ test('trust section: bands, grouped findings, evidence links, critical banner', 
   assert.ok(text.includes('[ev_9]'));
   assert.ok(!text.includes('Placeholder report.'));
 });
+
+test('fit and alignment: groups, explicit unknowns, dealbreaker badges', async () => {
+  const { fitGroups, alignmentRows, dealbreakerBadges } = await import('../lib/render.js');
+  const groups = fitGroups([
+    { requirement: 'Python', importance: 'must', state: 'confirmed_by_cv' },
+    { requirement: 'Terraform', importance: 'nice', state: 'confirmed_by_user' },
+    { requirement: 'Spark', importance: 'nice', state: 'not_mentioned' },
+    { requirement: 'Kubernetes', importance: 'must', state: 'explicitly_lacking' },
+    { requirement: 'Go', importance: 'must', state: 'something_new' },
+  ]);
+  assert.deepEqual(groups.matched.map((g) => g.text), ['Python', 'Terraform']);
+  assert.deepEqual(groups.unverified.map((g) => g.text), ['Spark', 'Go']);
+  assert.deepEqual(groups.gap.map((g) => g.text), ['Kubernetes']);
+
+  const rows = alignmentRows([
+    { dimension: 'salary', label: 'Salary', status: 'conflict', detail: 'Below your minimum.' },
+    { dimension: 'culture', label: 'Culture', status: null, detail: '' },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.statusText, r.detail]), [['Conflict', 'Below your minimum.'], ['Unknown', 'Unknown']]);
+  assert.deepEqual(dealbreakerBadges([{ id: 'x', status: 'weird' }]).map((b) => b.statusText), ['Unknown']);
+
+  const doc = createDocument();
+  const container = doc.createElement('main');
+  renderReport(doc, container, {
+    ...PLACEHOLDER,
+    is_placeholder: false,
+    fit: {
+      availability: 'available',
+      fit_score: 72,
+      confidence: 'medium',
+      requirements: [
+        { requirement: 'Python', importance: 'must', state: 'confirmed_by_cv' },
+        { requirement: 'Spark', importance: 'nice', state: 'not_mentioned' },
+      ],
+      relevant_experience: ['Data Engineer at Acme'],
+      explanation: 'A high fit score is not a prediction of hiring success.',
+    },
+    alignment: {
+      availability: 'available',
+      alignment_score: 40,
+      confidence: 'low',
+      dimensions: [{ dimension: 'salary', label: 'Salary', status: 'conflict', detail: 'Below your minimum.' }],
+      dealbreakers: [{ id: 'salary_below_minimum', label: 'Salary below your minimum', status: 'triggered', detail: 'x' }],
+      explanation: '0 of 1 checked preferences match.',
+    },
+  });
+  const text = container.textContent;
+  for (const expected of ['Matched', 'Unverified (not counted as missing)', 'Relevant experience', 'not a prediction of hiring success', 'Conflict', 'Salary below your minimum: Triggered', 'Your dealbreakers']) {
+    assert.ok(text.includes(expected), expected);
+  }
+  assert.ok(container.all().some((n) => n.tagName === 'TABLE'));
+});

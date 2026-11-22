@@ -69,7 +69,9 @@ Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tes
 
 Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests.
 
-Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 6: 401 backend tests (96.9%) and 40 extension tests. CV tests use real PDFs built by `tests/pdf_factory.py` (text, blank/scanned-like, multi-page, encrypted); storage uses a temporary local folder or a fake S3 client.
+Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 7: 435 backend tests (96.7%) and 41 extension tests, including the intent fixture (same CV, two goal sets, management vs hands-on role) and the fairness test (name, age, gender and nationality cues don't change the profile or fit).
+
+Phase 6: 401 backend tests (96.9%) and 40 extension tests. CV tests use real PDFs built by `tests/pdf_factory.py` (text, blank/scanned-like, multi-page, encrypted); storage uses a temporary local folder or a fake S3 client.
 
 Phase 5: Trust Engine unit tests (one per signal and guardrail) and the **eval harness**.
 

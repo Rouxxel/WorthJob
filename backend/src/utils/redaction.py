@@ -68,6 +68,61 @@ def redact_contact_details(text: str) -> str:
     return _PHONE.sub(_phone, text)
 
 
+# 2-4 capitalised words, letters only (hyphens and apostrophes allowed), no digits,
+# for example "Alex Example" or "Anna-Lena O'Neill"
+_NAME_WORD = r"[^\W\d_](?:[^\W\d_]|['’.-])*"
+_NAME_LINE = re.compile(rf"^{_NAME_WORD}(?:[ \t]+{_NAME_WORD}){{1,3}}$")
+_HEADER_WORDS = frozenset(
+    {
+        "curriculum",
+        "vitae",
+        "resume",
+        "résumé",
+        "cv",
+        "profile",
+        "summary",
+        "experience",
+        "skills",
+        "education",
+    }
+)
+
+
+def strip_leading_name(text: str, max_lines: int = 3) -> str:
+    """
+    Replace a name line at the top of a CV with ``[name]`` (gap G-070).
+
+    Looks at the first ``max_lines`` non-empty lines for a line that consists of
+    2–4 capitalised words (no digits or punctuation besides hyphens and
+    apostrophes) and isn't a section header such as "Curriculum Vitae".
+
+    Parameters:
+        text (str): CV text (contact details already redacted or not).
+
+    Returns:
+        str: The text with the first such line replaced.
+    """
+    lines = text.split("\n")
+    seen = 0
+    for index, line in enumerate(lines):
+        candidate = line.strip()
+        if not candidate:
+            continue
+        seen += 1
+        words = candidate.split()
+        if (
+            _NAME_LINE.match(candidate)
+            and all(word[0].isupper() for word in words)
+            and not {word.lower().strip(".:") for word in words} & _HEADER_WORDS
+            and len(candidate) <= 60
+        ):
+            lines[index] = "[name]"
+            return "\n".join(lines)
+        if seen >= max_lines:
+            break
+    return text
+
+
 class RedactingFilter(logging.Filter):
     """Redacts emails and phone numbers from log messages."""
 

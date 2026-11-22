@@ -1,6 +1,6 @@
 # WorthJob — Scoring methodology
 
-**Version:** 1 (Phase 5: Trust Engine, `trust-1.0`). Fit, Alignment and the overall recommendation are added in Phases 7–8.
+**Version:** 2 (Phase 7: Trust `trust-1.0`, Fit `fit-1.0`, Alignment `alignment-1.0`). The overall recommendation is added in Phase 8.
 
 **Principle (ADR-009):** the LLM identifies *signals* with evidence ids, and deterministic Python (`backend/src/engines/trust_engine.py`) calculates every score. Weights and thresholds live in `config_file.json → scoring`, and the values used are stored on each investigation (`weights_used`, `engine_versions.trust`).
 
@@ -100,7 +100,7 @@ Generated from actual risks and unknowns, for example:
 - "Ask the employer whether the role is still open (posted 82 days ago)." (listing age)
 - "Ask for the salary range…" (salary missing)
 
-## 7. Worked example (eval fixture `scam_training_fee`)
+## 7. Worked example: Trust (eval fixture `scam_training_fee`)
 
 > *"Work from home as a data entry clerk! No experience needed. Earn up to $400 per day. Before starting you must pay a registration fee of $75 for your training materials. Contact our HR manager at hr.globaljobs@gmail.com."*
 
@@ -115,7 +115,82 @@ Generated from actual risks and unknowns, for example:
 | Label | **Do Not Apply** (safety gate) |
 | Verification steps | Don't pay any fee…; Find the company's official website…; Ask for the salary range… |
 
-## 8. Evaluation
+## 8. Candidate Fit (`fit-1.0`, `src/engines/fit_engine.py`)
+
+**Inputs:** the normalized job requirements (`{text, importance}`), the **candidate profile snapshot** taken when the analysis started, and the LLM mapping (`fit_mapping.v1`). It never reads another engine's output.
+
+| State | Credit | Weight factor | Meaning |
+|---|---|---|---|
+| `confirmed_by_cv` | 1.0 | 1 | The CV-derived profile shows it |
+| `confirmed_by_user` | 0.9 | 1 | Only a skill the user added shows it |
+| `partially_met` | 0.5 | 1 | Related but weaker evidence (a gap) |
+| `explicitly_lacking` | 0.0 | 1 | The user said they don't have it (a gap) |
+| `not_mentioned` | 0.5 | **0.3** | **Unverified, not missing** (PRD §6.2) |
+
+**Importance weights:** must 3, unknown 2, nice 1.
+
+**Fit score** = `100 · Σ(w · f · credit) / Σ(w · f)`, then seniority adjustment (match +5, candidate below −10, candidate above −5), clamped to 0–100.
+
+**Code-level rules:**
+- A requirement matching an `explicitly_lacking_skills` entry is always a gap, whatever the model says.
+- A "confirmed by CV" claim that points to a user-added skill becomes "confirmed by user".
+
+**Confidence:** the share of requirements that aren't `not_mentioned`: ≥ 0.7 high, ≥ 0.4 medium, otherwise low. Manual-only profiles are capped at medium.
+
+**Status:**
+
+| Status | When |
+|---|---|
+| `unavailable` | No profile snapshot |
+| `limited` | Manual-only profile, no requirements in the ad, or the model was unavailable (no score) |
+| `available` | Otherwise |
+
+**Disclaimer:** every explanation ends with *"A high fit score is not a prediction of hiring success."*
+
+**Worked example (unit test `test_fit_states_and_score`):**
+- Requirements: Python (must, CV), SQL (must, CV), Kubernetes (must, user says no), Terraform (nice, user-added), Spark (nice, not mentioned).
+- Score = (3 + 3 + 0 + 0.9 + 0.15) / (3 + 3 + 3 + 1 + 0.3) = 68.4 % → 68, plus the seniority match (+5) = **73**.
+
+## 9. Personal Alignment (`alignment-1.0`, `src/engines/alignment_engine.py`)
+
+**Inputs:** the normalized job (with the extracted JSON-LD salary as fallback), the **preferences snapshot** (with career goals), the career direction from the candidate snapshot, and LLM signals (`alignment_signals.v1`). It never reads another engine's output.
+
+| Dimension | Evaluated by | Rules |
+|---|---|---|
+| Salary | Code | Compares the top of the advertised range with the user's minimum and preferred. Monthly ×12, hourly ×2080 and daily ×220 (labelled "assumes full-time"). **A different or missing currency, or a missing period, gives `unknown`; currencies are never converted.** Below minimum → conflict and the `salary_below_minimum` dealbreaker is triggered |
+| Work mode / employment type | Code | Match if the job's value is in the user's accepted list; unknown if not stated |
+| Location | Code | Remote → match; a preferred location → match; otherwise relocation `yes` → match, `no` → conflict, `maybe` → unknown |
+| Company size, company stage (separately), culture, management style, team structure, hierarchy, ways of working, hours, overtime, benefits, career development | LLM signal | Only the dimensions the user answered. A match or conflict **without valid evidence becomes `unknown`** (never inferred, PRD §6.3) |
+| Role intent | LLM signal | The role's responsibilities against the user's career direction and goals (PRD §7.2) |
+
+**Weights:** salary, work mode and role intent 2; location and employment type 1.5; others 1. Value priorities add weight to related dimensions by rank (+1.0, 0.8, 0.6, 0.4, 0.2): for example work-life balance boosts hours and overtime, and autonomy boosts management style and hierarchy.
+
+**Alignment score** = `100 · Σ w(match) / Σ w(known)`. **Unknown dimensions are excluded** from the score and listed in the report.
+
+**Confidence:** the share of assessed dimensions that are known: ≥ 0.7 high, ≥ 0.4 medium, otherwise low.
+
+**Status:** `unavailable` without preferences; `limited` when nothing could be compared; `available` otherwise.
+
+**Dealbreakers:**
+
+| Dealbreaker | How it's decided | Statuses |
+|---|---|---|
+| `salary_below_minimum` | Code | triggered / clear / unknown (no salary) |
+| `no_salary_transparency` | Code | triggered when no salary is stated |
+| `no_remote_flexibility` | Code | triggered when onsite only and the user doesn't accept onsite |
+| Others | LLM | triggered (needs evidence, otherwise lowered to `possible`), possible, clear, unknown. `unclear_responsibilities` is `possible` when no responsibilities are listed |
+
+A triggered dealbreaker caps the overall label at Low Priority in Phase 8 (§4.4); possible and unknown ones become verification questions.
+
+## 10. Fairness policy
+
+- **No protected characteristics** in any profile, prompt input or score:
+  - The `CandidateProfile` schema rejects them at any depth.
+  - Contact details and a leading name line are removed before CV analysis.
+  - The Fit prompt receives only the structured, user-reviewed profile.
+- **Tested:** the same CV with different name, age, gender, nationality and family cues gives an identical profile, fit score and requirement mapping (`test_fairness_protected_cues_do_not_change_fit`, using fake outputs). A periodic live check with real Gemini outputs is pending (gap G-080).
+
+## 11. Evaluation
 
 `backend/tests/eval/trust_fixtures.json` holds 12 labelled synthetic ads (legitimate, scam, ghost-like, sparse) with expected bands, labels, critical flags and confidence. `pytest -m eval -s` prints per-fixture scores and the agreement (currently **12/12**). It runs in CI (`ci-backend` unit job), nightly (`eval.yml`) and in `scripts/ci_local`. Labelling guide: [TESTING.md](TESTING.md#eval-harness).
 

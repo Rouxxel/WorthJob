@@ -67,3 +67,21 @@ body.page {
 .report a {
   color: var(--success);
 }
+
+/* Phase 7: Fit chips and Alignment table */
+.report .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.report .chip { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; }
+.report .chip.selected { border-color: var(--primary); }
+.report .chip.lacking { border-style: dashed; color: var(--text-muted); }
+.report .chip .rank { margin-left: 6px; font-size: 10px; color: var(--text-muted); }
+table.alignment { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+table.alignment th, table.alignment td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--border); vertical-align: top; }
+table.alignment td.status { white-space: nowrap; font-weight: 600; }
+tr.status-match td.status { color: #81c784; }
+tr.status-conflict td.status { color: #e57373; }
+tr.status-unknown td.status { color: var(--text-muted); }
+.badge { padding: 3px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); }
+.badge-triggered { border-color: #a94442; color: #f2b8b5; background: #3a2020; }
+.badge-possible { border-color: #8a6d3b; color: #f0d9a0; }
+.badge-clear { border-color: #2e7d32; color: #a5d6a7; }
+.badge-unknown { color: var(--text-muted); }

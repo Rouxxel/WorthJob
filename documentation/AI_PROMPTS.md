@@ -1,6 +1,6 @@
 # WorthJob — AI prompts
 
-**Version:** 2 (Phase 6). Updated in Phases 5–8 as engine prompts are added (plan §5.1).
+**Version:** 3 (Phase 7). Updated in Phases 5–8 as engine prompts are added (plan §5.1).
 
 Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active versions are set in `prompt_service.ACTIVE_VERSIONS`. The versions used are stored on every investigation (`investigations.prompt_versions`), so results stay reproducible. **Never edit a released prompt in place: add a new version file.**
 
@@ -48,6 +48,26 @@ Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active
 | Rules | Extract only what's stated; never guess levels, dates or seniority; ignore protected characteristics and personal data; leave `explicitly_lacking_skills` empty |
 | On failure | The CV is marked `failed` with "try uploading it again later"; nothing is stored |
 | Known failure modes | Multi-column layouts lose reading order in `pypdf`; skill lists in images are missed |
+
+### `fit_mapping` v1 (Phase 7)
+
+| | |
+|---|---|
+| When | `analyzing` stage, only with a candidate profile snapshot and job requirements |
+| Inputs | Normalized requirements, seniority and responsibilities; the **snapshot** profile (structured, user-reviewed, no CV text); the ad text (fenced) |
+| Output | `FitMapping`: a state per requirement (`confirmed_by_cv`, `confirmed_by_user`, `partially_met`, `not_mentioned`, `explicitly_lacking`) with a profile reference, plus seniority match and relevant experience |
+| Code rules | User "don't have" overrides; user-only skills can't be "confirmed by CV"; the score is computed in `fit_engine.py` |
+| On failure | Fit is `limited` without a score; degradation `fit_mapping:<code>` |
+
+### `alignment_signals` v1 (Phase 7)
+
+| | |
+|---|---|
+| When | `analyzing` stage, only when the user answered soft dimensions, gave career goals, or selected judgement-based dealbreakers |
+| Inputs | Answered preferences (no salary), values in priority order, career direction and goals, the normalized job (no salary), numbered evidence, the ad text (fenced), and lists of `dimensions_to_assess` and `dealbreakers_to_check` |
+| Output | `AlignmentSignals`: per dimension match/conflict/unknown with evidence ids; per dealbreaker triggered/possible/clear/unknown with evidence; an intent summary |
+| Code rules | Match or conflict without valid evidence becomes unknown; triggered without evidence becomes possible; salary, work mode, employment type and location are never taken from the model |
+| On failure | Soft dimensions become unknown; degradation `alignment_signals:<code>` |
 
 ### Trust signals (Phase 5)
 

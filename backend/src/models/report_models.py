@@ -119,6 +119,10 @@ class FitSection(BaseModel):
     missing_or_unverified: list[str] = Field(default_factory=list)
     experience_gaps: list[str] = Field(default_factory=list)
     explanation: Optional[str] = None
+    requirements: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Per requirement: requirement, importance, state, evidence, note",
+    )
 
 
 class AlignmentSection(BaseModel):
@@ -132,6 +136,13 @@ class AlignmentSection(BaseModel):
     dealbreakers: list[dict[str, Any]] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)
     explanation: Optional[str] = None
+    dimensions: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description=(
+            "Per dimension: dimension, label, status (match/conflict/unknown), detail, "
+            "evidence_ids, weight"
+        ),
+    )
 
 
 class ReportResponse(BaseModel):

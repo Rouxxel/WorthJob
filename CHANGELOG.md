@@ -4,6 +4,35 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.8.0] - Candidate Fit and Personal Alignment engines (Phase 7)
+
+### Added
+
+- **Candidate Fit Engine** (`src/engines/fit_engine.py`, `fit-1.0`):
+  - Requirement states: confirmed by CV, confirmed by you, partially met, explicitly lacking, not mentioned (**unverified**, counted at 30 % weight).
+  - Must-haves weighted 3, unknown importance 2, nice-to-haves 1; seniority adjustment.
+  - The user's "don't have" always wins over the model. Unavailable without a profile; limited for manual-only profiles or when the ad has no requirements.
+  - Always states that a high fit score is not a prediction of hiring success.
+- **Personal Alignment Engine** (`src/engines/alignment_engine.py`, `alignment-1.0`):
+  - Deterministic salary (period normalization, **no currency conversion**), work mode, employment type, location and relocation.
+  - Soft dimensions from validated LLM signals: anything without evidence becomes **unknown**, never inferred. Company size and stage are separate.
+  - Role intent compares the role with the user's career goals (PRD §7.2).
+  - Dealbreakers are triggered, possible, clear or unknown.
+  - Score over known dimensions only, weighted by the user's value priorities; confidence is the share of known dimensions.
+- Prompts `fit_mapping.v1` and `alignment_signals.v1` (fake-LLM support for offline tests). The engines run on the **snapshots**, never the live profile.
+- **Leading-name redaction** before CV analysis (closes G-070); found by the fairness test to need hyphenated-name support.
+- The preferences snapshot now includes `career_goals`.
+- Migration `0006`: `fit_assessments.requirements`, `alignment_assessments.status` (+ check) and `alignment_assessments.dimensions`.
+- Report Fit and Alignment sections with per-requirement states and per-dimension results.
+- Extension: matched, unverified and gap chips; an alignment table with explicit "Unknown"; dealbreaker badges.
+- `documentation/user/FAQ.md` (draft).
+
+### Changed
+
+- The Trust-only recommendation explains that Fit and Alignment are shown separately until Phase 8 combines them.
+- Ruff: E501 is ignored in tests (long fixture lines).
+- Version 0.8.0.
+
 ## [0.7.0] - Career profile: CV and preferences (Phase 6)
 
 ### Added

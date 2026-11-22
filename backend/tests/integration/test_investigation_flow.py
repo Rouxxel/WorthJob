@@ -52,7 +52,8 @@ async def test_analyze_runs_to_completion_with_trust_only_report(api, clean_db):
     assert "Trust-only" in report["recommendation"]["explanation"]
     assert report["trust"]["availability"] == "available"
     assert 0 <= report["trust"]["trust_score"] <= 100
-    assert report["fit"]["availability"] == "not_implemented"
+    assert report["fit"]["availability"] == "unavailable"  # no CV
+    assert report["alignment"]["availability"] == "unavailable"  # no preferences
     assert report["job"]["original_url"] == JOB_URL
     assert report["job"]["domain"] == "jobs.example.com"
     assert report["engine_versions"] == {
@@ -61,6 +62,8 @@ async def test_analyze_runs_to_completion_with_trust_only_report(api, clean_db):
         "llm": "fake:fake-llm-1",
         "research": "fake",
         "trust": "trust-1.0",
+        "fit": "fit-1.0",
+        "alignment": "alignment-1.0",
     }
     assert report["job"]["title"] == "Senior Backend Developer | Example Board"
     assert report["job"]["work_mode"] == "hybrid"
@@ -169,7 +172,7 @@ async def test_same_job_is_shared_and_snapshots_are_frozen(api, clean_db):
     )
     assert snapshots[0] == (
         "alice@company.co.uk",
-        {"version": 1, "data": {"work_mode": ["remote"]}},
+        {"version": 1, "data": {"work_mode": ["remote"]}, "career_goals": None},
     )
     assert snapshots[1] == ("bob@company.co.uk", None)
 
