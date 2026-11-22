@@ -49,8 +49,9 @@
       </div>
       <h3>Delete my account and data</h3>
       <p class="muted small">This permanently deletes your account, CV, profile, preferences, reports and feedback. Type DELETE to confirm.</p>
-      <label class="field"><span>Confirmation</span><input type="text" id="deleteConfirm" autocomplete="off" aria-describedby="dataStatus"></label>
-      <button type="button" class="btn btn-secondary" id="deleteAccount" disabled>Delete my account</button>
+      <label class="field"><span>Type DELETE to confirm</span><input type="text" id="deleteConfirm" name="worthjob-delete-confirmation" placeholder="DELETE" autocomplete="off" spellcheck="false" aria-describedby="deleteHint dataStatus"></label>
+      <p class="muted small" id="deleteHint">The button turns on once the box says DELETE.</p>
+      <div class="actions"><button type="button" class="btn btn-danger" id="deleteAccount" disabled>Delete my account</button></div>
       <p class="status" id="dataStatus" aria-live="polite"></p>
     </section>
   </main>

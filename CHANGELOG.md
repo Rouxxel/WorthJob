@@ -37,6 +37,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- **Side-panel cards were still glued together:** they sit inside `#homeView`, which didn't get the 14px gap. Fixed.
+- **Buttons now match:** every button uses the same font, height and alignment, and the brand font is kept for headings only.
+- **"Delete my account":**
+  - The label now reads "Type DELETE to confirm", with a placeholder and a hint.
+  - Any letter case is accepted, autofilled text is cleared, and the button state stays in sync.
+  - The button is styled as a danger action.
 - **Palette:** the gray surfaces and green actions stay. An **ivory accent** (`--accent: #f4efe1`, `--accent-strong: #fffff0`) is used for headings and titles, score values, links and source chips, focus rings, secondary buttons, the current onboarding step and card edges.
 - **Onboarding layout:**
   - Card titles are now larger than the question labels, and labels have space above their inputs.

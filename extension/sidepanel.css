@@ -345,7 +345,7 @@ a {
 }
 
 /* Brand font on headings and key labels (one weight only, so no synthetic bold) */
-h1, h2, h3, .title, .card-title, .score-value, .score-title, .recommendation .label, .btn-primary, .step, summary.card-title {
+h1, h2, h3, .title, .card-title, .score-value, .score-title, .recommendation .label, summary.card-title {
   font-family: "BBH Bogle", system-ui, -apple-system, sans-serif;
   font-weight: 400;
   font-synthesis: none;
@@ -390,4 +390,52 @@ a:hover {
   border-color: var(--accent);
   color: var(--accent-strong);
   background: var(--accent-soft);
+}
+
+/* ---- Spacing and button consistency (user testing) ---- */
+/* Cards inside the signed-in view were glued together: give the wrapper the same gap as .main */
+#homeView:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* Every button: same font, height and alignment, whatever its colour */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 14px;
+}
+.actions .btn {
+  flex: 0 0 auto;
+  min-width: 140px;
+  white-space: nowrap;
+}
+.danger-zone {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--accent-soft);
+}
+.btn-danger {
+  border: 1px solid var(--error);
+  background: transparent;
+  color: var(--error);
+}
+.btn-danger:not(:disabled):hover {
+  background: rgba(217, 132, 113, 0.12);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

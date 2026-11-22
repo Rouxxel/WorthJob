@@ -79,12 +79,17 @@ async function loadHistory() {
   }
 }
 
-$('deleteConfirm').addEventListener('input', () => {
-  $('deleteAccount').disabled = $('deleteConfirm').value !== 'DELETE';
-});
+const deleteConfirmed = () => $('deleteConfirm').value.trim().toUpperCase() === 'DELETE';
+const syncDeleteButton = () => {
+  $('deleteAccount').disabled = !deleteConfirmed();
+};
+// Browsers may autofill this box; clear it and re-check so the button state is never stale
+$('deleteConfirm').value = '';
+for (const event of ['input', 'change', 'keyup']) $('deleteConfirm').addEventListener(event, syncDeleteButton);
+syncDeleteButton();
 $('deleteAccount').addEventListener('click', async () => {
   const statusEl = $('dataStatus');
-  if ($('deleteConfirm').value !== 'DELETE') return;
+  if (!deleteConfirmed()) return;
   try {
     await api.request('DELETE', '/users/me', { body: { confirm: 'DELETE' } });
     await auth.logout();
