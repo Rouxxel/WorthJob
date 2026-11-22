@@ -114,8 +114,13 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-116 | **Gemini quota (partly mitigated):** switching to `gemini-2.5-flash` restored service, because free-tier quotas are per model. Earlier, the configured key hit `429 PROVIDER_QUOTA_EXCEEDED` after one full run (one CV plus two analyses, about 12 calls), which looks like free-tier limits. Runs then degrade (no normalization, so no research queries). It needs a paid tier or higher limits before user testing. | High | Owner | v1.0.0 |
 | G-119 | Gemini sometimes leaves `title` null for ads with an obvious title (seen on the scam ad); the report then falls back to extracted fields. Consider a prompt tweak. | Low | Dev | Phase 10 |
 
-| G-120 | **Major job boards block server-side fetching:** on 2026-11-22, LinkedIn job pages returned `429`, StepStone timed out and InfoJobs returned `405`, so all three fell back to pasting the description. Proposed fix (P1, high value): an **"Analyze this page" button** where the extension reads the visible job text from the user's own open tab (content script, `activeTab` permission) and sends it as the description, with no scraping and no login bypass. | High | Dev + Owner | Phase 11 |
 | G-121 | LinkedIn **search-results** links (`/jobs/search-results/?currentJobId=…`) point at a list page, not the ad. They're now canonicalized to `/jobs/view/<id>/`, but that page is still blocked (G-120). | Low | Dev | With G-120 |
+
+| G-120 | **Blocked boards (partly mitigated):** the Tavily Extract fallback now reads **StepStone** (verified live) and **LinkedIn** (works, but intermittently; one retry added). **InfoJobs** returns a browser-check page even through Tavily, which is rejected so the user pastes the description. The full fix for every board remains the "Analyze this page" extension feature (reads the user's own tab). | Medium | Dev | Phase 11 |
+| G-123 | **ToS decision:** the extract fallback is automated access, which some boards' terms prohibit (for example LinkedIn). It's enabled for all domains by default; decide per board (`denied_domains`) before external users. | High (before external users) | Owner | Phase 11 |
+| G-124 | LinkedIn extract text sometimes starts with a page banner ("Get notified about new … jobs"), so the deterministic title is wrong when Gemini is unavailable. Normalization fixes it when the LLM works. | Low | Dev | Phase 11 |
+| G-125 | Shared `jobs` rows aren't purged when no investigation references them any more (retention). | Low | Dev | Phase 11 |
+| G-126 | **Gemini free-tier quota is the bottleneck:** `gemini-2.5-flash` ran out after about 15 calls on 2026-11-22, and runs then degrade (no normalization, Fit unavailable because the CV parse failed). Real-ad calibration (G-111) needs billing or a higher quota. | High | Owner | v1.0.0 |
 
 ### Extension
 
@@ -145,6 +150,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-122 | Board tracking and search parameters (`eBP`, `refId`, `rltr`, `applicationOrigin`, …) made the same ad count as different jobs. | 2026-11-22 | Fixed: canonical URLs for LinkedIn (`/jobs/view/<id>/`), StepStone, InfoJobs, Indeed and Glassdoor (query dropped), plus more tracking parameters; unit-tested with the real links |
 | G-117 | `gemini-3.8-flash` was overloaded (503) and timing out. | 2026-11-22 | `GEMINI_MODEL=gemini-2.5-flash`: all 6 live tests pass |
 | G-118 | End-to-end latency was unmeasured (68 s on the first live run). | 2026-11-22 | Live run with fixed schemas: legitimate ad 34 s, scam ad 41 s, CV parse 9 s, all under the p50 60 s target; p95 over 20+ ads is still in G-111 |
+| G-127 | Tavily Extract returned InfoJobs' browser-check page, which was analysed as an ad. | 2026-11-22 | `looks_like_block_text` rejects access and browser-check pages (EN/ES/DE) and `min_chars` was raised to 800; integration-tested with the real page text |
 | G-001 | Supabase `.env` (project ref, pooler URLs, password, JWT secret) was invalid. | 2026-11-22 | Fixed: session pooler `aws-0-eu-west-1`, migrations `0001`–`0007` applied (14 tables, all with RLS), `/health` reports `db: ok` |
 | G-072 | Supabase Storage had only been tested with a fake S3 client. | 2026-11-22 | Verified live: CV upload, parse and account deletion against the private `cv-documents` bucket; no leftover objects |
 | G-020 | The extension ID wasn't stable. | 2026-11-22 | Phase 10: fixed manifest `key`, ID `jlibbdlndcpddiihjdmeffmgoplcgmad` |

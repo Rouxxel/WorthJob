@@ -19,6 +19,7 @@ preference data never are (plan §4.5 data minimization).
 """
 
 # Native imports
+import re
 from dataclasses import dataclass
 from typing import Optional, Protocol
 from urllib.parse import urlsplit
@@ -58,6 +59,9 @@ class ResearchProvider(Protocol):
     ) -> list[SearchResult]:
         """Run a web search and return results."""
 
+    async def extract(self, url: str) -> Optional[str]:
+        """Readable text of one public page fetched by the provider, or None."""
+
 
 class TavilyProvider:
     """
@@ -81,6 +85,7 @@ class TavilyProvider:
     ):
         self._api_key = api_key
         self._url = f"{base_url.rstrip('/')}/search"
+        self._extract_url = f"{base_url.rstrip('/')}/extract"
         self._timeout = timeout_seconds
         self._transport = transport
 
@@ -97,29 +102,7 @@ class TavilyProvider:
         }
         if include_domains:
             body["include_domains"] = include_domains[:5]
-        try:
-            async with httpx.AsyncClient(
-                transport=self._transport, timeout=self._timeout, trust_env=False
-            ) as client:
-                response = await client.post(
-                    self._url, json=body, headers={"Authorization": f"Bearer {self._api_key}"}
-                )
-        except httpx.TimeoutException:
-            raise ProviderError("PROVIDER_TIMEOUT", self.name, "timeout") from None
-        except httpx.HTTPError as exc:
-            raise ProviderError("PROVIDER_UNAVAILABLE", self.name, type(exc).__name__) from None
-        if response.status_code in (401, 403):
-            raise ProviderError("PROVIDER_AUTH", self.name, f"http_{response.status_code}")
-        if response.status_code in (429, 432, 433):
-            raise ProviderError(
-                "PROVIDER_QUOTA_EXCEEDED", self.name, f"http_{response.status_code}"
-            )
-        if response.status_code != 200:
-            raise ProviderError("PROVIDER_UNAVAILABLE", self.name, f"http_{response.status_code}")
-        try:
-            items = response.json().get("results", [])
-        except ValueError:
-            raise ProviderError("PROVIDER_UNAVAILABLE", self.name, "invalid_json") from None
+        items = (await self._post(self._url, body)).get("results", [])
         results = []
         for item in items:
             url = str(item.get("url") or "")
@@ -136,11 +119,70 @@ class TavilyProvider:
             )
         return results
 
+    async def _post(self, url: str, body: dict) -> dict:
+        """POST to Tavily and map transport/HTTP errors to ProviderError."""
+        try:
+            async with httpx.AsyncClient(
+                transport=self._transport, timeout=self._timeout, trust_env=False
+            ) as client:
+                response = await client.post(
+                    url, json=body, headers={"Authorization": f"Bearer {self._api_key}"}
+                )
+        except httpx.TimeoutException:
+            raise ProviderError("PROVIDER_TIMEOUT", self.name, "timeout") from None
+        except httpx.HTTPError as exc:
+            raise ProviderError("PROVIDER_UNAVAILABLE", self.name, type(exc).__name__) from None
+        if response.status_code in (401, 403):
+            raise ProviderError("PROVIDER_AUTH", self.name, f"http_{response.status_code}")
+        if response.status_code in (429, 432, 433):
+            raise ProviderError(
+                "PROVIDER_QUOTA_EXCEEDED", self.name, f"http_{response.status_code}"
+            )
+        if response.status_code != 200:
+            raise ProviderError("PROVIDER_UNAVAILABLE", self.name, f"http_{response.status_code}")
+        try:
+            return response.json()
+        except ValueError:
+            raise ProviderError("PROVIDER_UNAVAILABLE", self.name, "invalid_json") from None
+
+    async def extract(self, url: str) -> Optional[str]:
+        """
+        Fetch one public page through Tavily Extract (retrieval fallback, plan G-120).
+
+        Returns:
+            str | None: Plain text (Markdown images and link targets removed), or None.
+        """
+        data = await self._post(self._extract_url, {"urls": [url], "extract_depth": "basic"})
+        for item in data.get("results", []):
+            raw = str(item.get("raw_content") or "")
+            if raw:
+                return markdown_to_text(raw)[:_EXTRACT_MAX]
+        return None
+
+
+_MD_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_MD_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+_MD_HEADING = re.compile(r"^\s{0,3}#{1,6}\s*", re.M)
+_MD_EMPHASIS = re.compile(r"(\*\*|__)(.+?)\1")
+_EXTRACT_MAX = 200_000
+
+
+def markdown_to_text(markdown: str) -> str:
+    """Strip Markdown images, link targets, headings and bold markers (keeps the visible text)."""
+    text = _MD_IMAGE.sub("", markdown)
+    text = _MD_LINK.sub(r"\1", text)
+    text = _MD_HEADING.sub("", text)
+    return _MD_EMPHASIS.sub(r"\2", text)
+
 
 class FakeResearchProvider:
     """Deterministic offline research: one official-site and one independent result per query."""
 
     name = "fake"
+
+    async def extract(self, url: str) -> Optional[str]:  # pylint: disable=unused-argument
+        """Offline: no remote extraction."""
+        return None
 
     def __init__(self):
         self.queries: list[str] = []

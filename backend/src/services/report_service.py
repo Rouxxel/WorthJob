@@ -70,6 +70,11 @@ def _disclosures(investigation: InvestigationOrm, extracted: dict[str, Any]) -> 
         notes.append(
             "Job details come from the description you pasted; the page itself was not read."
         )
+    elif source == "extract":
+        notes.append(
+            "This site blocks direct reading, so the advertisement text was retrieved through the "
+            "research provider (Tavily Extract). Check important details on the original page."
+        )
     elif source == "fetched":
         warnings = extracted.get("warnings") or []
         if "no_structured_job_data" in warnings:

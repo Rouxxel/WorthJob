@@ -68,3 +68,14 @@ async def test_tavily_search_returns_results():
     assert results
     assert all(r.url.startswith("https://") for r in results)
     assert any("python.org" in r.url for r in results)
+
+
+async def test_tavily_extract_reads_a_board_that_blocks_direct_fetching():
+    """Live finding (G-120): StepStone times out for direct fetching, Tavily Extract reads it."""
+    _require("tavily")
+    text = await factory.get_research_provider().extract(
+        "https://www.stepstone.de/stellenangebote--Software-Developer-Zeuthen-Deutsches-Elektronen-Synchrotron-DESY--14756712-inline.html"
+    )
+    if text is None:
+        pytest.skip("advertisement no longer available")
+    assert "DESY" in text and "](" not in text

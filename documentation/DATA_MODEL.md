@@ -135,6 +135,7 @@ Shapes are validated by Pydantic before storage and specified in the phase that 
 | `0003` investigation_extracted_job | `migrations/0003_investigation_extracted_job.up.sql` / `.down.sql` | `investigations.extracted_job` (Phase 3) |
 | `0004` investigation_analysis | `migrations/0004_investigation_analysis.up.sql` / `.down.sql` | `investigations.analysis` (Phase 4) |
 | `0005` cv_parse_error | `migrations/0005_cv_parse_error.up.sql` / `.down.sql` | `cv_documents.parse_error` (Phase 6) |
+| `0008` retrieval_method_extract | `migrations/0008_retrieval_method_extract.up.sql` / `.down.sql` | `jobs.retrieval_method` allows `extract` (Tavily Extract fallback, Phase 10) |
 | `0007` investigation_feedback | `migrations/0007_investigation_feedback.up.sql` / `.down.sql` | `investigation_feedback` table with RLS (Phase 9) |
 | `0006` fit_alignment_details | `migrations/0006_fit_alignment_details.up.sql` / `.down.sql` | `fit_assessments.requirements`, `alignment_assessments.status` (+ `ck_alignment_assessments_status`), `alignment_assessments.dimensions` (Phase 7) |
 

@@ -227,5 +227,18 @@
         "deleted_report_days": 7,
         "log_days": 14,
         "purge_interval_hours": 6
+    },
+    "retrieval": {
+        "extract_fallback": {
+            "enabled": true,
+            "outcomes": [
+                "blocked",
+                "unreachable",
+                "too_little_text"
+            ],
+            "denied_domains": [],
+            "min_chars": 800,
+            "attempts": 2
+        }
     }
 }

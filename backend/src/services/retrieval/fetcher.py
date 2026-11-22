@@ -82,6 +82,33 @@ def _content_type(response: httpx.Response) -> str:
     return response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
 
 
+# Plain-text access/browser-check pages (as returned by remote extractors), several languages.
+# Checked only on the first 1,500 characters of extracted text, where an ad would have its title.
+BLOCK_TEXT_MARKERS = (
+    "no podemos identificar tu navegador",
+    "we can't identify your browser",
+    "we can not identify your browser",
+    "please enable javascript",
+    "please enable cookies",
+    "enable javascript and cookies",
+    "bitte aktivieren sie javascript",
+    "access denied",
+    "zugriff verweigert",
+    "acceso denegado",
+    "sign in to view",
+    "join to see this job",
+    "unusual traffic",
+    "verify you are human",
+    "are you a robot",
+)
+
+
+def looks_like_block_text(text: str) -> bool:
+    """Heuristic for access-denied or browser-check pages in extracted plain text."""
+    head = text[:1500].lower()
+    return any(marker in head for marker in BLOCK_TEXT_MARKERS)
+
+
 def looks_like_challenge(text: str) -> bool:
     """Heuristic for bot challenges and access-denied pages (checked on the first 20 KB)."""
     head = text[:20000].lower()

@@ -31,9 +31,11 @@ Each stage records its status and progress in its own database session.
 
 # Native imports
 import asyncio
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Optional
+from urllib.parse import urlsplit
 
 # Other files imports
 from src.core_specs.configuration.config_loader import config_loader
@@ -70,7 +72,7 @@ from src.services.recommendation_service import (
 from src.services.job_extraction_service import ExtractedJob, extract_from_html, extract_from_text
 from src.services.providers import factory as providers
 from src.services.providers.errors import ProviderError
-from src.services.retrieval.fetcher import FetchResult, fetch_job_page
+from src.services.retrieval.fetcher import FetchResult, fetch_job_page, looks_like_block_text
 from src.utils.custom_logger import log_handler
 
 """VARIABLES-----------------------------------------------------------"""
@@ -197,6 +199,63 @@ async def _store_fetched_job(
         await session.commit()
 
 
+async def _extract_fallback(job: JobOrm, reason: str) -> Optional[ExtractedJob]:
+    """
+    Retrieval fallback for sites that block direct reading (GAPS G-120).
+
+    Asks the research provider (Tavily Extract) for the page text when the direct
+    fetch was ``blocked``, ``unreachable`` or gave too little text. The URL has
+    already passed the SSRF guard, and the provider fetches from its own servers.
+    Disabled per domain with ``retrieval.extract_fallback.denied_domains``.
+
+    Returns:
+        ExtractedJob | None: The extraction (``source="extract"``), or None to ask
+        the user for the description.
+    """
+    cfg = config_loader["retrieval"]["extract_fallback"]
+    host = (urlsplit(job.source_url).hostname or "").lower()
+    if not cfg["enabled"] or reason not in cfg["outcomes"]:
+        return None
+    if any(host == d or host.endswith("." + d) for d in cfg["denied_domains"]):
+        return None
+    research = providers.get_research_provider()
+    text = None
+    for attempt in range(cfg["attempts"]):
+        try:
+            text = await research.extract(job.source_url)
+        except ProviderError as exc:
+            log_handler.warning("Extract fallback failed (%s %s)", exc.provider, exc.code)
+            return None
+        if text:
+            break
+        if attempt + 1 < cfg["attempts"]:
+            await asyncio.sleep(1)
+    if not text or len(text) < cfg["min_chars"]:
+        return None
+    if looks_like_block_text(text):
+        log_handler.info("Extract fallback for %s returned an access/browser-check page", host)
+        return None
+    extracted = extract_from_text(text)
+    extracted.source = "extract"
+    if not extracted.has_enough_text:
+        return None
+    async with get_sessionmaker()() as session:
+        row = await session.get(JobOrm, job.id)
+        row.title = extracted.title
+        row.description_text = extracted.description_text
+        row.structured = {
+            "extracted": extracted.to_dict(),
+            "retrieved_via": research.name,
+            "extraction_version": EXTRACTION_VERSION,
+        }
+        row.retrieval_method = "extract"
+        row.content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        row.retrieved_at = datetime.now(UTC)
+        await session.commit()
+    log_handler.info("Retrieved %s through %s extract fallback (%s)", host, research.name, reason)
+    return extracted
+
+
 async def _fetch_and_extract(investigation: InvestigationOrm) -> ExtractedJob:
     """Stages ``fetching`` and ``extracting`` for a URL (no pasted description)."""
     async with get_sessionmaker()() as session:
@@ -223,12 +282,19 @@ async def _fetch_and_extract(investigation: InvestigationOrm) -> ExtractedJob:
         log_handler.info(
             "Retrieval for %s: %s (%s)", investigation.id, result.outcome, result.reason
         )
-        await _needs_manual_input(investigation.id, result.outcome)
+        fallback = await _extract_fallback(job, result.outcome)
+        if fallback is None:
+            await _needs_manual_input(investigation.id, result.outcome)
+        await _set(investigation.id, "extracting", 30)
+        return fallback
 
     await _set(investigation.id, "extracting", 30)
     extracted = extract_from_html(result.text)
     if not extracted.has_enough_text:
-        await _needs_manual_input(investigation.id, "too_little_text")
+        fallback = await _extract_fallback(job, "too_little_text")
+        if fallback is None:
+            await _needs_manual_input(investigation.id, "too_little_text")
+        return fallback
     await _store_fetched_job(job.id, result, extracted)
     return extracted
 

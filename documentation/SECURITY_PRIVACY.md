@@ -74,6 +74,17 @@ The API fetches URLs supplied by users, so it must never become a way to reach i
 - Prompts treat job content as untrusted (fenced and neutralized), and findings are validated in code (`AI_PROMPTS.md` §1).
 - Vendor terms: review Google's and Tavily's data-use and retention terms before inviting real users (gap G-030). Free tiers may use inputs to improve services.
 
+## 2c-bis. Retrieval fallback through Tavily Extract (Phase 10)
+
+When a job board blocks WorthJob's own fetcher (`blocked` or `unreachable`) or returns too little text, the **advertisement URL** is sent to Tavily Extract, which fetches the public page from Tavily's servers.
+
+- **What Tavily receives:** only the ad URL. No user data, CV or preferences, and no cookies or credentials, so there's no login bypass.
+- **When it's skipped:** the URL must first pass the SSRF format check. Pages flagged `forbidden_address` or `not_found` never go to Tavily.
+- **Rejected responses:** browser-check and access-denied pages (several languages) are discarded, and the user is asked to paste the description instead.
+- **Disclosure:** the report says the text came through the research provider.
+
+**Terms of service:** some boards (notably LinkedIn) prohibit automated access in their terms. Reading their pages through a third-party extractor is still automated access, so an owner decision is required before external users (gap G-123). To switch the fallback off for a board, add its domain to `retrieval.extract_fallback.denied_domains`, or set `enabled: false`.
+
 ## 2d. CV lifecycle (Phase 6)
 
 ```mermaid

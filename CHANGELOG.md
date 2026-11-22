@@ -12,6 +12,16 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 - `pip-audit`: no known vulnerabilities in `requirements.txt` (2026-11-22).
 - **Stable extension ID** via a fixed manifest `key`: `jlibbdlndcpddiihjdmeffmgoplcgmad` (`ALLOWED_ORIGINS` in `.env.example`).
 - Docs: `RUNBOOK.md`, `DEMO_SCRIPT.md`, `user/RECRUITMENT_DRAFT.md` (not posted).
+- **Tavily Extract retrieval fallback:** when a board blocks direct reading (blocked or unreachable) or the page has too little text, the ad URL is read through Tavily Extract.
+  - Access and browser-check pages are rejected, with one retry.
+  - Configured in `retrieval.extract_fallback` (enabled, outcomes, `denied_domains`, `min_chars`, attempts).
+  - Stored as `retrieval_method = extract` (migration `0008`), and the report discloses it.
+- Canonical job-board URLs: LinkedIn `/jobs/view/<id>/`; StepStone, InfoJobs, Indeed and Glassdoor drop their query strings.
+- Live provider tests (`tests/live/test_providers_live.py`) that load only the provider settings from `.env`.
+
+### Fixed (Phase 10)
+
+- Gemini rejected 4 of 5 response schemas (size constraints, and stripped `title` fields), so calls fell back to schema-less JSON and CV extraction failed. Found by the first live run.
 
 ## [0.10.0] - History, feedback, analytics and data deletion (Phase 9)
 

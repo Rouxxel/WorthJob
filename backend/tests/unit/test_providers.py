@@ -249,3 +249,31 @@ def test_inline_schema_keeps_fields_named_title_and_drops_size_constraints():
     text = str(schema)
     for key in ("maxLength", "maxItems", "pattern", "$ref", "$defs"):
         assert key not in text
+
+
+@respx.mock
+async def test_tavily_extract_returns_plain_text_and_maps_errors():
+    from src.services.providers.research_provider import TavilyProvider, markdown_to_text
+
+    provider = TavilyProvider("k", "https://api.tavily.com", 5)
+    route = respx.post("https://api.tavily.com/extract").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "results": [
+                    {"url": "u", "raw_content": "### Title\n[Acme](https://a) ![](x.png) **Bold**"}
+                ]
+            },
+        )
+    )
+    assert await provider.extract("https://jobs.example.com/1") == "Title\nAcme  Bold"
+    assert route.calls[0].request.headers["Authorization"] == "Bearer k"
+    respx.post("https://api.tavily.com/extract").mock(
+        return_value=httpx.Response(200, json={"results": [], "failed_results": [{"url": "u"}]})
+    )
+    assert await provider.extract("https://jobs.example.com/1") is None
+    respx.post("https://api.tavily.com/extract").mock(return_value=httpx.Response(432))
+    with pytest.raises(ProviderError) as error:
+        await provider.extract("https://jobs.example.com/1")
+    assert error.value.code == "PROVIDER_QUOTA_EXCEEDED"
+    assert markdown_to_text("plain") == "plain"

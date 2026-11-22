@@ -40,7 +40,7 @@ from src.resources.db.base import Base
 from src.resources.db.orm.mixins import IdMixin, TimestampMixin, check_in
 
 """VARIABLES-----------------------------------------------------------"""
-RETRIEVAL_METHODS = ("fetch", "manual", "apify")
+RETRIEVAL_METHODS = ("fetch", "manual", "apify", "extract")
 INVESTIGATION_STATUSES = (
     "queued",
     "fetching",
