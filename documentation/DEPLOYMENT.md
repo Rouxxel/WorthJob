@@ -42,11 +42,17 @@ Without Docker: `cd backend && python main.py` (and `alembic upgrade head` for m
 
 ## 4. Load the extension
 
-1. `chrome://extensions` → Developer mode → **Load unpacked** → `extension/` (or unzip `worthjob-extension-X.Y.Z.zip` from a release).
-2. Copy the extension ID into `ALLOWED_ORIGINS` and re-run the deploy script.
-3. Open the side panel → **Connection diagnostics** → **Check connection** should show "Connected · database ok".
+Chrome can't install a `.zip` directly: unzip it and load the folder.
 
-The ID of an unpacked extension depends on its folder path. A fixed `key` in `manifest.json` (to keep the ID stable) is added in Phase 10.
+1. Build the package: `cd extension && npm run package`. This creates `extension/dist/worthjob-extension-X.Y.Z.zip`; a release zip from GitHub works the same way.
+2. Unzip it into a folder that stays put, for example `release/extension/` (gitignored). Chrome loads the extension from that folder every time it starts, so don't delete or move it.
+3. Open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked**, and select the unzipped folder (the one that contains `manifest.json`).
+4. Check that the ID shown is **`jlibbdlndcpddiihjdmeffmgoplcgmad`**. It's fixed by the `key` in `manifest.json`, so it's the same on every machine and folder. `backend/.env` must contain `ALLOWED_ORIGINS=chrome-extension://jlibbdlndcpddiihjdmeffmgoplcgmad,http://localhost:8000`.
+5. Click the puzzle icon → pin **WorthJob**, then click it to open the side panel. **Connection diagnostics** → **Check connection** should show "Connected · database ok".
+
+**Updating to a new build:** unzip the new zip over the same folder, then click the reload icon on the WorthJob card in `chrome://extensions`. The ID stays the same.
+
+**Seeing errors:** on the WorthJob card in `chrome://extensions`, the **service worker** link opens the background console, and **Errors** lists runtime errors. On the side panel, report or onboarding pages, right-click → **Inspect**.
 
 ## 5. Deploying a release
 

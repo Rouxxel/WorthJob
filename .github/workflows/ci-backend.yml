@@ -170,6 +170,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build production image (context = repository root)
         run: docker build -f backend/DOCKERFILE -t worthjob-api:ci .
+      - name: Image smoke test (app imports with runtime dependencies only)
+        run: |
+          SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
+          docker run --rm --entrypoint python -e ENV_FILE=none -e APP_ENV=test -e LLM_PROVIDER=fake -e RESEARCH_PROVIDER=fake -e STORAGE_BACKEND=local -e REDIS_ENABLED=false -e "JWT_SECRET=$SECRET" worthjob-api:ci -c "import main"
       - name: Image contains no .env file (T12)
         run: |
           found="$(docker run --rm --entrypoint sh worthjob-api:ci -c 'find / -xdev -name ".env" -not -path "/proc/*" 2>/dev/null')"

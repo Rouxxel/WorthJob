@@ -46,3 +46,6 @@ node_modules/
 .DS_Store
 Thumbs.db
 .pytest_tmp/
+
+# Local release builds (extension zip + unpacked folder for Chrome)
+release/

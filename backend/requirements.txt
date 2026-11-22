@@ -15,5 +15,6 @@ redis==8.1.0
 pyjwt==2.15.1
 argon2-cffi==25.1.0
 pypdf==7.1.0
+httpx==0.28.1
 boto3==1.44.3
 python-multipart==0.0.33

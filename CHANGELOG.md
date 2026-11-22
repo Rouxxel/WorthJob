@@ -24,6 +24,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- **The production image couldn't start:** `httpx` (used by the fetcher, Gemini and Tavily) was only in `requirements-dev.txt`, so the container crashed with `ModuleNotFoundError`. CI only *built* the image. Moved to `requirements.txt`, and CI now runs an **image smoke test** (imports the app inside the built image). Found by the first `deploy_local` run.
 - Gemini rejected 4 of 5 response schemas (size constraints, and stripped `title` fields), so calls fell back to schema-less JSON and CV extraction failed. Found by the first live run.
 
 ## [0.10.0] - History, feedback, analytics and data deletion (Phase 9)

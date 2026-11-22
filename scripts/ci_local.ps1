@@ -73,6 +73,9 @@ try {
     if (-not $SkipDocker) {
         Step "Docker build (production image)"
         Run { docker build -q -f backend/DOCKERFILE -t worthjob-api:ci-local . | Out-Null }
+        Step "Docker image smoke test (app imports with runtime dependencies only)"
+        $smokeSecret = & $Py -c "import secrets; print(secrets.token_urlsafe(48))"
+        Run { docker run --rm --entrypoint python -e ENV_FILE=none -e APP_ENV=test -e LLM_PROVIDER=fake -e RESEARCH_PROVIDER=fake -e STORAGE_BACKEND=local -e REDIS_ENABLED=false -e "JWT_SECRET=$smokeSecret" worthjob-api:ci-local -c "import main" }
         $found = docker run --rm --entrypoint sh worthjob-api:ci-local -c 'find / -xdev -name ".env" -not -path "/proc/*" 2>/dev/null'
         if ($found) { throw "Found .env in image: $found" }
     }
