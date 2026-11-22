@@ -83,7 +83,12 @@ When a job board blocks WorthJob's own fetcher (`blocked` or `unreachable`) or r
 - **Rejected responses:** browser-check and access-denied pages (several languages) are discarded, and the user is asked to paste the description instead.
 - **Disclosure:** the report says the text came through the research provider.
 
-**Terms of service:** some boards (notably LinkedIn) prohibit automated access in their terms. Reading their pages through a third-party extractor is still automated access, so an owner decision is required before external users (gap G-123). To switch the fallback off for a board, add its domain to `retrieval.extract_fallback.denied_domains`, or set `enabled: false`.
+**Terms-of-service decision (2026-11-22): no automated access to LinkedIn.**
+
+- **Why:** LinkedIn's User Agreement prohibits scraping and other automated access to its pages, and reading them through a third-party extractor is still automated access.
+- **What it means:** `retrieval.manual_only_domains` = `["linkedin.com"]`. For these domains WorthJob never fetches the page, either directly or through Tavily. The status is `needs_manual_input` / `RETRIEVAL_MANUAL_ONLY`, and the user pastes the description. Integration-tested: there are zero fetch and zero extract calls.
+- **Other boards:** they're read directly, then through the extract fallback, until their terms are reviewed (gap G-129). Add a domain to `manual_only_domains` to stop all automated access to it, or to `retrieval.extract_fallback.denied_domains` to keep direct fetching but skip the third-party extractor.
+- **Research isn't affected:** Tavily web search for employer research is separate. Its search results can include LinkedIn company pages, which come from Tavily's search index, not from WorthJob fetching LinkedIn.
 
 ## 2d. CV lifecycle (Phase 6)
 

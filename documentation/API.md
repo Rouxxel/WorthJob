@@ -279,6 +279,7 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 | `AUTH_EMAIL_TAKEN` | 409 | Email already registered |
 | `REPORT_NOT_READY` | 409 | Investigation not completed yet |
 | `MANUAL_INPUT_NOT_EXPECTED` | 409 | The investigation isn't waiting for a pasted description |
+| `RETRIEVAL_MANUAL_ONLY` | – (status) | The site's terms don't allow automated access (`retrieval.manual_only_domains`, for example LinkedIn): paste the description |
 | `CV_INVALID_TYPE` | 400 | Not a PDF (name, content type or magic bytes) |
 | `CV_TOO_LARGE` / `CV_TOO_MANY_PAGES` | 400 | Over the size or page limit |
 | `CV_EMPTY` / `CV_ENCRYPTED` / `CV_UNREADABLE` | 400 | Empty, password-protected or corrupt PDF |

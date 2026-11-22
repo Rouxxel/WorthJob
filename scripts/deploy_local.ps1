@@ -2,7 +2,7 @@
 # Supabase project configured in backend\.env, apply migrations, optionally seed, check health.
 # Usage: scripts\deploy_local.ps1 [-Seed] [-NoMigrate]
 # Secret values from backend\.env are never printed.
-param([switch]$Seed, [switch]$NoMigrate)
+param([switch]$Seed, [switch]$NoMigrate, [switch]$Yes)
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -25,8 +25,21 @@ Write-Host "==> Building and starting the API container"
 Run { docker @Compose up -d --build api }
 
 if (-not $NoMigrate) {
-    Write-Host "==> Applying migrations to Supabase (alembic upgrade head)"
-    Run { docker @Compose exec -T api alembic upgrade head }
+    # The migration guard prints the plan (target host, current -> head, pending revisions)
+    # and refuses remote changes until confirmed; -Yes skips the question.
+    Write-Host "==> Migration plan"
+    $plan = (docker @Compose exec -T api alembic upgrade head 2>&1 | Out-String)
+    $plan -split "`n" | Where-Object { $_ -match '^\[migrations\]|Refusing' } | ForEach-Object { Write-Host $_ }
+    $match = [regex]::Match($plan, 'WORTHJOB_MIGRATE_TARGET=([^\s,]+)')
+    if ($match.Success) {
+        $target = $match.Groups[1].Value
+        $answer = if ($Yes) { 'y' } else { Read-Host "Apply the pending migrations to $target? [y/N]" }
+        if ($answer -match '^[yY]$') {
+            Run { docker @Compose exec -T -e "WORTHJOB_MIGRATE_TARGET=$target" api alembic upgrade head }
+        } else {
+            Write-Host "==> Migrations skipped; the API may fail until the schema is up to date."
+        }
+    }
 }
 
 if ($Seed) {

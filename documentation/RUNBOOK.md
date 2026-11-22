@@ -50,6 +50,26 @@ Reply within one month (GDPR art. 12).
 - **Restore:** `pg_restore -d <target> --clean --if-exists ~/worthjob-backups/<file>.dump`, then upload the bucket objects, then run `alembic upgrade head`.
 - **Retention:** dumps contain personal data. Keep them encrypted and delete them after 30 days.
 
+## 5b. Migration guard (changes to Supabase)
+
+Every Alembic run goes through `migrations/alembic/env.py`, which protects any **non-local** database (anything other than `localhost`, `127.0.0.1` or the Docker test hosts):
+
+| Command | Behaviour |
+|---|---|
+| `alembic current`, `check`, `history`, `heads` | Allowed (read-only) |
+| `alembic upgrade head` with nothing pending | Prints the plan, then does nothing |
+| `alembic upgrade …` with pending revisions | Prints the **plan** (target host, current → head, pending revisions), then **refuses** unless `WORTHJOB_MIGRATE_TARGET=<that host>` is set |
+| `alembic downgrade …` | Refused unless both `WORTHJOB_MIGRATE_TARGET=<host>` **and** `WORTHJOB_ALLOW_REMOTE_DOWNGRADE=1` are set (downgrades drop data; restore from a backup instead) |
+
+**Normal flow:**
+1. Run `scripts/deploy_local` (`.ps1` or `.sh`). It shows the plan and asks `Apply the pending migrations to <host>? [y/N]`.
+2. Answer `y` to apply; `--yes` / `-Yes` skips the question for scripted upgrades.
+3. Take a backup first (§5) when the plan includes anything other than additive changes.
+
+**Manual alternative:** apply the exported `migrations/NNNN_*.up.sql` files in the Supabase SQL editor, in order. Every migration's SQL is committed and reviewed.
+
+Tests and CI only ever migrate the local throwaway database, so the guard never blocks them.
+
 ## 6. Rollback
 
 `scripts/deploy_local --version <previous tag>` deploys the previous release image. Migrations are backward compatible within a minor version. When downgrading across a migration, run `alembic downgrade <rev>` first (each revision has a tested downgrade).

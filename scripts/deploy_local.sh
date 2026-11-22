@@ -1,17 +1,20 @@
 #!/bin/bash
 # Local deployment (CD target, ADR-012): build and start the API in Docker, connected to the
 # Supabase project configured in backend/.env, apply migrations, optionally seed, check health.
-# Usage: scripts/deploy_local.sh [--seed] [--no-migrate]
+# Usage: scripts/deploy_local.sh [--seed] [--no-migrate] [--yes]
+# Migrations: the plan (target host, current -> head, pending revisions) is shown and you're
+# asked before anything is applied; --yes skips the question (for scripted upgrades).
 # Secret values from backend/.env are never printed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-SEED=0; MIGRATE=1
+SEED=0; MIGRATE=1; YES=0
 for arg in "$@"; do
   case "$arg" in
     --seed) SEED=1 ;;
     --no-migrate) MIGRATE=0 ;;
+    --yes) YES=1 ;;
     *) echo "Unknown option: $arg"; exit 2 ;;
   esac
 done
@@ -31,8 +34,19 @@ echo "==> Building and starting the API container"
 "${COMPOSE[@]}" up -d --build api
 
 if [ "$MIGRATE" -eq 1 ]; then
-  echo "==> Applying migrations to Supabase (alembic upgrade head)"
-  "${COMPOSE[@]}" exec -T api alembic upgrade head
+  echo "==> Migration plan"
+  plan="$("${COMPOSE[@]}" exec -T api alembic upgrade head 2>&1 || true)"
+  echo "$plan" | grep -E '^\[migrations\]|Refusing' || echo "$plan" | tail -5
+  host="$(echo "$plan" | grep -oE 'WORTHJOB_MIGRATE_TARGET=[^ ,]+' | head -1 | cut -d= -f2 || true)"
+  if [ -n "$host" ]; then
+    answer="n"
+    if [ "$YES" -eq 1 ]; then answer="y"; else read -r -p "Apply the pending migrations to $host? [y/N] " answer; fi
+    if [[ "$answer" =~ ^[yY]$ ]]; then
+      "${COMPOSE[@]}" exec -T -e WORTHJOB_MIGRATE_TARGET="$host" api alembic upgrade head
+    else
+      echo "==> Migrations skipped; the API may fail until the schema is up to date."
+    fi
+  fi
 fi
 
 if [ "$SEED" -eq 1 ]; then

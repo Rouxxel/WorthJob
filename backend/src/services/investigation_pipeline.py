@@ -98,6 +98,11 @@ LATER_STAGES: tuple[tuple[str, int], ...] = (
 STAGES: tuple[tuple[str, int], ...] = (("fetching", 10), ("extracting", 30), *LATER_STAGES)
 
 MANUAL_INPUT_REASONS = {
+    "manual_only": (
+        "RETRIEVAL_MANUAL_ONLY",
+        "This site's terms don't allow automatic reading of its job pages, so WorthJob doesn't "
+        "access it. Open the ad, copy its description and paste it here to continue.",
+    ),
     "blocked": (
         "RETRIEVAL_BLOCKED",
         "This site doesn't allow automatic reading (sign-in wall or bot protection). "
@@ -199,6 +204,21 @@ async def _store_fetched_job(
         await session.commit()
 
 
+def _is_manual_only(url: str) -> bool:
+    """
+    Domains whose terms prohibit automated access (``retrieval.manual_only_domains``).
+
+    For these, WorthJob never fetches the page (neither directly nor through a
+    research provider); the user pastes the description instead. Decision record:
+    SECURITY_PRIVACY.md section 2c-bis (LinkedIn, 2026-11-22).
+    """
+    host = (urlsplit(url).hostname or "").lower()
+    return any(
+        host == d or host.endswith("." + d)
+        for d in config_loader["retrieval"]["manual_only_domains"]
+    )
+
+
 async def _extract_fallback(job: JobOrm, reason: str) -> Optional[ExtractedJob]:
     """
     Retrieval fallback for sites that block direct reading (GAPS G-120).
@@ -264,6 +284,11 @@ async def _fetch_and_extract(investigation: InvestigationOrm) -> ExtractedJob:
         await _set(investigation.id, "extracting", 30)
         return ExtractedJob(**job.structured["extracted"])
 
+    if _is_manual_only(job.source_url):
+        log_handler.info(
+            "Investigation %s: manual-only domain, no automated access", investigation.id
+        )
+        await _needs_manual_input(investigation.id, "manual_only")
     result = await fetch_job_page(job.source_url)
     if result.outcome == "forbidden_address":
         await _set(

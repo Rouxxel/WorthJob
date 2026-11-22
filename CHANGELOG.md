@@ -19,6 +19,9 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 - Canonical job-board URLs: LinkedIn `/jobs/view/<id>/`; StepStone, InfoJobs, Indeed and Glassdoor drop their query strings.
 - Live provider tests (`tests/live/test_providers_live.py`) that load only the provider settings from `.env`.
 
+- **No automated access to LinkedIn** (ToS decision): `retrieval.manual_only_domains = ["linkedin.com"]`. These pages are never fetched or extracted; the status is `RETRIEVAL_MANUAL_ONLY` and the user pastes the description.
+- **Migration guard:** Alembic refuses to change a non-local database without `WORTHJOB_MIGRATE_TARGET=<host>`, and refuses downgrades there without `WORTHJOB_ALLOW_REMOTE_DOWNGRADE=1`. It always prints the plan (host, current → head, pending revisions) first. `scripts/deploy_local` shows the plan and asks before applying (`--yes` / `-Yes` to skip).
+
 ### Fixed (Phase 10)
 
 - Gemini rejected 4 of 5 response schemas (size constraints, and stripped `title` fields), so calls fell back to schema-less JSON and CV extraction failed. Found by the first live run.

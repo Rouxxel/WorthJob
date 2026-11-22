@@ -239,6 +239,9 @@
             "denied_domains": [],
             "min_chars": 800,
             "attempts": 2
-        }
+        },
+        "manual_only_domains": [
+            "linkedin.com"
+        ]
     }
 }

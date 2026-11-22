@@ -54,10 +54,14 @@ async def test_blocked_site_is_read_through_extract(
     fake_fetch.respond(outcome[0], reason=outcome[1])
     headers = await signed_in(api)
     investigation_id, status = await analyze(
-        api, headers, "https://www.linkedin.com/jobs/view/4487841532/"
+        api,
+        headers,
+        "https://www.stepstone.de/stellenangebote--Software-Developer-Zeuthen-DESY--14756712-inline.html",
     )
     assert status["status"] == "completed"
-    assert Extracting.calls == ["https://www.linkedin.com/jobs/view/4487841532/"]
+    assert Extracting.calls == [
+        "https://www.stepstone.de/stellenangebote--Software-Developer-Zeuthen-DESY--14756712-inline.html"
+    ]
     report = (await api.get(f"/reports/{investigation_id}", headers=headers)).json()
     assert report["job"]["title"] == "Trainee Cloud & Data (m/w/d)"
     assert any("Tavily Extract" in d for d in report["disclosures"])
@@ -76,11 +80,13 @@ async def test_denied_domain_and_not_found_skip_extract(api, fake_fetch, monkeyp
     Extracting.calls = []
     monkeypatch.setattr(factory, "get_research_provider", Extracting)
     monkeypatch.setitem(
-        config_loader["retrieval"]["extract_fallback"], "denied_domains", ["linkedin.com"]
+        config_loader["retrieval"]["extract_fallback"], "denied_domains", ["stepstone.de"]
     )
     headers = await signed_in(api)
     fake_fetch.respond("blocked", reason="http_429")
-    _, status = await analyze(api, headers, "https://de.linkedin.com/jobs/view/1234567/")
+    _, status = await analyze(
+        api, headers, "https://www.stepstone.de/stellenangebote--x--1234567-inline.html"
+    )
     assert (status["status"], status["error_code"]) == ("needs_manual_input", "RETRIEVAL_BLOCKED")
     fake_fetch.respond("not_found", reason="http_404")
     _, status = await analyze(api, headers, "https://jobs.example.com/gone")
@@ -143,5 +149,33 @@ async def test_extract_is_retried_once_when_empty(api, fake_fetch, monkeypatch):
     monkeypatch.setattr(factory, "get_research_provider", Flaky)
     fake_fetch.respond("blocked", reason="http_429")
     headers = await signed_in(api)
-    _, status = await analyze(api, headers, "https://www.linkedin.com/jobs/view/4487841532/")
+    _, status = await analyze(
+        api,
+        headers,
+        "https://www.stepstone.de/stellenangebote--Software-Developer-Zeuthen-DESY--14756712-inline.html",
+    )
     assert status["status"] == "completed" and Flaky.calls == 2
+
+
+async def test_linkedin_is_never_accessed_automatically(api, fake_fetch, monkeypatch):
+    """ToS decision (2026-11-22): LinkedIn pages are neither fetched nor extracted; the user pastes."""
+    Extracting.calls = []
+    monkeypatch.setattr(factory, "get_research_provider", Extracting)
+    headers = await signed_in(api)
+    investigation_id, status = await analyze(
+        api, headers, "https://de.linkedin.com/jobs/view/software-engineer-4487841532/"
+    )
+    assert (status["status"], status["error_code"]) == (
+        "needs_manual_input",
+        "RETRIEVAL_MANUAL_ONLY",
+    )
+    assert "terms don't allow automatic reading" in status["error_message_public"]
+    assert fake_fetch.calls == [] and Extracting.calls == []
+    resumed = await api.post(
+        f"/jobs/{investigation_id}/manual-input", json={"job_description": AD}, headers=headers
+    )
+    assert resumed.status_code == 202
+    await get_runner().wait_idle()
+    assert (await api.get(f"/jobs/{investigation_id}/status", headers=headers)).json()[
+        "status"
+    ] == "completed"
