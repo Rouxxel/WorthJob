@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "WorthJob",
   "version": "0.10.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApXAjVcAIFUy4nkxx6+i+mIr8PpDpDBHssBqCUYbR1DrmhW7YFNp8katTTzTl2NGVASdvtozwKNUbPc1YMgTrrzEtCfTXlXrWp5n5tqXziuoDOxdRR1fx57GJ9w4CDopSoT0/Swq469t9z6Bv9jhz39hbadHrmVMXe0R+DZr1rFuC6oSVIqD+B/iUap/qs/xiL0UpFVvUZ9eK+cPwDwyLRtKvuFLde9Gi5EW53/ER5Dxm090KxDEfQapSk3OBjEaiqfmr4AJqTx0rX6EgJo7JQCAXqGHLC4yr/TeeWQvkqgx6hskqTf9H52WXXaMIvrrvn5ME+1iUUY5RPj3e4HgQUwIDAQAB",
   "description": "Know if a job is worth your time.",
   "icons": {
     "16": "assets/icon-16.png",
@@ -9,8 +10,13 @@
     "48": "assets/icon-48.png",
     "128": "assets/icon-128.png"
   },
-  "permissions": ["storage", "sidePanel"],
-  "host_permissions": ["http://localhost:8000/*"],
+  "permissions": [
+    "storage",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "http://localhost:8000/*"
+  ],
   "action": {
     "default_title": "WorthJob",
     "default_icon": {

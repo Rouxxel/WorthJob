@@ -4,6 +4,15 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added (Phase 10, in progress)
+
+- Authorization matrix over every route (no token, invalid token, other user, owner, admin); a new route fails the test until it's classified.
+- Failure-mode suite: Gemini timeout, quota, invalid JSON and auth; Tavily down; storage down; job page 403; pipeline crash; malformed input. Each ends in a clear message with no leaked internals.
+- Full-flow log audit (with fuzzed PDFs), plus rate-limit checks on analyze and client events.
+- `pip-audit`: no known vulnerabilities in `requirements.txt` (2026-11-22).
+- **Stable extension ID** via a fixed manifest `key`: `jlibbdlndcpddiihjdmeffmgoplcgmad` (`ALLOWED_ORIGINS` in `.env.example`).
+- Docs: `RUNBOOK.md`, `DEMO_SCRIPT.md`, `user/RECRUITMENT_DRAFT.md` (not posted).
+
 ## [0.10.0] - History, feedback, analytics and data deletion (Phase 9)
 
 ### Added

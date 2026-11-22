@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
 **Version:** 1.12 (Phase 9 done; 1.11 Phase 8 done; 1.10 Phase 7 done; 1.9 Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–9 done; Phase 10 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
+**Status:** In progress. Phases 0–9 done; Phase 10 in progress (engineering hardening done; launch items wait on the owner, see GAPS G-110–G-115). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -1455,6 +1455,21 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ---
 
 ## Phase 10 — Hardening, Local Deployment and Launch
+
+> **Status: In progress (2026-11-22).**
+>
+> **Done:**
+> - Authorization matrix, failure-mode suite, log audit with fuzzed PDFs, and rate-limit checks.
+> - `pip-audit` clean.
+> - Stable extension ID.
+> - RUNBOOK, DEMO_SCRIPT and the recruitment draft.
+>
+> **Open and owner-gated (GAPS G-110–G-115):**
+> - Supabase deployment, the live-provider runs on 20+ real ads, and the latency measurement.
+> - The backup/restore drill and the Supabase exposure check.
+> - The `v1.0.0` release and local user testing.
+>
+> Phase 10 will be marked Done only after these.
 
 **Goal:** A secure, deployed, tested MVP that real users can try, plus the demo.
 **PRD:** §17, §19, §21 (all), §22 (17–24 h), §23, §9.7 + RED_LINKS (validation and recruitment).

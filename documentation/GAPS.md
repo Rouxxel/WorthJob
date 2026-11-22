@@ -4,7 +4,7 @@ A living list of gaps found during implementation: things that are missing, defe
 
 **Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
 
-Last updated: 2026-11-22 (end of Phase 9).
+Last updated: 2026-11-22 (Phase 10 in progress).
 
 ## Open
 
@@ -104,11 +104,21 @@ Last updated: 2026-11-22 (end of Phase 9).
 | G-103 | `report_shared` exists as an event, but there's no share or copy-summary feature yet (P1). | Low | Dev | Phase 11 |
 | G-104 | Logs are rotated per process start; the 14-day retention isn't enforced automatically outside `pycache_n_logs_deleter.py`. | Low | Dev | Phase 10 |
 
+### Phase 10: owner-gated launch items (blocking v1.0.0)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-110 | Production-like local deployment against **Supabase** (database + private bucket) not yet performed: needs G-001 / G-072 fixed. | High | Owner | v1.0.0 |
+| G-111 | `pytest -m live` and **20+ real job ads** (threshold calibration, G-060 / G-090) need rotated Gemini and Tavily keys (G-004 / G-050). | High | Owner + Dev | v1.0.0 |
+| G-112 | **Backup/restore drill** (`pg_dump` of `worthjob` + bucket download, restore into the test container) and the **Supabase exposure check** (anonymous `/rest/v1/users` must fail) need project access. | High | Owner | v1.0.0 |
+| G-113 | **p50 < 60 s / p95 < 120 s** latency can only be measured with real providers. | Medium | Dev | With G-111 |
+| G-114 | **`v1.0.0` tag and release** through `release.yml`, then deployment of that exact artifact; GitHub Actions results are still unverified (G-002). | High | Owner | v1.0.0 |
+| G-115 | Local user testing with invited testers and feedback collection hasn't happened. | Medium | Owner | v1.0.0 |
+
 ### Extension
 
 | ID | Gap | Severity | Owner | Target |
 |---|---|---|---|---|
-| G-020 | **The extension ID isn't stable** (no fixed `key` in `manifest.json`), so the unpacked extension's origin changes per machine/folder and `ALLOWED_ORIGINS` has to be updated by hand. | Low | Dev | Phase 10 |
 | G-021 | **No automated browser tests** (Chrome APIs and real DOM). The extension's logic is unit-tested in Node with mocks, and the UI is covered by the manual QA checklist only. | Medium | Dev | Phase 10 (consider Playwright with the extension loaded) |
 | G-022 | Report history isn't shown in the side panel; only the latest investigation is reachable. | Low | Dev | Phase 9 |
 
@@ -128,4 +138,5 @@ Last updated: 2026-11-22 (end of Phase 9).
 | G-902 | `.env` would have been baked into Docker images (template `.dockerignore`). | 2026-11-22 | Phase 0: root `.dockerignore`, plus a CI check that the image has no `.env` |
 | G-903 | The template's test-file ignore patterns would have excluded the test suite from git. | 2026-11-22 | Phase 0 |
 | G-070 | Names weren't redacted from CV text sent to Gemini. | 2026-11-22 | Phase 7: `strip_leading_name` removes the leading name line, including hyphenated names (bug found by the fairness test). Remaining cases are in G-085 |
+| G-020 | The extension ID wasn't stable. | 2026-11-22 | Phase 10: fixed manifest `key`, ID `jlibbdlndcpddiihjdmeffmgoplcgmad` |
 | G-904 | `scripts/export_sql_migrations.ps1` pointed to a mangled path (an escape character instead of `\e`). | 2026-11-22 | Phase 6: fixed and verified; a repository-wide control-character scan found no other cases |
