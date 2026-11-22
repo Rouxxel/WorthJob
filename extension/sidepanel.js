@@ -83,6 +83,7 @@ const els = {
   recentCard: $('recentCard'),
   recentList: $('recentList'),
   backendUrl: $('backendUrl'),
+  diagnostics: $('diagnostics'),
   checkBtn: $('checkBtn'),
   checkStatus: $('checkStatus'),
 };
@@ -120,6 +121,7 @@ function render(user, message) {
   els.authView.hidden = signedIn;
   els.homeView.hidden = !signedIn;
   els.logoutBtn.hidden = !signedIn;
+  els.diagnostics.hidden = !user?.is_admin;
   if (signedIn) {
     els.userName.textContent = user.display_name || user.email.split('@')[0];
     els.userEmail.textContent = user.email;

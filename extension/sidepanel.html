@@ -112,7 +112,8 @@
       <p class="small"><a href="#" id="settingsLink">Settings</a></p>
     </div>
 
-    <details class="diagnostics">
+    <!-- Admins only (ADMIN_EMAILS); shown by sidepanel.js render() -->
+    <details class="diagnostics" id="diagnostics" hidden>
       <summary>Connection diagnostics</summary>
       <p class="muted small">Server: <span id="backendUrl">…</span></p>
       <button type="button" id="checkBtn" class="btn btn-secondary">Check connection</button>
