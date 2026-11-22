@@ -79,3 +79,51 @@ async def test_tavily_extract_reads_a_board_that_blocks_direct_fetching():
     if text is None:
         pytest.skip("advertisement no longer available")
     assert "DESY" in text and "](" not in text
+
+
+LONG_CV = "\n".join(
+    [
+        "Curriculum Vitae",
+        "Senior Software Engineer with 9 years of experience building distributed backend systems, data platforms and "
+        "developer tooling for e-commerce and logistics companies across Germany and Spain.",
+        "EXPERIENCE",
+        *[
+            f"{title} at {company}, {start} - {end}. "
+            + "Designed and operated event-driven microservices in Java, Kotlin and Python on Kubernetes and AWS; "
+            "led migrations from monoliths, introduced observability with Prometheus and Grafana, mentored engineers, "
+            "ran incident reviews, improved CI/CD pipelines with GitHub Actions and Terraform, and worked closely with "
+            "product managers on roadmap planning, architecture decisions, hiring and on-call rotations. "
+            * 3
+            for title, company, start, end in [
+                ("Senior Software Engineer", "Acme Logistics GmbH", "03/2021", "present"),
+                ("Software Engineer", "ShopCo S.L.", "01/2018", "02/2021"),
+                ("Junior Developer", "Example Data AG", "09/2015", "12/2017"),
+            ]
+        ],
+        "EDUCATION",
+        "MSc Computer Science, Technical University (2013 - 2015, thesis on stream processing); "
+        "BSc Computer Science, University of Somewhere (2010 - 2013).",
+        "SKILLS",
+        ", ".join(
+            "Java Kotlin Python Go TypeScript SQL PostgreSQL Kafka Spark Airflow Kubernetes Docker Terraform AWS GCP "
+            "Prometheus Grafana gRPC REST GraphQL Redis Elasticsearch React Linux Bash Git Scrum Kanban DDD TDD".split()
+        ),
+        "CERTIFICATIONS: AWS Certified Solutions Architect - Associate (2022); Certified Kubernetes Application Developer (2021).",
+        "LANGUAGES: German (native), English (C1), Spanish (B2).",
+        "PROJECTS: Open-source contributor to a Kafka connector; built a personal finance tracker in Go and React.",
+    ]
+)
+
+
+async def test_gemini_cv_extraction_handles_a_long_real_world_cv():
+    """Live finding: a real two-page CV failed validation twice (fields over the length limits)."""
+    _require("gemini")
+    llm = factory.get_llm_provider()
+    prompt = prompt_service.render(
+        "cv_extraction", redact_contact_details(LONG_CV), {"task": "candidate_profile"}
+    )
+    profile = await llm.generate_structured(prompt.versioned_id, prompt.text, CandidateProfile)
+    names = {s.name.lower() for s in profile.skills}
+    assert {"java", "python", "kubernetes"} <= names
+    assert len(profile.experience) >= 3
+    assert profile.years_of_experience is None or profile.years_of_experience >= 5

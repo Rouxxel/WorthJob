@@ -16,7 +16,10 @@ computed in ``src/engines`` (ADR-009).
 from typing import Literal, Optional
 
 # Third-party imports
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+# Other files imports
+from src.models.llm.clamped import ClampedModel
 
 RequirementState = Literal[
     "confirmed_by_cv", "confirmed_by_user", "partially_met", "not_mentioned", "explicitly_lacking"
@@ -58,7 +61,7 @@ LLM_DEALBREAKERS = Literal[
 ]
 
 
-class RequirementMapping(BaseModel):
+class RequirementMapping(ClampedModel):
     """How one job requirement relates to the candidate profile."""
 
     requirement: str = Field(..., max_length=300)
@@ -72,7 +75,7 @@ class RequirementMapping(BaseModel):
     note: Optional[str] = Field(default=None, max_length=300)
 
 
-class FitMapping(BaseModel):
+class FitMapping(ClampedModel):
     """Output of prompt ``fit_mapping``."""
 
     requirements: list[RequirementMapping] = Field(default_factory=list, max_length=40)
@@ -81,7 +84,7 @@ class FitMapping(BaseModel):
     explanation: Optional[str] = Field(default=None, max_length=800)
 
 
-class DimensionSignal(BaseModel):
+class DimensionSignal(ClampedModel):
     """One soft alignment dimension, judged only from the advertisement and evidence."""
 
     dimension: SoftDimension
@@ -90,7 +93,7 @@ class DimensionSignal(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list, max_length=5)
 
 
-class DealbreakerSignal(BaseModel):
+class DealbreakerSignal(ClampedModel):
     """A user dealbreaker that needs judgement (the rest are checked in code)."""
 
     id: LLM_DEALBREAKERS
@@ -99,7 +102,7 @@ class DealbreakerSignal(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list, max_length=5)
 
 
-class AlignmentSignals(BaseModel):
+class AlignmentSignals(ClampedModel):
     """Output of prompt ``alignment_signals``."""
 
     dimensions: list[DimensionSignal] = Field(default_factory=list, max_length=20)

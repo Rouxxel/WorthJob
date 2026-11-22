@@ -334,3 +334,49 @@ def test_get_storage_selects_backend(settings_env, tmp_path):
         SUPABASE_STORAGE_S3_SECRET_ACCESS_KEY="secret",
     )
     assert get_storage().name == "supabase"
+
+
+def test_llm_output_is_trimmed_not_rejected_but_still_strict():
+    """Live finding: a real CV produced fields longer than the limits, so the whole profile was rejected."""
+    long_summary = "Built pipelines. " * 80  # ~1,360 characters, limit 600
+    profile = CandidateProfile.model_validate(
+        {
+            "headline": "H" * 500,
+            "experience": [
+                {
+                    "title": "Engineer",
+                    "end": "present (current position)",
+                    "summary": long_summary,
+                    "skills": [f"s{i}" for i in range(40)],
+                }
+            ],
+            "skills": [{"name": f"Skill {i}"} for i in range(150)],
+            "education": [
+                {"institution": "Example University", "end_year": "2014 - 2018 (expected)"}
+            ],
+        }
+    )
+    assert len(profile.headline) == 200
+    assert len(profile.experience[0].summary) == 600
+    assert len(profile.experience[0].skills) == 20
+    assert profile.experience[0].end == "present (current pos"
+    assert len(profile.skills) == 100
+    assert len(profile.education[0].end_year) <= 10
+    with pytest.raises(ValidationError):
+        CandidateProfile.model_validate({"skills": [], "age": 30})
+    with pytest.raises(ValidationError):
+        CandidateProfile.model_validate({"education": [{"year": "2018"}]})
+
+
+def test_validation_error_logs_locations_only():
+    from src.services.providers.gemini_provider import _error_locations
+
+    try:
+        CandidateProfile.model_validate(
+            {"education": [{"year": "secret-cv-value-2018"}], "years_of_experience": -5}
+        )
+    except ValidationError as error:
+        text = _error_locations(error)
+    assert "education.0.year:extra_forbidden" in text and "years_of_experience" in text
+    assert "secret-cv-value" not in text
+    assert _error_locations(ValueError("x")) == "invalid JSON"

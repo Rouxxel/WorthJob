@@ -88,7 +88,11 @@ class GeminiProvider:
         try:
             return _parse(text, schema)
         except (ValueError, ValidationError) as first_error:
-            log_handler.warning("Gemini output invalid for %s; requesting a repair", prompt_id)
+            log_handler.warning(
+                "Gemini output invalid for %s (%s); requesting a repair",
+                prompt_id,
+                _error_locations(first_error),
+            )
             contents += [
                 {"role": "model", "parts": [{"text": text[:20000]}]},
                 {
@@ -100,7 +104,14 @@ class GeminiProvider:
             try:
                 return _parse(repaired, schema)
             except (ValueError, ValidationError) as second_error:
-                raise LLMOutputError(self.name, f"{prompt_id}: {_short(second_error)}") from None
+                log_handler.warning(
+                    "Gemini repair still invalid for %s (%s)",
+                    prompt_id,
+                    _error_locations(second_error),
+                )
+                raise LLMOutputError(
+                    self.name, f"{prompt_id}: {_error_locations(second_error)}"
+                ) from None
 
     async def _generate(
         self, contents: list[dict], json_schema: Optional[dict[str, Any]]
@@ -181,3 +192,19 @@ def _parse(text: str, schema: type[BaseModel]) -> BaseModel:
 
 def _short(error: Exception) -> str:
     return str(error).replace("\n", " ")[:300]
+
+
+def _error_locations(error: Exception) -> str:
+    """
+    Field paths and error types of a validation error, without any values.
+
+    Model output can contain CV text, so only locations such as
+    ``experience.0.end:string_type`` are logged, never ``input_value``.
+    """
+    if isinstance(error, ValidationError):
+        parts = [
+            f"{'.'.join(str(p) for p in e.get('loc', ())) or '<root>'}:{e.get('type')}"
+            for e in error.errors()[:8]
+        ]
+        return ", ".join(parts) + (" …" if error.error_count() > 8 else "")
+    return "invalid JSON"

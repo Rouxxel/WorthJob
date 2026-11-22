@@ -26,7 +26,10 @@ import re
 from typing import Any, Optional
 
 # Third-party imports
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+# Other files imports
+from src.models.llm.clamped import ClampedModel
 
 # Other files imports
 from src.core_specs.configuration.config_loader import config_loader
@@ -39,14 +42,14 @@ MAX_SENTENCES = 6
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 
 
-class NarrativeSentence(BaseModel):
+class NarrativeSentence(ClampedModel):
     """One sentence and the items it's based on."""
 
     text: str = Field(..., max_length=400)
     item_ids: list[str] = Field(default_factory=list, max_length=6)
 
 
-class Narrative(BaseModel):
+class Narrative(ClampedModel):
     """Output of prompt ``narrative``."""
 
     sentences: list[NarrativeSentence] = Field(default_factory=list, max_length=10)

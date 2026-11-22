@@ -22,12 +22,15 @@ fields for protected characteristics.
 from typing import Literal, Optional
 
 # Third-party imports
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+# Other files imports
+from src.models.llm.clamped import ClampedModel
 
 Tri = Literal["yes", "no", "unknown"]
 
 
-class Salary(BaseModel):
+class Salary(ClampedModel):
     """Advertised compensation; null when not stated."""
 
     minimum: Optional[float] = None
@@ -36,21 +39,21 @@ class Salary(BaseModel):
     period: Optional[Literal["annual", "monthly", "hourly", "daily", "unknown"]] = None
 
 
-class Requirement(BaseModel):
+class Requirement(ClampedModel):
     """One requirement from the advertisement."""
 
     text: str = Field(..., max_length=300)
     importance: Literal["must", "nice", "unknown"] = "unknown"
 
 
-class RiskHypothesis(BaseModel):
+class RiskHypothesis(ClampedModel):
     """A possible risk signal worth checking with independent research."""
 
     signal: str = Field(..., max_length=80, description="Short id, e.g. upfront_payment_request")
     statement: str = Field(..., max_length=300)
 
 
-class ResearchQuery(BaseModel):
+class ResearchQuery(ClampedModel):
     """A web search the research step should run."""
 
     purpose: Literal[
@@ -64,7 +67,7 @@ class ResearchQuery(BaseModel):
     query: str = Field(..., min_length=3, max_length=200)
 
 
-class JobNormalization(BaseModel):
+class JobNormalization(ClampedModel):
     """Normalized job advertisement (prompt ``job_normalization``)."""
 
     title: Optional[str] = Field(default=None, max_length=200)
@@ -85,7 +88,7 @@ class JobNormalization(BaseModel):
     research_queries: list[ResearchQuery] = Field(default_factory=list, max_length=8)
 
 
-class LlmFinding(BaseModel):
+class LlmFinding(ClampedModel):
     """A finding as produced by the model, before code-level validation (plan §4.3)."""
 
     category: Literal["scam", "ghost_job", "transparency", "fit", "alignment", "general"]
@@ -99,7 +102,7 @@ class LlmFinding(BaseModel):
     why_it_matters: Optional[str] = Field(default=None, max_length=300)
 
 
-class EvidenceAnalysis(BaseModel):
+class EvidenceAnalysis(ClampedModel):
     """Evidence-based analysis (prompt ``evidence_analysis``)."""
 
     company_identity_confirmed: Tri = "unknown"

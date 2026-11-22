@@ -25,7 +25,10 @@ added by the user); ``explicitly_lacking_skills`` are skills the user says they
 from typing import Any, Literal, Optional
 
 # Third-party imports
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
+
+# Other files imports
+from src.models.llm.clamped import ClampedModel
 
 PROTECTED_KEYS = frozenset(
     {
@@ -70,7 +73,7 @@ def find_protected_keys(value: Any, path: str = "") -> list[str]:
     return found
 
 
-class _Strict(BaseModel):
+class _Strict(ClampedModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
