@@ -35,7 +35,7 @@ from src.models.investigation_models import (
 from src.models.report_models import ReportResponse
 from sqlalchemy import select
 
-from src.resources.db.orm import EvidenceOrm, InvestigationOrm, UserOrm
+from src.resources.db.orm import EvidenceOrm, InvestigationOrm, RiskReportOrm, UserOrm
 from src.resources.db.repositories.investigation_repository import (
     InvestigationRepository,
     JobRepository,
@@ -204,4 +204,9 @@ async def get_report(
             .order_by(EvidenceOrm.position)
         )
     ).scalars()
-    return report_service.build_report(investigation, job, list(evidence))
+    risk = (
+        await session.execute(
+            select(RiskReportOrm).where(RiskReportOrm.investigation_id == investigation.id)
+        )
+    ).scalar_one_or_none()
+    return report_service.build_report(investigation, job, list(evidence), risk)

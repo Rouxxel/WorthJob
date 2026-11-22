@@ -69,7 +69,19 @@ Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tes
 
 Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests.
 
-Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 4: 303 backend tests at 97.2% combined coverage. Providers are tested with `respx` (no real API calls); integration tests use the fake providers and cover research and LLM outages and the data-minimization guarantee.
+Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 5: Trust Engine unit tests (one per signal and guardrail) and the **eval harness**.
+
+### Eval harness
+
+- Run `cd backend && pytest -m eval -s`. It prints per-fixture scores and the agreement, and runs in `ci-backend`, nightly (`eval.yml`) and in `scripts/ci_local`.
+- Fixtures live in `backend/tests/eval/trust_fixtures.json`: synthetic ads with `text`, `normalized`, optional `extracted` dates and `source`, `research` (`official`, `careers`, `coverage`), `analysis` (identity, vacancy), and `expected`.
+- **Labelling guide:**
+  - Each `expected` key lists the *acceptable* bands or labels (ranges, not single values) for scam, ghost and transparency (low < 35, medium 35–64, high ≥ 65), plus `labels`, `critical` and optionally `confidence`.
+  - Label from what a careful human would conclude from the ad and evidence alone, never from the current engine output.
+  - Keep every kind represented (legit, scam, ghost, sparse) and use only reserved domains (`*.example`) and invented companies.
+  - When a fixture disagrees, decide whether the engine or the label is wrong, and record threshold changes in `SCORING_METHODOLOGY.md`.
+
+Phase 4: 303 backend tests at 97.2% combined coverage. Providers are tested with `respx` (no real API calls); integration tests use the fake providers and cover research and LLM outages and the data-minimization guarantee.
 
 Integration tests replace page retrieval with `FakeFetch` (autouse `fake_fetch` fixture; `fake_fetch.respond(outcome, fixture)`), so they never touch the network. Job-page fixtures are synthetic: `backend/tests/fixtures/jobs/`. Autouse fixtures set the stub stage delay to 0 and give each test a fresh runner; tests call `await get_runner().wait_idle()` before asserting results.
 

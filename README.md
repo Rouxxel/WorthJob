@@ -4,7 +4,7 @@
 
 WorthJob is a personal AI career filter. It investigates job advertisements, checks employer credibility, evaluates your qualifications, and determines whether an opportunity fits your career goals and preferences. Every investigation answers three questions — *Can I trust it? Am I a good fit? Is it right for me?* — and gives one clear conclusion. See the [PRD](documentation/PRD.md).
 
-> **Status:** Phases 0–2 of the [implementation plan](documentation/IMPLEMENTATION_PLAN.md) are done: foundation, CI/CD, the database schema on Supabase, accounts, the end-to-end investigation flow, and **safe job retrieval** (SSRF-guarded fetching, JSON-LD/text extraction, pasted-description fallback). Investigations also run AI normalization (Gemini) and independent research (Tavily), with offline fakes, and store evidence with source links. The three scoring engines are **not implemented yet**, so scores and recommendations are placeholders.
+> **Status:** Phases 0–2 of the [implementation plan](documentation/IMPLEMENTATION_PLAN.md) are done: foundation, CI/CD, the database schema on Supabase, accounts, the end-to-end investigation flow, and **safe job retrieval** (SSRF-guarded fetching, JSON-LD/text extraction, pasted-description fallback). Investigations also run AI normalization (Gemini) and independent research (Tavily), with offline fakes, and store evidence with source links. The **Trust Engine** scores scam risk, ghost-job risk and employer transparency, and gives a Trust-only recommendation with evidence-backed warnings. Candidate Fit and Personal Alignment are **not implemented yet**.
 
 ## Architecture
 
@@ -64,6 +64,7 @@ Run every CI check locally: `scripts/ci_local.ps1` (Windows) or `scripts/ci_loca
 | [Extension](documentation/EXTENSION.md) | Pages, flows, storage keys, permissions |
 | [Known gaps](documentation/GAPS.md) | Open gaps, owners and targets |
 | [AI prompts](documentation/AI_PROMPTS.md) | Prompt versions, guardrails, providers |
+| [Scoring methodology](documentation/SCORING_METHODOLOGY.md) | Trust signals, formulas, guardrails, worked example |
 | [Data model](documentation/DATA_MODEL.md) | Tables, constraints, migration history |
 | [Security & privacy](documentation/SECURITY_PRIVACY.md) | Auth design, Supabase posture, logging and secrets rules |
 | [Migrations](migrations/README.md) | Schema-change workflow and SQL rules |

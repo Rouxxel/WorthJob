@@ -4,7 +4,7 @@ A living list of gaps found during implementation: things that are missing, defe
 
 **Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
 
-Last updated: 2026-11-22 (end of Phase 4).
+Last updated: 2026-11-22 (end of Phase 5).
 
 ## Open
 
@@ -40,7 +40,7 @@ Last updated: 2026-11-22 (end of Phase 4).
 | G-042 | JavaScript-rendered job boards (content loaded client-side) return little text and fall back to manual input. No headless browser by design (cost, attack surface); Apify is the optional P1 fallback. | Medium | Dev | P1 (Phase 11) |
 | G-043 | Bot-challenge detection relies on a short list of vendor markers; unknown challenge pages may pass as "ok" and then fail the minimum-text rule (still safe, just a less precise message). | Low | Dev | Revisit with real-ad testing (Phase 10) |
 | G-044 | Retrieval doesn't check `robots.txt`. Requests are single, user-initiated, and identified by User-Agent, but a robots policy decision should be documented before public launch. | Low | Owner | Phase 10 |
-| G-045 | The `not_found` (404/410) outcome is a useful ghost-job signal, but it's only used to request manual input; the Trust Engine should consume it (Phase 5). | Medium | Dev | Phase 5 |
+| G-045 | The `not_found` (404/410) outcome is a useful ghost-job signal, but it's only used to request manual input. Still open after Phase 5 (see G-063). | Medium | Dev | Phase 8 |
 | G-046 | Shared job rows are refreshed only when older than 24 h, so a listing removed within that window still looks available to the next investigation. | Low | Dev | Phase 5 (ghost-job signals) |
 | G-047 | A pasted description's title is only guessed from its first line (≤ 120 characters); otherwise the report has no title until Phase 4's Gemini normalization. | Low | Dev | Phase 4 |
 
@@ -51,9 +51,19 @@ Last updated: 2026-11-22 (end of Phase 4).
 | G-050 | **Gemini and Tavily have never been called with real keys** in this environment (the keys need rotating, G-004). The REST payloads follow the public docs, but `responseJsonSchema` support, model id validity and Tavily response fields must be confirmed with `pytest -m live` plus a real investigation. | High | Owner + Dev | Before Phase 5 tuning |
 | G-051 | **No cost or quota tracking** per investigation (tokens, Tavily credits). Quota errors degrade gracefully but aren't surfaced to admins. | Medium | Dev | Phase 9 (admin analytics) |
 | G-052 | **No caching of research results** across investigations of the same company (each run spends up to 6 queries). | Medium | Dev | P1 (Phase 11) |
-| G-053 | The fake LLM only exercises the plumbing; there's **no evaluation set** of real job ads with recorded model outputs yet. | Medium | Dev | Phase 5 (`tests/eval`) |
+| G-053 | The fake LLM only exercises the plumbing. Phase 5 added a synthetic eval set (12 fixtures); **real ads with recorded model outputs** are still missing (G-064). | Medium | Dev | After G-050 |
 | G-054 | Evidence `published_at` isn't parsed from Tavily's `published_date` (kept only in memory); listing-age signals rely on JSON-LD `datePosted`. | Low | Dev | Phase 5 |
 | G-055 | The vacancy-on-official-site check relies on the model reading search snippets; there's no dedicated careers-page fetch yet. | Medium | Dev | Phase 5 |
+
+### Trust Engine (Phase 5)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-060 | **Thresholds and points are calibrated on 12 synthetic fixtures only.** They need recalibration with real advertisements (and real Gemini findings) before launch; false scam warnings are a PRD §24 risk. | High | Dev + Owner | Phase 10 (real-ad testing) |
+| G-061 | Ad-text detectors are **English-only regexes**, so German or other-language ads miss deterministic scam signals (AI findings may still catch them). | Medium | Dev | P1 (Phase 11) |
+| G-062 | `assess_trust` is one long function (pylint size checks disabled for it). Split it into per-dimension helpers when Phase 8 adds the recommendation engine. | Low | Dev | Phase 8 |
+| G-063 | The 404/410 "advertisement removed" outcome (G-045) still isn't passed to the Trust Engine, because it's lost when the user pastes the description. | Medium | Dev | Phase 8 |
+| G-064 | Recorded real-LLM outputs aren't part of the eval yet; fixtures inject AI analysis fields directly. | Medium | Dev | After G-050 (live keys) |
 
 ### Extension
 

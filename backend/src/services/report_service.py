@@ -23,13 +23,14 @@ from typing import Any
 from src.models.report_models import (
     AlignmentSection,
     EvidenceItem,
+    Finding,
     FitSection,
     JobOverview,
     RecommendationSection,
     ReportResponse,
     TrustSection,
 )
-from src.resources.db.orm import EvidenceOrm, InvestigationOrm, JobOrm
+from src.resources.db.orm import EvidenceOrm, InvestigationOrm, JobOrm, RiskReportOrm
 
 """VARIABLES-----------------------------------------------------------"""
 PLACEHOLDER_EXPLANATION = (
@@ -44,10 +45,16 @@ def is_placeholder(investigation: InvestigationOrm) -> bool:
 
 
 def _disclosures(investigation: InvestigationOrm, extracted: dict[str, Any]) -> list[str]:
-    notes = [
-        "Placeholder report: the Trust, Candidate Fit and Personal Alignment engines are not "
-        "implemented yet, so no scores or recommendation are shown."
-    ]
+    if is_placeholder(investigation):
+        notes = [
+            "Placeholder report: the Trust, Candidate Fit and Personal Alignment engines are not "
+            "implemented yet, so no scores or recommendation are shown."
+        ]
+    else:
+        notes = [
+            "Trust-only assessment: Candidate Fit and Personal Alignment are not implemented yet, "
+            "so the recommendation reflects trust signals only."
+        ]
     source = extracted.get("source")
     if source == "manual":
         notes.append(
@@ -100,8 +107,60 @@ def _evidence_items(evidence: list[EvidenceOrm]) -> list[EvidenceItem]:
     ]
 
 
+TRUST_ONLY_EXPLANATION = (
+    "Trust-only assessment: this label is based on scam risk, ghost-job risk and employer "
+    "transparency. Candidate Fit and Personal Alignment will be added in a later update."
+)
+
+
+def _trust_section(risk: RiskReportOrm | None) -> TrustSection:
+    if risk is None:
+        return TrustSection(availability="not_implemented")
+    return TrustSection(
+        availability="available",
+        trust_score=risk.trust_score,
+        scam_risk=risk.scam_risk,
+        ghost_job_risk=risk.ghost_job_risk,
+        transparency=risk.transparency,
+        confidence=risk.confidence,
+        critical_flags=[flag.get("statement", "") for flag in risk.critical_flags or []],
+        findings=[
+            Finding.model_validate({k: v for k, v in f.items() if k in Finding.model_fields})
+            for f in risk.findings or []
+        ],
+        verification_steps=list(risk.verification_steps or []),
+    )
+
+
+def _recommendation(
+    investigation: InvestigationOrm, risk: RiskReportOrm | None
+) -> RecommendationSection:
+    if risk is None or not investigation.recommendation_label:
+        return RecommendationSection(
+            availability="not_implemented", explanation=PLACEHOLDER_EXPLANATION
+        )
+    concerns = [f["statement"] for f in risk.findings or [] if f.get("direction") == "risk"][:5]
+    positives = [
+        f["statement"] for f in risk.findings or [] if f.get("direction") == "reassurance"
+    ][:5]
+    return RecommendationSection(
+        availability="limited",
+        label=investigation.recommendation_label,
+        overall_score=float(investigation.overall_score)
+        if investigation.overall_score is not None
+        else None,
+        explanation=TRUST_ONLY_EXPLANATION,
+        key_positives=positives,
+        key_concerns=concerns,
+        confidence=investigation.confidence,
+    )
+
+
 def build_report(
-    investigation: InvestigationOrm, job: JobOrm, evidence: list[EvidenceOrm] | None = None
+    investigation: InvestigationOrm,
+    job: JobOrm,
+    evidence: list[EvidenceOrm] | None = None,
+    risk: RiskReportOrm | None = None,
 ) -> ReportResponse:
     """
     Build the report for a completed investigation.
@@ -142,10 +201,8 @@ def build_report(
             retrieval_method="manual" if source == "manual" else job.retrieval_method,
             investigation_date=investigation.created_at,
         ),
-        recommendation=RecommendationSection(
-            availability="not_implemented", explanation=PLACEHOLDER_EXPLANATION
-        ),
-        trust=TrustSection(availability="not_implemented"),
+        recommendation=_recommendation(investigation, risk),
+        trust=_trust_section(risk),
         fit=FitSection(availability="not_implemented"),
         alignment=AlignmentSection(availability="not_implemented"),
         evidence=_evidence_items(evidence or []),

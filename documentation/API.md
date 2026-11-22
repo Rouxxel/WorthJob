@@ -1,6 +1,6 @@
 # WorthJob — API reference
 
-**Version:** 4 (Phase 4). Updated with every endpoint change (plan §5.4).
+**Version:** 5 (Phase 5). Updated with every endpoint change (plan §5.4).
 
 - Base URL (local): `http://127.0.0.1:8000`
 - Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, generated from the code and always current
@@ -31,7 +31,7 @@ Limits are configured per endpoint in `config_file.json` and keyed per IP, or **
 
 ### `GET /health` — health check
 
-200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.5.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
+200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.6.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
 
 ### `POST /auth/register` — create an account
 
@@ -174,7 +174,7 @@ The token is an HS256 JWT with claims `sub` (user id), `iat`, `exp`, `jti`, `iss
 
 ### Report
 
-Contract for PRD §11, stable from Phase 2. Each engine section has `availability`: `available` | `limited` | `unavailable` | `not_implemented`.
+Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availability = "available"` with real scores, findings, `critical_flags` (statements) and `verification_steps`; `recommendation.availability = "limited"` with a Trust-only `label`, `overall_score` (= trust score), `key_positives` / `key_concerns` and `confidence`; `is_placeholder = false`. Scoring rules: [SCORING_METHODOLOGY.md](SCORING_METHODOLOGY.md). Each engine section has `availability`: `available` | `limited` | `unavailable` | `not_implemented`.
 
 ```json
 {

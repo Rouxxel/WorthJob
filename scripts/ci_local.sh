@@ -33,6 +33,9 @@ step "Backend lint (ruff, pylint)"
 step "Backend unit tests"
 (cd backend && "$PY" -m pytest -m unit -q)
 
+step "Trust Engine evaluation"
+(cd backend && "$PY" -m pytest -m eval -q)
+
 if [ "$SKIP_INTEGRATION" -eq 0 ]; then
   step "Start throwaway test database"
   docker compose -f backend/docker-compose.test.yml up -d --wait

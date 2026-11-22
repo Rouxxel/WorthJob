@@ -17,7 +17,7 @@ const LABELS = {
 
 const AVAILABILITY_TEXT = {
   available: '',
-  limited: 'Limited: some information was missing.',
+  limited: 'Limited: based on part of the analysis only.',
   unavailable: 'Not available for this job.',
   not_implemented: 'Not analysed yet: this engine is still being built.',
 };
@@ -63,6 +63,28 @@ function scoreText(value) {
   return value === null || value === undefined ? 'Not available' : `${value} / 100`;
 }
 
+/** Plain-language band for a 0–100 score (bands: low < 35, medium 35–64, high ≥ 65). */
+export function bandText(value, higherIsWorse = true) {
+  if (value === null || value === undefined) return 'Not available';
+  const level = value >= 65 ? 'high' : value >= 35 ? 'medium' : 'low';
+  if (higherIsWorse) return { low: 'Low risk', medium: 'Moderate risk', high: 'High risk' }[level];
+  return { low: 'Limited', medium: 'Moderate', high: 'Good' }[level];
+}
+
+const TYPE_GROUPS = [
+  ['verified_fact', 'Verified facts'],
+  ['ai_interpretation', 'AI interpretation'],
+  ['community_opinion', 'Community opinions'],
+  ['unknown', 'Unknowns'],
+];
+
+/** Group findings by type, in display order, dropping empty groups. */
+export function groupFindings(findings = []) {
+  return TYPE_GROUPS.map(([type, title]) => ({ type, title, items: findings.filter((f) => f.type === type) })).filter(
+    (group) => group.items.length,
+  );
+}
+
 /**
  * Turn a report payload into plain data for display (pure, unit-tested).
  * @param {object} report GET /reports/{id} payload.
@@ -88,15 +110,23 @@ export function reportViewModel(report) {
     sections: [
       section('Trust', report.trust || {}, [
         ['Trust score', scoreText(report.trust?.trust_score)],
-        ['Scam risk', scoreText(report.trust?.scam_risk)],
-        ['Ghost-job risk', scoreText(report.trust?.ghost_job_risk)],
-        ['Employer transparency', scoreText(report.trust?.transparency)],
+        ['Scam risk', `${scoreText(report.trust?.scam_risk)} · ${bandText(report.trust?.scam_risk)}`],
+        ['Ghost-job risk', `${scoreText(report.trust?.ghost_job_risk)} · ${bandText(report.trust?.ghost_job_risk)}`],
+        ['Employer transparency', `${scoreText(report.trust?.transparency)} · ${bandText(report.trust?.transparency, false)}`],
       ]),
       section('Candidate Fit', report.fit || {}, [['Fit score', scoreText(report.fit?.fit_score)]]),
       section('Personal Alignment', report.alignment || {}, [
         ['Alignment score', scoreText(report.alignment?.alignment_score)],
       ]),
     ],
+    trust: {
+      confidence: report.trust?.confidence || null,
+      criticalFlags: report.trust?.critical_flags || [],
+      groups: groupFindings(report.trust?.findings || []),
+      verificationSteps: report.trust?.verification_steps || [],
+    },
+    keyConcerns: report.recommendation?.key_concerns || [],
+    keyPositives: report.recommendation?.key_positives || [],
     nextSteps: report.next_steps || [],
     disclosures: report.disclosures || [],
     evidence: (report.evidence || []).map((item) => ({ title: item.title || item.url, url: item.url, reliability: item.reliability })),
@@ -140,15 +170,55 @@ export function renderReport(doc, container, report) {
     ]),
   );
 
+  const evidenceById = new Map((report.evidence || []).map((item) => [item.id, item]));
+  const citation = (id) => {
+    const item = evidenceById.get(id);
+    return item ? link(doc, item.url, `[${id}]`) : el(doc, 'span', { className: 'muted', text: `[${id}]` });
+  };
+
   for (const sectionVm of vm.sections) {
     const rows = sectionVm.rows.map(([name, value]) =>
       el(doc, 'div', { className: 'row' }, [el(doc, 'span', { text: name }), el(doc, 'span', { className: 'value', text: value })]),
     );
+    const extra = [];
+    if (sectionVm.title === 'Trust' && sectionVm.availability === 'available') {
+      if (vm.trust.confidence) extra.push(el(doc, 'p', { className: 'muted small', text: `Confidence: ${vm.trust.confidence}` }));
+      if (vm.trust.criticalFlags.length) {
+        extra.push(
+          el(doc, 'div', { className: 'banner danger' }, [
+            el(doc, 'strong', { text: 'Critical warning: ' }),
+            el(doc, 'span', { text: vm.trust.criticalFlags.join(' ') }),
+          ]),
+        );
+      }
+      for (const group of vm.trust.groups) {
+        extra.push(el(doc, 'h3', { text: group.title }));
+        extra.push(
+          el(
+            doc,
+            'ul',
+            {},
+            group.items.map((finding) =>
+              el(doc, 'li', { className: `finding ${finding.direction}` }, [
+                el(doc, 'span', { text: finding.statement }),
+                ...(finding.evidence_ids || []).flatMap((id) => [el(doc, 'span', { text: ' ' }), citation(id)]),
+                finding.why_it_matters ? el(doc, 'div', { className: 'muted small', text: finding.why_it_matters }) : null,
+              ]),
+            ),
+          ),
+        );
+      }
+      if (vm.trust.verificationSteps.length) {
+        extra.push(el(doc, 'h3', { text: 'Verify before you apply' }));
+        extra.push(el(doc, 'ol', {}, vm.trust.verificationSteps.map((step) => el(doc, 'li', { text: step }))));
+      }
+    }
     container.appendChild(
       el(doc, 'section', { className: 'card' }, [
         el(doc, 'h2', { text: sectionVm.title }),
         sectionVm.note ? el(doc, 'p', { className: 'muted small', text: sectionVm.note }) : null,
         ...rows,
+        ...extra,
       ]),
     );
   }

@@ -31,6 +31,34 @@
         "recover_stale_on_startup": true,
         "job_refresh_hours": 24
     },
+    "scoring": {
+        "trust_weights": {
+            "scam": 0.5,
+            "ghost": 0.25,
+            "transparency": 0.25
+        },
+        "risk_bands": {
+            "medium": 35,
+            "high": 65
+        },
+        "label_thresholds": {
+            "strong_opportunity": 80,
+            "worth_considering": 65,
+            "proceed_with_caution": 50,
+            "do_not_apply_below_trust": 25
+        },
+        "finding_points": {
+            "low": 5,
+            "medium": 12,
+            "high": 25,
+            "critical": 40
+        },
+        "listing_age_days": {
+            "stale": 30,
+            "old": 60
+        },
+        "listing_age_max_ghost": 50
+    },
     "endpoints": {
         "root_directory_endpoint": {
             "request_limit": 25,

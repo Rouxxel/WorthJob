@@ -27,6 +27,9 @@ try {
 
     Step "Backend unit tests"
     Run { & $Py -m pytest -m unit -q }
+
+    Step "Trust Engine evaluation"
+    Run { & $Py -m pytest -m eval -q }
     Pop-Location
 
     if (-not $SkipIntegration) {

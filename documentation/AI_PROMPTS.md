@@ -38,6 +38,10 @@ Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active
 | On failure | `evidence_analysis.available = false` and an unknown is added; degradation `evidence_analysis:<code>` |
 | Known failure modes | Treating search snippets as facts (mitigated by the evidence-id rule); over-flagging long-running listings |
 
+### Trust signals (Phase 5)
+
+The Trust Engine adds **no new prompt**. It consumes `evidence_analysis` findings with `category` = `scam` / `ghost_job` / `transparency`, plus `company_identity_confirmed` and `vacancy_on_official_site`, and combines them with deterministic ad-text detectors. Scores are never taken from the model ([SCORING_METHODOLOGY.md](SCORING_METHODOLOGY.md)).
+
 ## 3. Providers and versions
 
 | Setting | Provider | Notes |

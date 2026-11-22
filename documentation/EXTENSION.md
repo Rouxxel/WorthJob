@@ -52,7 +52,7 @@ sequenceDiagram
 | `auth.js` | Sign-in state: login/register/logout, token expiry (30 s margin), cached user | `tests/auth.test.mjs` |
 | `poller.js` | Status polling with backoff and cancellation | `tests/poller.test.mjs` |
 | `url.js` | Client-side job URL check (the backend is authoritative) | `tests/render.test.mjs` |
-| `render.js` | `reportViewModel` (pure) and `renderReport` / `el` / `link`. DOM building **without any HTML parsing**; links are http(s) only with `rel="noopener noreferrer"` | `tests/render.test.mjs` (fake DOM, XSS strings stay text) |
+| `render.js` | `reportViewModel` (pure), `bandText`, `groupFindings`, and `renderReport` / `el` / `link` (Trust section: bands, critical banner, findings grouped by type with `[ev_n]` evidence links, verification steps). DOM building **without any HTML parsing**; links are http(s) only with `rel="noopener noreferrer"` | `tests/render.test.mjs` (fake DOM, XSS strings stay text) |
 
 ## 4. Storage keys (`chrome.storage.local`)
 

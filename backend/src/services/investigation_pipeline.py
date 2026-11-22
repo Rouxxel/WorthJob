@@ -38,7 +38,8 @@ from typing import Optional
 # Other files imports
 from src.core_specs.configuration.config_loader import config_loader
 from src.resources.db.engine import get_sessionmaker
-from src.resources.db.orm import InvestigationOrm, JobOrm, UserOrm
+from src.engines.trust_engine import TRUST_ENGINE_VERSION, assess_trust, interim_label
+from src.resources.db.orm import InvestigationOrm, JobOrm, RiskReportOrm, UserOrm
 from src.resources.db.repositories.investigation_repository import PipelineRepository
 from src.models.llm.analysis_schemas import EvidenceAnalysis, JobNormalization
 from src.services import analytics_service, prompt_service, research_service
@@ -50,7 +51,7 @@ from src.services.retrieval.fetcher import FetchResult, fetch_job_page
 from src.utils.custom_logger import log_handler
 
 """VARIABLES-----------------------------------------------------------"""
-PIPELINE_VERSION = "stub-0.3"
+PIPELINE_VERSION = "partial-0.4"
 EXTRACTION_VERSION = "deterministic-0.1"
 STAGE_LABELS = {
     "queued": "Queued",
@@ -345,20 +346,53 @@ async def run(investigation_id: uuid.UUID) -> None:
     except _StopPipeline:
         return
 
+    analysis = {
+        "normalized_job": normalized.model_dump(),
+        "evidence_analysis": evidence_analysis,
+        "research": {"coverage": research.coverage},
+    }
+    trust = assess_trust(
+        extracted=extracted.to_dict(),
+        normalized=analysis["normalized_job"],
+        evidence_analysis=evidence_analysis,
+        evidence=research.evidence,
+        research_coverage=research.coverage,
+    )
+    async with get_sessionmaker()() as session:
+        session.add(
+            RiskReportOrm(
+                investigation_id=investigation_id,
+                scam_risk=trust.scam_risk,
+                ghost_job_risk=trust.ghost_job_risk,
+                transparency=trust.transparency,
+                trust_score=trust.trust_score,
+                confidence=trust.confidence,
+                critical_flags=trust.critical_flags,
+                findings=trust.findings,
+                verification_steps=trust.verification_steps,
+            )
+        )
+        await session.commit()
+
     await _set(
         investigation_id,
         "completed",
         100,
         stage=None,
         completed_at=datetime.now(UTC),
+        recommendation_label=interim_label(trust),
+        overall_score=trust.trust_score,
+        confidence=trust.confidence,
+        weights_used={"trust": trust.weights, "recommendation": "trust_only"},
         engine_versions={
             "pipeline": PIPELINE_VERSION,
             "extraction": EXTRACTION_VERSION,
             "llm": f"{llm.name}:{llm.model}",
             "research": providers.get_research_provider().name,
+            "trust": TRUST_ENGINE_VERSION,
         },
     )
-    log_handler.info("Investigation %s completed (placeholder engines)", investigation_id)
+    log_handler.info("Investigation %s completed (trust-only)", investigation_id)
     await analytics_service.track(
         "job_scan_completed",
         user_id=investigation.user_id,

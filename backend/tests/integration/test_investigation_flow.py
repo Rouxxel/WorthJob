@@ -23,7 +23,7 @@ async def analyze(api, headers, url=JOB_URL, **extra):
     return await api.post("/jobs/analyze", json={"url": url, **extra}, headers=headers)
 
 
-async def test_analyze_runs_to_completion_and_report_is_placeholder(api, clean_db):
+async def test_analyze_runs_to_completion_with_trust_only_report(api, clean_db):
     headers = await signed_in(api)
     response = await analyze(api, headers)
     assert response.status_code == 202
@@ -40,10 +40,19 @@ async def test_analyze_runs_to_completion_and_report_is_placeholder(api, clean_d
     assert status["error_code"] is None
 
     report = (await api.get(f"/reports/{investigation_id}", headers=headers)).json()
-    assert report["is_placeholder"] is True
-    assert report["recommendation"]["availability"] == "not_implemented"
-    assert report["recommendation"]["label"] is None
-    assert report["trust"]["availability"] == "not_implemented"
+    assert report["is_placeholder"] is False
+    assert report["recommendation"]["availability"] == "limited"
+    assert report["recommendation"]["label"] in {
+        "strong_opportunity",
+        "worth_considering",
+        "proceed_with_caution",
+        "low_priority",
+        "do_not_apply",
+    }
+    assert "Trust-only" in report["recommendation"]["explanation"]
+    assert report["trust"]["availability"] == "available"
+    assert 0 <= report["trust"]["trust_score"] <= 100
+    assert report["fit"]["availability"] == "not_implemented"
     assert report["job"]["original_url"] == JOB_URL
     assert report["job"]["domain"] == "jobs.example.com"
     assert report["engine_versions"] == {
@@ -51,6 +60,7 @@ async def test_analyze_runs_to_completion_and_report_is_placeholder(api, clean_d
         "extraction": investigation_pipeline.EXTRACTION_VERSION,
         "llm": "fake:fake-llm-1",
         "research": "fake",
+        "trust": "trust-1.0",
     }
     assert report["job"]["title"] == "Senior Backend Developer | Example Board"
     assert report["job"]["work_mode"] == "hybrid"

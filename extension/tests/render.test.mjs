@@ -101,3 +101,50 @@ test('job URL check', () => {
     assert.equal(checkJobUrl(bad).ok, false, bad);
   }
 });
+
+test('trust section: bands, grouped findings, evidence links, critical banner', async () => {
+  const { bandText, groupFindings } = await import('../lib/render.js');
+  assert.equal(bandText(10), 'Low risk');
+  assert.equal(bandText(50), 'Moderate risk');
+  assert.equal(bandText(80), 'High risk');
+  assert.equal(bandText(80, false), 'Good');
+  assert.equal(bandText(null), 'Not available');
+
+  const findings = [
+    { type: 'unknown', statement: 'No salary stated.', direction: 'neutral', evidence_ids: [] },
+    { type: 'verified_fact', statement: 'Asks for a fee.', direction: 'risk', evidence_ids: ['ev_0'] },
+    { type: 'ai_interpretation', statement: 'Vague company.', direction: 'risk', evidence_ids: ['ev_9'] },
+  ];
+  assert.deepEqual(groupFindings(findings).map((g) => g.title), ['Verified facts', 'AI interpretation', 'Unknowns']);
+
+  const doc = createDocument();
+  const container = doc.createElement('main');
+  renderReport(doc, container, {
+    ...PLACEHOLDER,
+    is_placeholder: false,
+    recommendation: { availability: 'limited', label: 'do_not_apply', explanation: 'Trust-only assessment.' },
+    trust: {
+      availability: 'available',
+      trust_score: 30,
+      scam_risk: 82,
+      ghost_job_risk: 10,
+      transparency: 0,
+      confidence: 'high',
+      critical_flags: ['The advertisement asks candidates to pay money.'],
+      findings,
+      verification_steps: ["Don't pay any fee or deposit."],
+    },
+    evidence: [{ id: 'ev_0', url: 'https://jobs.example.com/1', title: 'Ad', reliability: 'independent' }],
+  });
+  const text = container.textContent;
+  assert.ok(text.includes('82 / 100 · High risk'));
+  assert.ok(text.includes('Critical warning:'));
+  assert.ok(text.includes('Verify before you apply'));
+  assert.ok(text.includes('Do Not Apply'));
+  const links = container.all().filter((n) => n.tagName === 'A');
+  assert.ok(links.some((a) => a.attributes.href === 'https://jobs.example.com/1' && a.textContent === '[ev_0]'));
+  // unknown evidence id is shown as plain text, not a link
+  assert.ok(!links.some((a) => a.textContent === '[ev_9]'));
+  assert.ok(text.includes('[ev_9]'));
+  assert.ok(!text.includes('Placeholder report.'));
+});

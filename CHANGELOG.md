@@ -4,6 +4,27 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.6.0] - Trust Engine (Phase 5)
+
+### Added
+
+- **Trust Engine** (`src/engines/trust_engine.py`, `trust-1.0`):
+  - Deterministic scam, ghost-job and transparency scores, and the trust score (`0.5/0.25/0.25`).
+  - Detectors for upfront payments, sensitive-data requests, messaging-app or personal-email contact, no-interview hiring, unrealistic pay and contact-domain mismatch.
+  - Listing-age, expiry and conflicting-date signals; careers-page and vacancy checks.
+  - PRD guardrails G1–G4 encoded and unit-tested.
+  - Confidence from evidence coverage, evidence-backed critical flags, and verification steps generated from real risks and unknowns.
+- **Interim trust-only recommendation:** safety gate (critical flag or trust < 25 → Do Not Apply); high concern or **low confidence** caps the label at Proceed With Caution.
+- `risk_reports` rows persisted. The report's Trust section shows real scores, findings, critical flags and verification steps; the recommendation is `limited` ("Trust-only assessment").
+- Extension: Trust sub-scores with plain-language bands, a critical-warning banner, findings grouped by type with evidence links (`[ev_n]`), and "Verify before you apply" steps.
+- **Evaluation harness** (`tests/eval`): 12 labelled synthetic ads, run in CI, nightly and in `scripts/ci_local`; agreement 12/12.
+- `documentation/SCORING_METHODOLOGY.md` v1 with a worked example.
+
+### Changed
+
+- Configuration `scoring` section (weights, bands, thresholds, points).
+- Version 0.6.0.
+
 ## [0.5.0] - AI and research providers, evidence store (Phase 4)
 
 ### Added

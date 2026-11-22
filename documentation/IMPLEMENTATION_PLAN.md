@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.7 (Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–4 done; Phase 5 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
+**Version:** 1.8 (Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–5 done; Phase 6 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -711,7 +711,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end | **Done** (2026-11-22) |
 | 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | **Done** (2026-11-22) |
 | 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | **Done** (2026-11-22) |
-| 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | Not started |
+| 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | **Done** (2026-11-22) |
 | 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | Not started |
 | 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | Not started |
 | 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report | Not started |
@@ -1114,6 +1114,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 5 — Trust Engine
 
+> **Status: Done (2026-11-22).** Exit criteria met: the trust outputs match the expected bands for all 12 eval fixtures, every critical flag cites evidence, and the report shows verified facts separately from interpretations and unknowns. Completion notes are at the end of this phase.
+
 **Goal:** A real, explainable trust assessment. **This is the minimum demoable product** (PRD §22 fallback).
 **PRD:** §6.1, §10.2, §11.3, §21.8–21.10, §24 (false scam warnings, ghost-job reliability).
 
@@ -1149,6 +1151,23 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - For the fixture set, the trust outputs match the expected bands, every critical flag cites evidence, and the report shows verified facts separately from interpretations (PRD §21.8–21.10 for Trust).
+
+
+### Completion notes (Phase 5)
+
+**Delivered:**
+
+- `engines/trust_engine.py` (`trust-1.0`): a deterministic signal catalogue, the PRD guardrails G1–G4, scam/ghost/transparency/trust scores with configured weights, confidence from evidence coverage, evidence-backed critical flags and generated verification steps.
+- `risk_reports` persisted; a Trust-only interim recommendation with the safety gate; the report Trust section and `limited` recommendation.
+- Extension Trust UI: bands, critical banner, findings grouped by type with `[ev_n]` links, and verification steps.
+- Eval harness: 12 labelled fixtures, **12/12 agreement**, run in CI, nightly and in `ci_local`.
+- **Docs:** SCORING_METHODOLOGY.md v1 (worked example), AI_PROMPTS, TESTING (eval and labelling guide), API, EXTENSION, CHANGELOG 0.6.0, GAPS G-060–G-064.
+
+**Findings:**
+
+1. **The eval caught a calibration bug on its first run.** A near-empty ad had no risk signals and scored "Worth Considering". Low confidence now caps the label at Proceed With Caution, because no evidence is not proof of safety.
+2. The deterministic detectors cite `ev_0` (the advertisement), which satisfies the rule that every critical flag has evidence without trusting the model.
+3. Thresholds are calibrated on synthetic data only (G-060); real-ad calibration is required before launch.
 
 ---
 

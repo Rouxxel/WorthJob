@@ -59,6 +59,11 @@ jobs:
           JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
           export JWT_SECRET
           pytest -m unit
+      - name: Trust Engine evaluation (labelled fixtures, fake providers)
+        run: |
+          JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export JWT_SECRET
+          pytest -m eval -s
 
   integration:
     runs-on: ubuntu-latest

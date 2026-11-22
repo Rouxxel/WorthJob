@@ -133,5 +133,5 @@ async def test_cv_and_preferences_never_reach_providers(api, fake_fetch, clean_d
     assert all("p@company.co.uk" not in text for text in prompts + queries)
 
 
-def test_pipeline_version_marks_placeholder_engines():
-    assert investigation_pipeline.PIPELINE_VERSION.startswith("stub")
+def test_pipeline_version_is_no_longer_a_placeholder():
+    assert not investigation_pipeline.PIPELINE_VERSION.startswith("stub")

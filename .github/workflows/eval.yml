@@ -1,5 +1,5 @@
 # Engine evaluation harness (labelled job-ad fixtures, recorded LLM outputs, fake providers).
-# Placeholder until Phase 5 adds tests marked `eval`; pytest exit code 5 (no tests) is accepted.
+# Nightly run of the engine evaluation harness (tests/eval, marker `eval`); also runs in ci-backend.
 name: eval
 
 on:

@@ -19,6 +19,27 @@ body.page {
   line-height: 1.4;
 }
 
+.banner.danger {
+  margin: 8px 0;
+  border-color: #a94442;
+  background: #3a2020;
+  color: #f2b8b5;
+}
+
+.report h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.finding.risk::marker {
+  color: #e57373;
+}
+
+.finding.reassurance::marker {
+  color: #81c784;
+}
+
 .label {
   margin: 0 0 6px;
   font-size: 18px;

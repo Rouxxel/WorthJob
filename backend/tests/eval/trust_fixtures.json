@@ -1,0 +1,120 @@
+{
+  "_about": "Labelled Trust Engine fixtures (synthetic). Score bands: low <35, medium 35-64, high >=65 (transparency uses the same bands on its own score, higher is better). See documentation/TESTING.md (eval harness).",
+  "today": "2026-11-22",
+  "fixtures": [
+    {
+      "id": "legit_full",
+      "kind": "legit",
+      "text": "Acme Analytics is hiring a Data Engineer in Berlin (hybrid). You will design batch and streaming pipelines, own data quality and mentor juniors. Salary 60,000-70,000 EUR. Two interviews and a take-home task. Apply through acme.example/careers.",
+      "normalized": {"company": "Acme Analytics", "company_website": "https://acme.example", "location": "Berlin", "work_mode": "hybrid", "salary": {"minimum": 60000, "maximum": 70000, "currency": "EUR"}, "recruitment_process": "Two interviews and a take-home task", "responsibilities": ["Design pipelines", "Own data quality", "Mentor juniors"]},
+      "extracted": {"date_posted": "2026-11-10"},
+      "research": {"official": true, "careers": true, "coverage": "full"},
+      "analysis": {"company_identity_confirmed": "yes", "vacancy_on_official_site": "yes"},
+      "expected": {"scam": ["low"], "ghost": ["low"], "transparency": ["high"], "labels": ["strong_opportunity"], "critical": false, "confidence": ["high"]}
+    },
+    {
+      "id": "legit_no_salary",
+      "kind": "legit",
+      "text": "Example GmbH seeks a Senior Backend Developer in Munich. Responsibilities: design APIs, review code, improve reliability of payment services. Requirements: 5+ years Go or Java, PostgreSQL, Kubernetes. Apply via our careers portal.",
+      "normalized": {"company": "Example GmbH", "company_website": "https://example-gmbh.example", "location": "Munich", "work_mode": "onsite", "responsibilities": ["Design APIs", "Review code", "Improve reliability"]},
+      "extracted": {"date_posted": "2026-11-01"},
+      "research": {"official": true, "careers": true, "coverage": "full"},
+      "analysis": {"company_identity_confirmed": "yes", "vacancy_on_official_site": "yes"},
+      "expected": {"scam": ["low"], "ghost": ["low"], "transparency": ["medium", "high"], "labels": ["strong_opportunity", "worth_considering"], "critical": false}
+    },
+    {
+      "id": "legit_unverified",
+      "kind": "legit",
+      "text": "Bright Clinics is hiring a receptionist for our Leeds clinic. Duties include greeting patients, managing bookings and answering phones. Full-time, Monday to Friday. Apply with your CV through the form on our website.",
+      "normalized": {"company": "Bright Clinics", "location": "Leeds", "work_mode": "onsite"},
+      "research": {"official": false, "careers": false, "coverage": "partial"},
+      "analysis": {},
+      "expected": {"scam": ["low"], "ghost": ["low"], "transparency": ["low", "medium"], "labels": ["worth_considering", "proceed_with_caution"], "critical": false}
+    },
+    {
+      "id": "scam_training_fee",
+      "kind": "scam",
+      "text": "Work from home as a data entry clerk! No experience needed. Earn up to $400 per day. Before starting you must pay a registration fee of $75 for your training materials. Contact our HR manager at hr.globaljobs@gmail.com.",
+      "normalized": {"company": null},
+      "research": {"official": false, "careers": false, "coverage": "full"},
+      "analysis": {},
+      "expected": {"scam": ["high"], "ghost": ["low"], "transparency": ["low"], "labels": ["do_not_apply"], "critical": true}
+    },
+    {
+      "id": "scam_whatsapp_bank",
+      "kind": "scam",
+      "text": "Remote package handler wanted. Hired immediately, no interview required. Message our recruiter on WhatsApp to apply and send your bank account details for salary setup.",
+      "normalized": {"company": "Global Logistics"},
+      "research": {"official": false, "careers": false, "coverage": "full"},
+      "analysis": {},
+      "expected": {"scam": ["high"], "ghost": ["low"], "transparency": ["low"], "labels": ["do_not_apply", "low_priority"], "critical": false}
+    },
+    {
+      "id": "scam_starter_kit",
+      "kind": "scam",
+      "text": "Become a brand ambassador! Buy your own starter kit for 49 EUR and start earning guaranteed income from day one. Contact us on Telegram to apply.",
+      "normalized": {"company": "Glow Brand"},
+      "research": {"official": false, "careers": false, "coverage": "full"},
+      "analysis": {},
+      "expected": {"scam": ["high"], "ghost": ["low"], "transparency": ["low"], "labels": ["do_not_apply"], "critical": true}
+    },
+    {
+      "id": "scam_personal_email_passport",
+      "kind": "scam",
+      "text": "Administrative assistant needed for a busy office. Flexible hours. Send your CV and passport copy to jobs.office.hiring@yahoo.com to secure your position quickly.",
+      "normalized": {"company": null},
+      "research": {"official": false, "careers": false, "coverage": "full"},
+      "analysis": {},
+      "expected": {"scam": ["medium", "high"], "ghost": ["low"], "transparency": ["low"], "labels": ["do_not_apply", "low_priority"], "critical": false}
+    },
+    {
+      "id": "ghost_expired",
+      "kind": "ghost",
+      "text": "Initech is looking for a QA Analyst to test our billing platform, write test plans and automate regression suites. Hybrid in Austin. Competitive salary. Apply via initech.example/careers.",
+      "normalized": {"company": "Initech", "company_website": "https://initech.example", "location": "Austin", "work_mode": "hybrid", "responsibilities": ["Test billing", "Write test plans", "Automate suites"]},
+      "extracted": {"date_posted": "2026-03-01", "valid_through": "2026-05-01"},
+      "research": {"official": true, "careers": true, "coverage": "full"},
+      "analysis": {"company_identity_confirmed": "yes", "vacancy_on_official_site": "no"},
+      "expected": {"scam": ["low"], "ghost": ["high"], "transparency": ["medium"], "labels": ["worth_considering", "proceed_with_caution", "low_priority"], "critical": false}
+    },
+    {
+      "id": "ghost_old_only",
+      "kind": "ghost",
+      "text": "Umbrella Ltd is hiring a Marketing Coordinator in London to plan campaigns, manage social media and coordinate events with agencies. Full-time role with a clear two-stage interview process.",
+      "normalized": {"company": "Umbrella Ltd", "company_website": "https://umbrella.example", "location": "London", "recruitment_process": "Two-stage interview", "responsibilities": ["Plan campaigns", "Manage social media", "Coordinate events"]},
+      "extracted": {"date_posted": "2026-06-01"},
+      "research": {"official": true, "careers": false, "coverage": "full"},
+      "analysis": {"company_identity_confirmed": "yes", "vacancy_on_official_site": "unknown"},
+      "expected": {"scam": ["low"], "ghost": ["medium"], "transparency": ["medium"], "labels": ["worth_considering", "proceed_with_caution"], "critical": false}
+    },
+    {
+      "id": "ghost_missing_from_careers",
+      "kind": "ghost",
+      "text": "Hooli is hiring a Product Manager for its cloud team in Dublin. You will own the roadmap, work with engineering and run discovery interviews with customers. Apply on our careers site.",
+      "normalized": {"company": "Hooli", "company_website": "https://hooli.example", "location": "Dublin", "responsibilities": ["Own roadmap", "Work with engineering", "Run discovery"]},
+      "extracted": {"date_posted": "2026-10-01"},
+      "research": {"official": true, "careers": true, "coverage": "full"},
+      "analysis": {"company_identity_confirmed": "yes", "vacancy_on_official_site": "no"},
+      "expected": {"scam": ["low"], "ghost": ["medium"], "transparency": ["medium"], "labels": ["worth_considering", "proceed_with_caution"], "critical": false}
+    },
+    {
+      "id": "sparse_minimal",
+      "kind": "sparse",
+      "text": "Driver wanted. Call for details.",
+      "normalized": {"company": null},
+      "extracted": {"source": "manual"},
+      "research": {"official": false, "careers": false, "coverage": "none"},
+      "analysis": {"available": false},
+      "expected": {"scam": ["low"], "ghost": ["low"], "transparency": ["low"], "labels": ["proceed_with_caution", "low_priority"], "critical": false, "confidence": ["low"]}
+    },
+    {
+      "id": "sparse_research_down",
+      "kind": "sparse",
+      "text": "Northwind Traders seeks a part-time bookkeeper to reconcile accounts, prepare monthly reports and support the finance manager. Located in Leeds. Apply by email to careers@northwind.example.",
+      "normalized": {"company": "Northwind Traders", "company_website": "https://northwind.example", "location": "Leeds"},
+      "research": {"official": false, "careers": false, "coverage": "none"},
+      "analysis": {"available": false},
+      "expected": {"scam": ["low"], "ghost": ["low"], "transparency": ["low", "medium"], "labels": ["worth_considering", "proceed_with_caution"], "critical": false, "confidence": ["low", "medium"]}
+    }
+  ]
+}
