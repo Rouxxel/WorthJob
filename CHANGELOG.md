@@ -24,6 +24,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- `python main.py` with a global Python crashed with `KeyError: 'asyncio:SelectorEventLoop'` (an older uvicorn). `main.py` now checks the key package versions against `requirements.txt` and stops with instructions to use the project virtualenv.
 - Running the local CI scripts **stopped the deployed API**: both compose files shared the project name `backend`, so tearing down the test database also took down the API. The files now use separate project names (`worthjob`, `worthjob-test`).
 - **The production image couldn't start:** `httpx` (used by the fetcher, Gemini and Tavily) was only in `requirements-dev.txt`, so the container crashed with `ModuleNotFoundError`. CI only *built* the image. Moved to `requirements.txt`, and CI now runs an **image smoke test** (imports the app inside the built image). Found by the first `deploy_local` run.
 - Gemini rejected 4 of 5 response schemas (size constraints, and stripped `title` fields), so calls fell back to schema-less JSON and CV extraction failed. Found by the first live run.

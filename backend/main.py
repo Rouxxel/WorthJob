@@ -15,6 +15,7 @@ of shared resources (database engine, optional Redis).
 # Native imports
 import asyncio
 import sys
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 # Third-party imports
@@ -163,8 +164,43 @@ def create_app() -> FastAPI:
 app = create_app()
 
 
+def _check_runtime() -> None:
+    """
+    Stop with a clear message when started outside the project's virtualenv.
+
+    A global Python usually has other package versions (for example an older
+    uvicorn without custom event-loop support), which fails with confusing errors.
+    """
+    from importlib.metadata import PackageNotFoundError, version  # pylint: disable=import-outside-toplevel
+
+    pins = {}
+    requirements = Path(__file__).with_name("requirements.txt")
+    for line in requirements.read_text(encoding="utf-8").splitlines():
+        if "==" in line and not line.lstrip().startswith("#"):
+            name, pinned = line.split("==", 1)
+            pins[name.strip().lower()] = pinned.strip()
+    mismatched = []
+    for name in ("uvicorn", "fastapi", "sqlalchemy", "psycopg"):
+        try:
+            installed = version(name)
+        except PackageNotFoundError:
+            installed = "missing"
+        if name in pins and installed != pins[name]:
+            mismatched.append(f"{name} {installed} (requires {pins[name]})")
+    if mismatched:
+        venv_python = r".venv\Scripts\python" if sys.platform == "win32" else ".venv/bin/python"
+        sys.exit(
+            "WorthJob must run with the project's virtualenv; this Python has "
+            + ", ".join(mismatched)
+            + f".\nRun:  {venv_python} main.py   (or start.bat / start.sh),"
+            + "\nor activate it first (.venv\\Scripts\\activate) and run:"
+            + " pip install -r requirements.txt"
+        )
+
+
 """Start server-----------------------------------------------------------"""
 if __name__ == "__main__":
+    _check_runtime()
     uvicorn.run(
         config_loader["network"]["uvicorn_app_reference"],
         host=config_loader["network"]["host"],
