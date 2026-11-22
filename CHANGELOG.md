@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Live:** the API on Render (`https://worthjob.onrender.com`) and the landing page on Vercel (`https://worth-job.vercel.app`). The downloadable extension now defaults to the Render backend, with localhost kept for Developer mode.
 - `documentation/ROADMAP.md`, covering the planned **MCP tier** (€9.99/month: Free plus MCP/API access with its own quota, evidence-first, the caller's own LLM), **Stripe** payments and **donations**. The landing page has "Coming soon" and donation sections.
 - **Three tiers** (migration `0010` adds `pro`):
 

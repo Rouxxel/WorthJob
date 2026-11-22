@@ -40,6 +40,21 @@ The script:
 
 Without Docker: `cd backend && python main.py` (and `alembic upgrade head` for migrations).
 
+## 3a. Live deployment
+
+| Part | URL |
+|---|---|
+| API (Render, Docker) | `https://worthjob.onrender.com` (health: `/health`) |
+| Landing page (Vercel, `frontend/`) | `https://worth-job.vercel.app` |
+
+The extension zip offered on the landing page (`frontend/public/downloads/worthjob-extension.zip`) is built with the Render URL as its default backend, and still allows `localhost:8000` for admins' Developer mode:
+
+```bash
+cd extension
+EXTRA_HOST_PERMISSIONS=https://worthjob.onrender.com/* npm run package -- --backend https://worthjob.onrender.com
+cp dist/worthjob-extension-*.zip ../frontend/public/downloads/worthjob-extension.zip
+```
+
 ## 3b. Running the backend: Docker or plain Python
 
 Both use the same entry point, `python main.py`: the Docker image's `CMD` runs it too. It listens on `$PORT` when the host sets one (Render, Railway), otherwise on 8000. On a host, configuration comes from environment variables; locally it comes from `backend/.env`.
