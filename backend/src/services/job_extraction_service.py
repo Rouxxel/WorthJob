@@ -163,8 +163,23 @@ class _PageParser(HTMLParser):
 
 
 def clean_text(text: str) -> str:
-    """Collapse whitespace, keep paragraph breaks, cap the length."""
-    lines = [_WS.sub(" ", line).strip() for line in unescape(text).split("\n")]
+    """
+    Collapse whitespace, keep paragraph breaks, drop repeated lines, cap the length.
+
+    Repeated lines are page clutter (menus, cookie banners, "related jobs" headers, footers
+    captured with the ad). Keeping only their first occurrence saves LLM tokens without
+    losing ad content; one-word bullet points such as "Python" stay unless repeated.
+    """
+    seen: set[str] = set()
+    lines = []
+    for raw in unescape(text).split("\n"):
+        line = _WS.sub(" ", raw).strip()
+        key = line.lower()
+        if line and key in seen:
+            continue
+        if line:
+            seen.add(key)
+        lines.append(line)
     return _NL.sub("\n\n", "\n".join(lines)).strip()[:MAX_TEXT_CHARS]
 
 

@@ -41,6 +41,17 @@ ACTIVE_VERSIONS = {
     "narrative": 1,
 }
 MAX_JOB_TEXT_CHARS = 20_000
+# Ad-text budget per prompt (token optimization). Normalization reads the whole ad once and
+# extracts the structured fields; later prompts get the structured data in context_json and
+# only as much raw text as they need. Fit and narrative work from structured data only.
+JOB_TEXT_BUDGET = {
+    "job_normalization": 12_000,
+    "evidence_analysis": 6_000,
+    "alignment_signals": 5_000,
+    "fit_mapping": 0,
+    "narrative": 0,
+    "cv_extraction": MAX_JOB_TEXT_CHARS,
+}
 MAX_CONTEXT_CHARS = 30_000
 _FENCES = re.compile(
     r"</?\s*(untrusted_job_advertisement|untrusted_cv_text|context_json)\b[^>]*>", re.IGNORECASE
@@ -73,6 +84,21 @@ def neutralize(text: str) -> str:
     return _FENCES.sub("[removed tag]", text)
 
 
+def _budget(prompt_id: str, text: str) -> str:
+    """Cut the untrusted text to the prompt's budget, at a paragraph or line break when possible."""
+    limit = JOB_TEXT_BUDGET.get(prompt_id, MAX_JOB_TEXT_CHARS)
+    if limit <= 0:
+        return "(not included: use the structured job data in context_json)"
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    for separator in ("\n\n", "\n", ". "):
+        position = cut.rfind(separator)
+        if position > limit * 0.8:
+            return cut[: position + (1 if separator == ". " else 0)].rstrip()
+    return cut
+
+
 def render(prompt_id: str, job_text: str, context: dict[str, Any]) -> RenderedPrompt:
     """
     Render the active version of a prompt.
@@ -92,6 +118,6 @@ def render(prompt_id: str, job_text: str, context: dict[str, Any]) -> RenderedPr
     body = (
         _load(prompt_id, version)
         .replace("{{context_json}}", context_json)
-        .replace("{{job_text}}", neutralize(job_text or "")[:MAX_JOB_TEXT_CHARS])
+        .replace("{{job_text}}", _budget(prompt_id, neutralize(job_text or "")))
     )
     return RenderedPrompt(prompt_id, version, body)

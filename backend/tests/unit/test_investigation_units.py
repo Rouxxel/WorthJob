@@ -269,3 +269,42 @@ def test_report_mentions_manual_description_and_snapshots():
 def test_job_board_urls_are_canonical(raw, expected):
     """Live finding: board search/tracking parameters made the same ad look like different jobs."""
     assert normalize_job_url(raw).normalized_url == expected
+
+
+def test_prompt_text_budgets_cut_tokens():
+    """Token optimization: the ad text is only sent in full once; fit and narrative get none."""
+    from src.services import prompt_service
+
+    text = ("Requirement paragraph with details. " * 60 + "\n\n") * 20  # ~43,000 chars
+    sizes = {
+        pid: len(prompt_service.render(pid, text, {}).text)
+        for pid in (
+            "job_normalization",
+            "evidence_analysis",
+            "alignment_signals",
+            "fit_mapping",
+            "narrative",
+        )
+    }
+    assert sizes["job_normalization"] < 12_000 + 3_000
+    assert sizes["evidence_analysis"] < 6_000 + 3_000
+    assert sizes["alignment_signals"] < 5_000 + 3_000
+    for pid in ("fit_mapping", "narrative"):
+        assert "Requirement paragraph" not in prompt_service.render(pid, text, {}).text
+    cut = prompt_service._budget("evidence_analysis", text)  # pylint: disable=protected-access
+    assert len(cut) <= 6_000 and cut.endswith("details.")  # cut at a sentence/paragraph boundary
+
+
+def test_clean_text_drops_repeated_page_clutter_but_keeps_bullets():
+    from src.services.job_extraction_service import clean_text
+
+    page = "Inicio\nEmpresas\nData Engineer\nRequisitos:\nPython\nSQL\nInicio\nEmpresas\nAceptar cookies\nAceptar cookies\nPython"
+    assert clean_text(page).split("\n") == [
+        "Inicio",
+        "Empresas",
+        "Data Engineer",
+        "Requisitos:",
+        "Python",
+        "SQL",
+        "Aceptar cookies",
+    ]

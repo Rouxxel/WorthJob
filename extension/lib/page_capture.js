@@ -63,6 +63,10 @@ export function extractJobPageContent() {
       );
     }
   }
+  // A full structured description is the ad itself: send only that (no menus, banners or
+  // "related jobs"), which keeps the LLM input small. Otherwise use the main visible text.
+  const structured = parts.join('\n\n');
+  if (structured.length >= 400) return { url: location.href, title: document.title || '', text: structured.slice(0, 30000) };
   const main = document.querySelector('main, article, [role="main"]') || document.body;
   const visible = ((main && main.innerText) || '').replace(/\n{3,}/g, '\n\n').trim();
   if (visible) parts.push(visible);

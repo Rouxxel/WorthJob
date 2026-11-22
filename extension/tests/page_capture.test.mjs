@@ -43,8 +43,14 @@ test('page extraction puts JSON-LD JobPosting first, then the main visible text'
   const page = extractJobPageContent();
   assert.equal(page.url, 'https://www.infojobs.net/madrid/x/of-id1');
   assert.ok(page.text.startsWith('Software Engineer AWS\nAcme S.L.\nMadrid, ES\nEmployment type: FULL_TIME\nPosted: 2026-11-01\nBuild data pipelines on AWS.'));
-  assert.ok(page.text.includes('Requisitos: Python'));
+  assert.ok(page.text.includes('Requisitos: Python'), 'short JSON-LD: visible text is added');
   assert.ok(!page.text.includes('<p>'));
+
+  // A full JSON-LD description is sent alone (no menus or page clutter: fewer LLM tokens)
+  fakePage({ jsonLd: [{ '@type': 'JobPosting', title: 'Data Engineer', description: `<p>${'Build pipelines. '.repeat(40)}</p>` }], mainText: 'MENU Inicio Empresas ' + AD_TEXT });
+  const rich = extractJobPageContent();
+  assert.ok(rich.text.startsWith('Data Engineer\nBuild pipelines.'));
+  assert.ok(!rich.text.includes('MENU'));
   fakePage({ mainText: 'x'.repeat(50000) });
   assert.equal(extractJobPageContent().text.length, 30000);
 });

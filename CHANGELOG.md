@@ -29,6 +29,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
   - `POST /jobs/analyze` accepts `description_source: "page"`; the report discloses it, and WorthJob never fetches the URL in that case.
   - **LinkedIn is excluded** (its terms prohibit extensions scraping it): refused in the extension and with `400 PAGE_CAPTURE_NOT_ALLOWED` on the server. The user's own pasted text is always allowed.
 
+- **Token optimization:** about 34% fewer Gemini input tokens per analysis on a typical captured page, and more on long pages.
+  - The ad text goes in full only to `job_normalization` (≤ 12k chars). `evidence_analysis` gets ≤ 6k and `alignment_signals` ≤ 5k, cut at paragraph or sentence boundaries. `fit_mapping` and `narrative` work from structured data only.
+  - Repeated page lines (menus, cookie banners, footers) are dropped.
+  - "Analyze this page" sends only the JSON-LD `JobPosting` description when it's complete.
+  - Gemini token usage is logged per call. No HTML is ever sent: page text is captured as plain visible text.
+
 ### Fixed (Phase 10)
 
 - The extract fallback logged nothing when Tavily returned too little text, so InfoJobs looked as if it had never been tried. It now logs why it gave up. The browser-check detection also recognises InfoJobs' Spanish JavaScript-check page.

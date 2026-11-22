@@ -174,6 +174,13 @@ def _status_error(status: int, provider: str) -> ProviderError:
 def _extract_text(response: httpx.Response) -> str:
     try:
         data = response.json()
+        usage = data.get("usageMetadata") or {}
+        if usage:
+            log_handler.info(
+                "Gemini usage: prompt %s tokens, output %s tokens",
+                usage.get("promptTokenCount"),
+                usage.get("candidatesTokenCount"),
+            )
         candidate = data["candidates"][0]
         return "".join(part.get("text", "") for part in candidate["content"]["parts"])
     except (ValueError, KeyError, IndexError, TypeError):
