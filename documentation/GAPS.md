@@ -17,7 +17,6 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-004 | **Gemini and Tavily keys were shared in chat** and should be considered exposed until rotated. | High | Owner | Before Phase 4 |
 | G-005 | The `v0.1.0`–`v0.3.0` **release tags** were never pushed, so `release.yml` has never run. | Low | Owner | Phase 10 at the latest |
 | G-006 | Confirm in the Supabase dashboard that the `worthjob` schema is **not exposed** through the Data API (defence in depth on top of RLS). | Medium | Owner | When applying migrations |
-| G-007 | `GEMINI_MODEL=gemini-3.8-flash` in the local `.env` is **unverified**. A wrong model id makes every Gemini call fail. | Medium | Owner | Phase 4 |
 
 ### Backend
 
@@ -45,7 +44,6 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 
 | ID | Gap | Severity | Owner | Target |
 |---|---|---|---|---|
-| G-050 | **Gemini and Tavily have never been called with real keys** in this environment (the keys need rotating, G-004). The REST payloads follow the public docs, but `responseJsonSchema` support, model id validity and Tavily response fields must be confirmed with `pytest -m live` plus a real investigation. | High | Owner + Dev | Before Phase 5 tuning |
 | G-051 | **No cost or quota tracking** per investigation (tokens, Tavily credits). Quota errors degrade gracefully but aren't surfaced to admins. | Medium | Dev | Phase 9 (admin analytics) |
 | G-052 | **No caching of research results** across investigations of the same company (each run spends up to 6 queries). | Medium | Dev | P1 (Phase 11) |
 | G-053 | The fake LLM only exercises the plumbing. Phase 5 added a synthetic eval set (12 fixtures); **real ads with recorded model outputs** are still missing (G-064). | Medium | Dev | After G-050 |
@@ -113,6 +111,11 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-114 | **`v1.0.0` tag and release** through `release.yml`, then deployment of that exact artifact; GitHub Actions results are still unverified (G-002). | High | Owner | v1.0.0 |
 | G-115 | Local user testing with invited testers and feedback collection hasn't happened. | Medium | Owner | v1.0.0 |
 
+| G-116 | **Gemini quota:** the configured key hit `429 PROVIDER_QUOTA_EXCEEDED` after one full run (one CV plus two analyses, about 12 calls), which looks like free-tier limits. Runs then degrade (no normalization, so no research queries). It needs a paid tier or higher limits before user testing. | High | Owner | v1.0.0 |
+| G-117 | `GEMINI_MODEL=gemini-3.8-flash` returned `503 UNAVAILABLE` (high demand) repeatedly on 2026-11-22; `gemini-3.5-flash` worked. Choose a stable model, and consider a fallback model on 503. | Medium | Owner + Dev | v1.0.0 |
+| G-118 | Live runs: the legitimate ad took **68 s** end to end (target p50 < 60 s), and the scam ad took 25 s. Measure p50/p95 over the 20+ real ads (G-111). | Medium | Dev | With G-111 |
+| G-119 | Gemini sometimes leaves `title` null for ads with an obvious title (seen on the scam ad); the report then falls back to extracted fields. Consider a prompt tweak. | Low | Dev | Phase 10 |
+
 ### Extension
 
 | ID | Gap | Severity | Owner | Target |
@@ -136,6 +139,8 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-902 | `.env` would have been baked into Docker images (template `.dockerignore`). | 2026-11-22 | Phase 0: root `.dockerignore`, plus a CI check that the image has no `.env` |
 | G-903 | The template's test-file ignore patterns would have excluded the test suite from git. | 2026-11-22 | Phase 0 |
 | G-070 | Names weren't redacted from CV text sent to Gemini. | 2026-11-22 | Phase 7: `strip_leading_name` removes the leading name line, including hyphenated names (bug found by the fairness test). Remaining cases are in G-085 |
+| G-050 | Gemini and Tavily had never been called with real keys. | 2026-11-22 | Live tests added (`tests/live/test_providers_live.py`) and passing. The first live run found that Gemini **rejected 4 of 5 output schemas** ("too many states", and `title` fields stripped from schemas), so every call fell back to schema-less JSON and CV extraction failed validation. Fixed in `inline_json_schema`, with a unit test |
+| G-007 | The `GEMINI_MODEL` id was unverified. | 2026-11-22 | Verified through the models API; see G-117 for availability |
 | G-001 | Supabase `.env` (project ref, pooler URLs, password, JWT secret) was invalid. | 2026-11-22 | Fixed: session pooler `aws-0-eu-west-1`, migrations `0001`–`0007` applied (14 tables, all with RLS), `/health` reports `db: ok` |
 | G-072 | Supabase Storage had only been tested with a fake S3 client. | 2026-11-22 | Verified live: CV upload, parse and account deletion against the private `cv-documents` bucket; no leftover objects |
 | G-020 | The extension ID wasn't stable. | 2026-11-22 | Phase 10: fixed manifest `key`, ID `jlibbdlndcpddiihjdmeffmgoplcgmad` |

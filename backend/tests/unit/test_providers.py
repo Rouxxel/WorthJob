@@ -234,3 +234,18 @@ def test_factory_selects_providers(settings_env):
     )
     assert factory.get_llm_provider().name == "gemini"
     assert factory.get_research_provider().name == "tavily"
+
+
+def test_inline_schema_keeps_fields_named_title_and_drops_size_constraints():
+    """Live finding: Gemini rejected schemas with a dropped 'title' field and with too many length constraints."""
+    from src.models.llm.candidate_schemas import CandidateProfile
+    from src.services.providers.llm_provider import inline_json_schema
+
+    schema = inline_json_schema(CandidateProfile)
+    experience = schema["properties"]["experience"]
+    items = experience["items"] if "items" in experience else experience["anyOf"][0]["items"]
+    assert "title" in items["properties"]
+    assert "title" not in schema  # metadata title removed
+    text = str(schema)
+    for key in ("maxLength", "maxItems", "pattern", "$ref", "$defs"):
+        assert key not in text

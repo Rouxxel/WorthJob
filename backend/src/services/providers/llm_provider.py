@@ -45,6 +45,13 @@ class LLMProvider(Protocol):
         """
 
 
+# Metadata, plus size/pattern constraints that make Gemini reject schemas as having
+# "too many states". Pydantic still enforces every constraint on the response.
+_DROPPED_SCHEMA_KEYS = frozenset(
+    {"title", "default", "examples", "maxLength", "minLength", "maxItems", "minItems", "pattern"}
+)
+
+
 def inline_json_schema(schema: type[BaseModel]) -> dict[str, Any]:
     """
     Produce a self-contained JSON Schema (no ``$ref``/``$defs``, no titles or
@@ -59,15 +66,18 @@ def inline_json_schema(schema: type[BaseModel]) -> dict[str, Any]:
     raw = schema.model_json_schema()
     definitions = raw.pop("$defs", {})
 
-    def resolve(node: Any) -> Any:
+    def resolve(node: Any, is_properties: bool = False) -> Any:
         if isinstance(node, dict):
             if "$ref" in node:
                 name = node["$ref"].rsplit("/", 1)[-1]
                 return resolve(dict(definitions[name]))
+            if is_properties:
+                # Keys of a "properties" map are field names (a field may be called "title")
+                return {key: resolve(value) for key, value in node.items()}
             return {
-                key: resolve(value)
+                key: resolve(value, is_properties=key == "properties")
                 for key, value in node.items()
-                if key not in ("title", "default", "examples")
+                if key not in _DROPPED_SCHEMA_KEYS
             }
         if isinstance(node, list):
             return [resolve(item) for item in node]
