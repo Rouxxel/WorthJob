@@ -345,7 +345,8 @@ a {
 }
 
 /* Brand font on headings and key labels (one weight only, so no synthetic bold) */
-h1, h2, h3, .title, .card-title, .score-value, .score-title, .recommendation .label, summary.card-title {
+/* BBH Bogle is an all-capitals display face: only the app title and score numbers use it */
+.title, .score-value {
   font-family: "BBH Bogle", system-ui, -apple-system, sans-serif;
   font-weight: 400;
   font-synthesis: none;
@@ -438,4 +439,14 @@ a:hover {
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* Headings in the normal font with regular capitalisation */
+h1, h2, h3, .card-title, summary.card-title, .score-title, .recommendation .label {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.recommendation .label {
+  font-weight: 700;
 }

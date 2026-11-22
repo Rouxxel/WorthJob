@@ -37,6 +37,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- Headings are back in the normal font with regular capitalisation. BBH Bogle (all capitals) is now used only for the app title and score numbers.
 - **Side-panel cards were still glued together:** they sit inside `#homeView`, which didn't get the 14px gap. Fixed.
 - **Buttons now match:** every button uses the same font, height and alignment, and the brand font is kept for headings only.
 - **"Delete my account":**
