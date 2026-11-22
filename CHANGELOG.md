@@ -6,6 +6,18 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Three tiers** (migration `0010` adds `pro`):
+
+  | Plan | Price | Analyses per day | Scores |
+  |---|---|---|---|
+  | **Free** | €0 | 5 | Trust only |
+  | **Plus** | €1.99/month | 25 | Trust, Fit and Alignment |
+  | **Pro** | €3.99/month | Unlimited | Everything in Plus |
+
+  - Free-plan analyses skip the Fit and Alignment AI calls (fewer tokens). The report marks those sections as locked (`availability: "locked"`) and the recommendation is labelled "Based on Trust only (Free plan)", with no confidence penalty.
+  - Each investigation records its `plan` and `features`, so reports never change after an upgrade.
+  - `/users/me` exposes `features` and the next tier's offer.
+  - Extension Settings shows three plan cards, with upgrade buttons only for higher tiers ("coming soon"). The landing page pricing shows three tiers.
 - Authorization matrix over every route (no token, invalid token, other user, owner, admin); a new route fails the test until it's classified.
 - Failure-mode suite: Gemini timeout, quota, invalid JSON and auth; Tavily down; storage down; job page 403; pipeline crash; malformed input. Each ends in a clear message with no leaked internals.
 - Full-flow log audit (with fuzzed PDFs), plus rate-limit checks on analyze and client events.

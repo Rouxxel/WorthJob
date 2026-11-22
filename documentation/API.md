@@ -214,7 +214,7 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 
 ### Plans (Phase 10)
 
-`GET /users/me` includes `plan: {id, label, daily_limit, used_today, remaining_today, resets_at, upgrade_available, upgrade_label, upgrade_price_eur_month}`:
+`GET /users/me` includes `plan: {id, label, daily_limit, used_today, remaining_today, resets_at, features, upgrade_available, upgrade_label, upgrade_price_eur_month, upgrade_daily_limit}`. Tiers: **Free** (5 per UTC day, `features: ["trust"]`; Fit and Alignment come back with `availability: "locked"`), **Plus** (€1.99/month, 25 per day, all engines) and **Pro** (€3.99/month, unlimited, all engines). The list below predates Pro:
 - **Free:** `daily_limit` 5 per UTC day.
 - **Plus:** `daily_limit: null`, unlimited.
 
