@@ -17,11 +17,21 @@ chrome.runtime.onInstalled.addListener(function (details) {
     console.error('storage cleanup:', err);
   });
   if (details && details.reason === 'install') recordInstall();
-  chrome.contextMenus.create(
-    { id: MENU_ID, title: 'Analyze this job with WorthJob', contexts: ['page', 'selection'] },
-    () => void chrome.runtime.lastError,
-  );
+  registerContextMenu();
 });
+
+// (Re)create the right-click entry whenever the service worker starts, not only on install:
+// Chrome can restart the worker or keep menus from an older build, which hid the entry.
+function registerContextMenu() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create(
+      { id: MENU_ID, title: 'Analyze this job with WorthJob', contexts: ['page', 'selection', 'link'] },
+      () => void chrome.runtime.lastError,
+    );
+  });
+}
+registerContextMenu();
+chrome.runtime.onStartup.addListener(registerContextMenu);
 
 // Right-click "Analyze this job with WorthJob": the click grants activeTab for this tab only.
 // Open the side panel first (it must happen within the user gesture), then read the page and
