@@ -60,6 +60,23 @@
       </details>
     </section>
 
+    <section class="card dev-card" id="devCard" hidden>
+      <details class="collapsible" id="devDetails">
+        <summary class="card-title">Developer mode <span class="dev-pill">admin</span></summary>
+        <p class="muted small">Switch the backend this extension talks to, for example to test against the API running on your computer. Switching signs you out, because accounts are separate on each backend.</p>
+        <p class="small">Active backend: <code id="devActive"></code></p>
+        <div class="dev-options" role="radiogroup" aria-label="Backend" id="devOptions"></div>
+        <label class="field"><span>Custom backend URL</span><input type="url" id="devCustomUrl" placeholder="http://127.0.0.1:8000" autocomplete="off" spellcheck="false"></label>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="devApply">Use this backend</button>
+          <button type="button" class="btn btn-secondary" id="devCheck">Check connection</button>
+          <button type="button" class="btn btn-secondary" id="devDocs">Open API docs</button>
+        </div>
+        <p class="status" id="devStatus" aria-live="polite"></p>
+        <p class="muted small" id="devInfo"></p>
+      </details>
+    </section>
+
     <section class="card" id="dataCard" hidden>
       <h2 class="card-title">Your data</h2>
       <p class="muted small">Deleting your CV removes the stored file and the profile extracted from it. Past reports keep the snapshot they were created with until you delete them.</p>

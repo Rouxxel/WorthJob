@@ -192,6 +192,8 @@ async def login(session: AsyncSession, payload: LoginRequest) -> TokenResponse:
     user.failed_login_count = 0
     user.locked_until = None
     user.last_login_at = now
+    # ADMIN_EMAILS is the source of truth: grant or revoke admin on every sign-in
+    user.is_admin = user.email in get_settings().admin_emails_list
     if password_needs_rehash(user.password_hash):
         user.password_hash = hash_password(payload.password)
     await session.commit()

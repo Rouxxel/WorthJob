@@ -48,7 +48,9 @@ const entries = files.map((full) => {
   const name = relative(extDir, full).split(sep).join('/');
   let data = readFileSync(full);
   if (backend && name === 'manifest.json') {
-    data = Buffer.from(JSON.stringify({ ...manifest, host_permissions: [`${backend}/*`] }, null, 2) + '\n');
+    // Keep the local backend reachable so admins can switch to it (Settings → Developer mode)
+    const hosts = [...new Set([`${backend}/*`, 'http://localhost:8000/*', 'http://127.0.0.1:8000/*'])];
+    data = Buffer.from(JSON.stringify({ ...manifest, host_permissions: hosts }, null, 2) + '\n');
   }
   if (backend && name === 'lib/config.js') {
     const source = data.toString('utf8');

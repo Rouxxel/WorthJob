@@ -48,7 +48,14 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
   - Non-Chromium browsers are redirected to the Chrome download page; phones get a "desktop only" message.
 - The backend listens on `$PORT` when the host provides one (Render, Railway).
 
-### Fixed (Phase 10)
+- **Developer mode (admins only):** a Settings card where admins switch the extension between the **deployed** backend, **local** (`http://localhost:8000`) or a custom URL.
+  - Custom URLs are limited to the hosts in the manifest's `host_permissions`.
+  - Switching signs you out, because accounts are separate per backend.
+  - The card also has *Check connection* (`/health`) and *Open API docs*, and shows the extension version, ID and reachable hosts.
+  - The side panel shows a "Developer mode · <url>" badge whenever a non-default backend is active, and the card stays visible then, so you can always switch back.
+- Release builds (`npm run package -- --backend <url>`) keep `localhost:8000` and `127.0.0.1:8000` in `host_permissions`, so switching to local works.
+- Admin status now follows `ADMIN_EMAILS` on every sign-in, granted or revoked, not only at registration.
+
 
 - Headings are back in the normal font with regular capitalisation. BBH Bogle (all capitals) is now used only for the app title and score numbers.
 - **Side-panel cards were still glued together:** they sit inside `#homeView`, which didn't get the 14px gap. Fixed.

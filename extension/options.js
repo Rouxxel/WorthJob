@@ -5,7 +5,8 @@
 
 import { createApiClient } from './lib/api.js';
 import { createAuth } from './lib/auth.js';
-import { getBackendBaseUrl } from './lib/config.js';
+import { DEFAULT_BACKEND_BASE_URL, getBackendBaseUrl, STORAGE_KEYS } from './lib/config.js';
+import { backendPresets, presetFor, validateBackendChoice } from './lib/devmode.js';
 import { completenessHint } from './lib/profile.js';
 import { planSummary, priceText, UPGRADE_COMING_SOON } from './lib/plan.js';
 import { el, labelText } from './lib/render.js';
@@ -34,6 +35,7 @@ function describeCv(cv) {
 
 async function load() {
   const user = await auth.getUser();
+  await loadDevMode(user);
   if (!user) return;
   $('accountInfo').textContent = `Signed in as ${user.email}`;
   loadPlan();
@@ -126,6 +128,86 @@ $('upgradePlus').addEventListener('click', () => {
   const status = $('planStatus');
   status.textContent = UPGRADE_COMING_SOON;
   status.className = 'status success';
+});
+
+// ---- Developer mode (admins only) ---------------------------------------------------------
+let devChoice = 'deployed';
+
+async function loadDevMode(user) {
+  const active = await getBackendBaseUrl(storage);
+  const overridden = active !== DEFAULT_BACKEND_BASE_URL;
+  // Visible to admins, and whenever a non-default backend is active (so you can always switch back)
+  $('devCard').hidden = !(user?.is_admin || overridden);
+  if ($('devCard').hidden) return;
+  $('devActive').textContent = active;
+  devChoice = presetFor(active);
+  if (devChoice === 'custom') $('devCustomUrl').value = active;
+  if (overridden) $('devDetails').open = true;
+  const options = [...backendPresets(), { id: 'custom', label: 'Custom URL', url: '' }];
+  $('devOptions').replaceChildren(
+    ...options.map((option) => {
+      const input = el(document, 'input', { attrs: { type: 'radio', name: 'devBackend', value: option.id, id: `dev-${option.id}` } });
+      input.checked = option.id === devChoice;
+      input.addEventListener('change', () => {
+        devChoice = option.id;
+        $('devCustomUrl').disabled = option.id !== 'custom';
+      });
+      return el(document, 'label', { className: 'dev-option', attrs: { for: `dev-${option.id}` } }, [
+        input,
+        el(document, 'span', { text: option.label }),
+        option.url ? el(document, 'code', { className: 'muted small', text: option.url }) : null,
+      ]);
+    }),
+  );
+  $('devCustomUrl').disabled = devChoice !== 'custom';
+  const manifest = chrome.runtime.getManifest();
+  $('devInfo').textContent = `Extension ${manifest.version} · ID ${chrome.runtime.id} · reachable hosts: ${(manifest.host_permissions || []).join(', ')}`;
+}
+
+function chosenBackendUrl() {
+  if (devChoice === 'custom') return $('devCustomUrl').value.trim();
+  return backendPresets().find((p) => p.id === devChoice)?.url || DEFAULT_BACKEND_BASE_URL;
+}
+
+function setDevStatus(text, kind = '') {
+  $('devStatus').textContent = text;
+  $('devStatus').className = `status${kind ? ' ' + kind : ''}`;
+}
+
+$('devApply').addEventListener('click', async () => {
+  const check = validateBackendChoice(chosenBackendUrl(), chrome.runtime.getManifest().host_permissions || []);
+  if (!check.ok) return setDevStatus(check.message, 'error');
+  const current = await getBackendBaseUrl(storage);
+  if (check.url === current) return setDevStatus('Already using this backend.');
+  if (check.url === DEFAULT_BACKEND_BASE_URL) await storage.remove(STORAGE_KEYS.backendBaseUrl);
+  else await storage.set(STORAGE_KEYS.backendBaseUrl, check.url);
+  await storage.remove(STORAGE_KEYS.currentInvestigationId);
+  await auth.logout();
+  setDevStatus(`Switched to ${check.url}. Sign in again from the side panel (accounts are separate per backend).`, 'success');
+  window.setTimeout(() => window.location.reload(), 1500);
+});
+
+$('devCheck').addEventListener('click', async () => {
+  const check = validateBackendChoice(chosenBackendUrl(), chrome.runtime.getManifest().host_permissions || []);
+  if (!check.ok) return setDevStatus(check.message, 'error');
+  setDevStatus(`Checking ${check.url}…`);
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const response = await fetch(`${check.url}/health`, { credentials: 'omit', signal: controller.signal });
+    clearTimeout(timer);
+    const health = await response.json();
+    const kind = health.status === 'ok' ? 'success' : 'error';
+    setDevStatus(`${check.url}: ${health.status} · database ${health.db} · version ${health.version}`, kind);
+  } catch {
+    setDevStatus(`${check.url} isn't reachable. Is the API running there?`, 'error');
+  }
+});
+
+$('devDocs').addEventListener('click', () => {
+  const check = validateBackendChoice(chosenBackendUrl(), chrome.runtime.getManifest().host_permissions || []);
+  if (!check.ok) return setDevStatus(check.message, 'error');
+  window.open(`${check.url}/docs`, '_blank', 'noopener');
 });
 
 $('editProfile').addEventListener('click', () => openStep('profile'));

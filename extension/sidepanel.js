@@ -10,7 +10,7 @@
 
 import { createApiClient } from './lib/api.js';
 import { createAuth } from './lib/auth.js';
-import { STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
+import { DEFAULT_BACKEND_BASE_URL, STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
 import { createPoller } from './lib/poller.js';
 import { captureActiveTab } from './lib/page_capture.js';
 import { planSummary } from './lib/plan.js';
@@ -50,6 +50,8 @@ const els = {
   userEmail: $('userEmail'),
   analyzeForm: $('analyzeForm'),
   planLine: $('planLine'),
+  devBadgeLine: $('devBadgeLine'),
+  devBadge: $('devBadge'),
   planUsage: $('planUsage'),
   upgradeBtn: $('upgradeBtn'),
   analyzePageBtn: $('analyzePageBtn'),
@@ -352,7 +354,10 @@ async function checkConnection() {
 }
 
 async function init() {
-  els.backendUrl.textContent = await getBackendBaseUrl(storage);
+  const backend = await getBackendBaseUrl(storage);
+  els.backendUrl.textContent = backend;
+  els.devBadgeLine.hidden = backend === DEFAULT_BACKEND_BASE_URL;
+  els.devBadge.textContent = `Developer mode · ${backend}`;
   const cached = await auth.getUser();
   render(cached);
   if (!cached) return;

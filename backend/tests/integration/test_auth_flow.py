@@ -188,3 +188,25 @@ def test_every_table_has_rls_and_nothing_is_public(migrated_database_url):
     )
     assert no_rls == []
     assert tables == [(14,)]
+
+
+async def test_admin_status_follows_admin_emails_on_sign_in(api, settings_env, clean_db):
+    """An account registered before its email was added to ADMIN_EMAILS becomes admin at the next sign-in."""
+    from tests.integration.conftest import run_sql
+
+    await api.post(
+        "/auth/register", json={"email": "late.admin@company.co.uk", "password": "Str0ng!Passw0rd"}
+    )
+    assert run_sql(
+        clean_db, "SELECT is_admin FROM worthjob.users WHERE email = 'late.admin@company.co.uk'"
+    ) == [(False,)]
+    settings_env(ADMIN_EMAILS="boss@company.co.uk,late.admin@company.co.uk")
+    login = await api.post(
+        "/auth/login", json={"email": "late.admin@company.co.uk", "password": "Str0ng!Passw0rd"}
+    )
+    assert login.json()["user"]["is_admin"] is True
+    settings_env(ADMIN_EMAILS="boss@company.co.uk")
+    login = await api.post(
+        "/auth/login", json={"email": "late.admin@company.co.uk", "password": "Str0ng!Passw0rd"}
+    )
+    assert login.json()["user"]["is_admin"] is False

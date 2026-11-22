@@ -97,6 +97,13 @@ npm run package    # dist/worthjob-extension-<version>.zip
 
 Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.
 
+## Developer mode (Phase 10, admins only)
+
+- **Where:** Settings → **Developer mode**, visible when `user.is_admin` (from `ADMIN_EMAILS`) or when a non-default backend is active.
+- **Choices:** Deployed (`DEFAULT_BACKEND_BASE_URL`), Local (`http://localhost:8000`) or Custom. `lib/devmode.js` validates the choice against the manifest's `host_permissions`.
+- **Applying:** writes or removes `backendBaseUrl` in storage, clears the current investigation and signs out.
+- **Side panel:** shows a dashed badge "Developer mode · <url>" while an override is active.
+
 ## "Analyze this page" (Phase 10)
 
 - **Side panel:** the **Analyze this page** button runs `captureActiveTab(chrome)` (`lib/page_capture.js`), then calls `POST /jobs/analyze` with `description_source: "page"`.
