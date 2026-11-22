@@ -17,6 +17,7 @@ import { planSummary } from './lib/plan.js';
 import { completenessHint } from './lib/profile.js';
 import { el, labelText, reportSummary } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
+import { friendlyMessage, friendlyStatusMessage, setAdminMode } from './lib/errors.js';
 import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
 import { checkJobUrl } from './lib/url.js';
 
@@ -122,6 +123,7 @@ function render(user, message) {
   els.homeView.hidden = !signedIn;
   els.logoutBtn.hidden = !signedIn;
   els.diagnostics.hidden = !user?.is_admin;
+  setAdminMode(user?.is_admin);
   if (signedIn) {
     els.userName.textContent = user.display_name || user.email.split('@')[0];
     els.userEmail.textContent = user.email;
@@ -207,7 +209,7 @@ async function finish(status) {
   if (status.status === 'needs_manual_input') {
     // Keep the id stored: reopening the panel shows this step again
     waitingId = status.investigation_id;
-    els.manualReason.textContent = status.error_message_public || 'We couldn’t read this page.';
+    els.manualReason.textContent = friendlyStatusMessage(status, 'We couldn’t read this page.');
     els.manualCard.hidden = false;
     els.resultCard.hidden = true;
     els.manualText.focus();
@@ -232,7 +234,7 @@ async function finish(status) {
   } else {
     reportId = null;
     els.resultTitle.textContent = status.status === 'failed' ? 'Analysis failed' : 'More information needed';
-    els.resultText.textContent = status.error_message_public || status.stage_label || '';
+    els.resultText.textContent = friendlyStatusMessage(status, status.stage_label || '');
     els.openReportBtn.hidden = true;
     els.resultCard.hidden = false;
   }
@@ -249,7 +251,7 @@ async function follow(investigationId) {
     els.analyzeBtn.disabled = false;
     els.progressCard.hidden = true;
     if (error.status === 404) await storage.remove(STORAGE_KEYS.currentInvestigationId);
-    if (error.status !== 401) setStatus(els.analyzeStatus, error.message || 'Could not check progress.', 'error');
+    if (error.status !== 401) setStatus(els.analyzeStatus, friendlyMessage(error, 'Could not check progress.'), 'error');
   }
 }
 
@@ -265,7 +267,7 @@ async function startAnalysis(body, statusEl) {
     showProgress({ status: 'queued', progress_pct: 0, stage_label: 'Queued' });
     await follow(created.investigation_id);
   } catch (error) {
-    if (error.status !== 401) setStatus(statusEl, error.message || 'Could not start the analysis.', 'error');
+    if (error.status !== 401) setStatus(statusEl, friendlyMessage(error, 'Could not start the analysis.'), 'error');
   } finally {
     els.analyzeBtn.disabled = false;
     els.analyzePageBtn.disabled = false;
@@ -314,7 +316,7 @@ async function onManualSubmit(event) {
     els.manualCount.textContent = '0';
     await follow(waitingId);
   } catch (error) {
-    if (error.status !== 401) setStatus(els.manualStatus, error.message || 'Could not continue the analysis.', 'error');
+    if (error.status !== 401) setStatus(els.manualStatus, friendlyMessage(error, 'Could not continue the analysis.'), 'error');
   } finally {
     els.manualBtn.disabled = false;
   }
@@ -336,7 +338,7 @@ async function onSubmitAuth(event) {
     // First sign-in after registration: start onboarding (privacy, CV, preferences)
     if (mode === 'register') openOnboarding();
   } catch (error) {
-    setStatus(els.authStatus, error.message || 'Something went wrong.', 'error');
+    setStatus(els.authStatus, friendlyMessage(error, 'Something went wrong.'), 'error');
   } finally {
     els.authSubmit.disabled = false;
     els.password.value = '';
@@ -351,7 +353,7 @@ async function checkConnection() {
     const db = health.db === 'ok' ? 'database ok' : `database ${health.db}`;
     setStatus(els.checkStatus, `Connected · ${db} · v${health.version}`, health.status === 'ok' ? 'success' : 'error');
   } catch (error) {
-    setStatus(els.checkStatus, error.message || 'Request failed', 'error');
+    setStatus(els.checkStatus, friendlyMessage(error, 'Request failed'), 'error');
   } finally {
     els.checkBtn.disabled = false;
   }

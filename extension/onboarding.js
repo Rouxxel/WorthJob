@@ -21,6 +21,7 @@ import {
 } from './lib/profile.js';
 import { el } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
+import { friendlyMessage, setAdminMode } from './lib/errors.js';
 import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
 
 const storage = createStorage();
@@ -32,6 +33,7 @@ const api = createApiClient({
   onUnauthorized: () => auth.logout().then(() => showSignedOut()),
 });
 auth = createAuth({ api, storage });
+auth.getUser().then((user) => setAdminMode(user?.is_admin)).catch(() => {});
 
 const content = document.getElementById('content');
 const stepsNav = document.getElementById('steps');
@@ -139,7 +141,7 @@ function renderCv() {
       setMessage(parsed ? 'Done! Review the extracted profile next.' : state.profile.cv?.parse_error || 'Analysis failed.', parsed ? 'success' : 'error');
       if (parsed) next();
     } catch (error) {
-      setMessage(error.message || 'Upload failed.', 'error');
+      setMessage(friendlyMessage(error, 'Upload failed.'), 'error');
     } finally {
       upload.disabled = false;
     }
@@ -235,7 +237,7 @@ function saveProfileActions() {
       state.candidate = state.profile.candidate_profile;
       next();
     } catch (error) {
-      message.textContent = error.message || 'Could not save.';
+      message.textContent = friendlyMessage(error, 'Could not save.');
       message.className = 'status error';
     } finally {
       save.disabled = false;
@@ -325,7 +327,7 @@ function renderSection(section, isLast) {
         if (advance) next();
         else message.textContent = 'Saved.';
       } catch (error) {
-        message.textContent = error.message || 'Could not save your answers.';
+        message.textContent = friendlyMessage(error, 'Could not save your answers.');
         message.className = 'status error';
       }
     };
@@ -364,7 +366,7 @@ async function init() {
   try {
     [state.catalogue] = await Promise.all([api.get('/profile/questionnaire'), reload()]);
   } catch (error) {
-    content.replaceChildren(card([status(error.message || 'Could not load your profile.', 'error')]));
+    content.replaceChildren(card([status(friendlyMessage(error, 'Could not load your profile.'), 'error')]));
     return;
   }
   const sections = state.catalogue.sections;

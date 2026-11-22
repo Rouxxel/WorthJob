@@ -6,6 +6,13 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Plain-language error messages** (`extension/lib/errors.js`):
+  - Every error shown in the side panel, Settings, onboarding and reports goes through one helper.
+  - Messages the backend already writes for users pass through: sign-in, CV, plan limits, paste the description.
+  - Technical or unexpected failures are replaced, for example "Is it running?", "HTTP 500", "The database is not available", "Invalid authentication token" and "private network, non-standard port". Instead users see messages like *"We can't reach WorthJob right now…"* or *"Something went wrong on our side…"*.
+  - **Admins** (`ADMIN_EMAILS`) see the same message followed by the technical details: `[CODE · HTTP status · original message]`.
+  - The landing page makes no backend calls, and its install and Get Chrome messages were already plain.
+
 - The side panel's **Connection diagnostics** (server URL and *Check connection*) is shown only to admins (`ADMIN_EMAILS`). Regular users no longer see it.
 - **Visible ivory accent:** the previous ivory (`#f4efe1` / `#fffff0`) was indistinguishable from the white body text on dark backgrounds. The accent is now an ivory-gold (`--accent: #e2cf9a`, `--accent-strong: #ecdcb0`), with stronger accent borders, in both the extension and the landing page (`--color-ivory`).
 - **"Any" option in the questionnaire:** added to employment type, work mode, willingness to relocate and every company preference (size, stage, culture, management style, team structure, hierarchy).

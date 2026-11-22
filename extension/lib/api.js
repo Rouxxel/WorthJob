@@ -26,9 +26,9 @@ export class ApiError extends Error {
 }
 
 const FALLBACK_MESSAGES = {
-  TIMEOUT: 'The WorthJob server took too long to respond. Please try again.',
-  NETWORK_ERROR: 'Could not reach the WorthJob server. Is it running?',
-  INVALID_RESPONSE: 'The WorthJob server sent an unexpected response.',
+  TIMEOUT: 'WorthJob is taking longer than usual to respond. Please try again in a minute.',
+  NETWORK_ERROR: 'We can\u2019t reach WorthJob right now. Check your internet connection and try again.',
+  INVALID_RESPONSE: 'Something went wrong on our side. Please try again in a few minutes.',
 };
 
 /**

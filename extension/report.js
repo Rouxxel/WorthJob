@@ -8,6 +8,7 @@ import { createAuth } from './lib/auth.js';
 import { getBackendBaseUrl } from './lib/config.js';
 import { el, renderReport } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
+import { friendlyMessage, setAdminMode } from './lib/errors.js';
 import { trackEvent } from './lib/analytics.js';
 
 const storage = createStorage();
@@ -18,6 +19,7 @@ const api = createApiClient({
   onUnauthorized: () => auth.logout(),
 });
 auth = createAuth({ api, storage });
+auth.getUser().then((user) => setAdminMode(user?.is_admin)).catch(() => {});
 
 const container = document.getElementById('report');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +39,7 @@ async function load() {
     trackEvent(api, 'report_viewed');
     document.title = `WorthJob: ${report.job?.title || report.job?.domain || 'report'}`;
   } catch (error) {
-    showMessage(error.message || 'Could not load this report.');
+    showMessage(friendlyMessage(error, 'Could not load this report.'));
   }
 }
 
@@ -78,7 +80,7 @@ function feedbackWidget(id) {
       await api.post(`/reports/${id}/feedback`, { ...state, comment: comment.value.trim() || null });
       statusEl.textContent = 'Thanks for your feedback!';
     } catch (error) {
-      statusEl.textContent = error.message || 'Could not send feedback.';
+      statusEl.textContent = friendlyMessage(error, 'Could not send feedback.');
       send.disabled = false;
     }
   });

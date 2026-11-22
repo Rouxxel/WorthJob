@@ -11,6 +11,7 @@ import { completenessHint } from './lib/profile.js';
 import { isUpgrade, planSummary, UPGRADE_COMING_SOON } from './lib/plan.js';
 import { el, labelText } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
+import { friendlyMessage, setAdminMode } from './lib/errors.js';
 import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
 
 const storage = createStorage();
@@ -37,6 +38,7 @@ function describeCv(cv) {
 
 async function load() {
   const user = await auth.getUser();
+  setAdminMode(user?.is_admin);
   await loadDevMode(user);
   if (!user) return;
   $('accountInfo').textContent = `Signed in as ${user.email}`;
@@ -49,7 +51,7 @@ async function load() {
     $('completeness').textContent = completenessHint(profile.completeness) || 'Your profile is complete.';
     $('deleteCv').disabled = !profile.cv;
   } catch (error) {
-    $('completeness').textContent = error.message || 'Could not load your profile.';
+    $('completeness').textContent = friendlyMessage(error, 'Could not load your profile.');
   }
 }
 
@@ -74,7 +76,7 @@ async function loadHistory() {
             await api.delete(`/reports/${item.investigation_id}`);
             await loadHistory();
           } catch (error) {
-            window.alert(error.message || 'Could not delete the report.');
+            window.alert(friendlyMessage(error, 'Could not delete the report.'));
           }
         });
         return el(document, 'li', {}, [open, remove]);
@@ -104,7 +106,7 @@ $('deleteAccount').addEventListener('click', async () => {
     for (const id of ['profileCard', 'historyCard', 'planCard']) $(id).hidden = true;
     $('accountInfo').textContent = 'Not signed in.';
   } catch (error) {
-    statusEl.textContent = error.message || 'Could not delete your account.';
+    statusEl.textContent = friendlyMessage(error, 'Could not delete your account.');
     statusEl.className = 'status error';
   }
 });
@@ -224,7 +226,7 @@ $('deleteCv').addEventListener('click', async () => {
     statusEl.className = 'status success';
     await load();
   } catch (error) {
-    statusEl.textContent = error.message || 'Could not delete your CV.';
+    statusEl.textContent = friendlyMessage(error, 'Could not delete your CV.');
     statusEl.className = 'status error';
   }
 });

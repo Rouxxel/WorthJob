@@ -97,6 +97,19 @@ npm run package    # dist/worthjob-extension-<version>.zip
 
 Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.
 
+## Error messages
+
+`lib/errors.js` decides what users see when something fails.
+
+| Situation | Message |
+|---|---|
+| The backend message is already user-ready (`FRIENDLY_CODES`: sign-in, CV, quota, page capture...) | Shown as is |
+| A known technical failure (`PLAIN_MESSAGES`: network, timeout, 5xx, rate limit, invalid token, blocked URL, validation...) | Replaced with plain language |
+| An unrecognised failure | The screen's own fallback, for example "Could not delete the report." |
+| An admin is signed in | The same message plus `[CODE · HTTP status · original message]` |
+
+Each page calls `setAdminMode(user.is_admin)` once it knows who is signed in. For analysis statuses, `friendlyStatusMessage()` replaces only the technical `URL_BLOCKED` text; the pipeline's other messages are already written for users.
+
 ## Silent health check
 
 Clicking the header logo or the WorthJob name and slogan, on the side panel, Settings or onboarding, sends `GET {backend}/health`.
