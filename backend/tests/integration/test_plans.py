@@ -109,3 +109,30 @@ async def test_daily_limits_per_tier(api, fake_fetch, monkeypatch, clean_db):
         None,
         False,
     )
+
+
+async def test_admins_always_get_the_highest_tier(
+    api, fake_fetch, monkeypatch, clean_db, settings_env
+):
+    settings_env(ADMIN_EMAILS="owner@company.co.uk")
+    monkeypatch.setitem(config_loader["plans"]["free"], "features", ["trust"])
+    headers = await signed_in(api, email="owner@company.co.uk")
+    me = (await api.get("/users/me", headers=headers)).json()
+    assert me["is_admin"] is True
+    assert (
+        me["plan"]["id"],
+        me["plan"]["daily_limit"],
+        me["plan"]["features"],
+        me["plan"]["upgrade_available"],
+    ) == ("pro", None, ["trust", "fit", "alignment"], False)
+    # stored plan is untouched (still free); the admin tier is computed from ADMIN_EMAILS
+    assert run_sql(
+        clean_db, "SELECT plan FROM worthjob.users WHERE email = 'owner@company.co.uk'"
+    ) == [("free",)]
+    created = await analyze(api, headers, 99)
+    await get_runner().wait_idle()
+    report = (
+        await api.get(f"/reports/{created.json()['investigation_id']}", headers=headers)
+    ).json()
+    assert report["engine_versions"]["plan"] == "pro"
+    assert report["fit"]["availability"] != "locked"

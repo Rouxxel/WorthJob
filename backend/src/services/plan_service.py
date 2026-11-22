@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # Other files imports
 from src.core_specs.configuration.config_loader import config_loader
+from src.core_specs.configuration.settings import get_settings
 from src.resources.db.orm import UserOrm
 from src.resources.db.repositories.investigation_repository import InvestigationRepository
 from src.utils.errors import AppError
@@ -61,6 +62,33 @@ def plan_config(plan_id: str) -> dict[str, Any]:
     return plans.get(plan_id) or plans["free"]
 
 
+def highest_plan_id() -> str:
+    """The top tier: unlimited analyses, then the highest price (Pro)."""
+    plans = config_loader["plans"]
+    return max(
+        plans,
+        key=lambda pid: (
+            plans[pid].get("daily_analyses") is None,
+            plans[pid].get("price_eur_month") or 0,
+        ),
+    )
+
+
+def effective_plan_id(user: UserOrm) -> str:
+    """
+    The plan that applies to the user: admins (ADMIN_EMAILS) always get the highest tier.
+
+    Parameters:
+        user: The account.
+
+    Returns:
+        A plan id from config_file.json → plans.
+    """
+    if user.is_admin or user.email in get_settings().admin_emails_list:
+        return highest_plan_id()
+    return user.plan if user.plan in config_loader["plans"] else "free"
+
+
 def _start_of_day(now: datetime) -> datetime:
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -78,7 +106,7 @@ async def usage(session: AsyncSession, user: UserOrm, now: Optional[datetime] = 
         PlanUsage: Plan, limit, used and remaining analyses, reset time, upgrade offer.
     """
     now = now or datetime.now(UTC)
-    plan_id = user.plan if user.plan in config_loader["plans"] else "free"
+    plan_id = effective_plan_id(user)
     cfg = plan_config(plan_id)
     limit = cfg.get("daily_analyses")
     used = await InvestigationRepository(session, user.id).count_created_since(_start_of_day(now))
@@ -128,5 +156,5 @@ async def check_can_analyze(session: AsyncSession, user: UserOrm) -> None:
 
 def features_for(user: UserOrm) -> list[str]:
     """Engines included in the user's plan (stored on each investigation at creation)."""
-    plan_id = user.plan if user.plan in config_loader["plans"] else "free"
+    plan_id = effective_plan_id(user)
     return list(plan_config(plan_id).get("features") or ["trust"])

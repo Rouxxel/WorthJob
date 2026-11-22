@@ -10,6 +10,8 @@
 | Plus | €1.99/month | 25 | Trust, Fit, Alignment | Display only (`users.plan` set manually) |
 | Pro | €3.99/month | Unlimited | Trust, Fit, Alignment | Display only |
 
+Accounts in `ADMIN_EMAILS` always get the highest tier (Pro), computed at request time.
+
 ## 2. MCP tier (planned): €9.99/month
 
 **What it is:** programmatic access to WorthJob's **investigative work**, meaning safe retrieval and extraction, independent employer research, evidence and deterministic Trust signals. AI agents and automated job-search workflows use it through an **MCP server** (Model Context Protocol, the standard way agents call external tools), backed by a public REST API with API keys.
