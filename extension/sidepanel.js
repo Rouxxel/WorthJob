@@ -13,6 +13,7 @@ import { createAuth } from './lib/auth.js';
 import { STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
 import { createPoller } from './lib/poller.js';
 import { completenessHint } from './lib/profile.js';
+import { reportSummary } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
 import { checkJobUrl } from './lib/url.js';
 
@@ -160,6 +161,13 @@ async function finish(status) {
     reportId = status.report_id;
     els.resultTitle.textContent = 'Report ready';
     els.resultText.textContent = 'Open the report to see what WorthJob found.';
+    try {
+      const summary = reportSummary(await api.get(`/reports/${reportId}`));
+      els.resultTitle.textContent = summary.confidence ? `${summary.label} (confidence: ${summary.confidence})` : summary.label;
+      els.resultText.textContent = summary.topConcern ? `${summary.scores}. Top concern: ${summary.topConcern}` : summary.scores;
+    } catch {
+      // The full report is still one click away
+    }
     els.openReportBtn.hidden = false;
     els.resultCard.hidden = false;
   } else {

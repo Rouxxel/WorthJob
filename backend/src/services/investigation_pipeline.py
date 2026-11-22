@@ -45,7 +45,7 @@ from src.engines.alignment_engine import (
     llm_dealbreakers,
 )
 from src.engines.fit_engine import FIT_ENGINE_VERSION, assess_fit
-from src.engines.trust_engine import TRUST_ENGINE_VERSION, assess_trust, interim_label
+from src.engines.trust_engine import TRUST_ENGINE_VERSION, assess_trust
 from src.resources.db.orm import (
     AlignmentAssessmentOrm,
     FitAssessmentOrm,
@@ -59,6 +59,14 @@ from src.models.llm.analysis_schemas import EvidenceAnalysis, JobNormalization
 from src.models.llm.engine_schemas import AlignmentSignals, FitMapping
 from src.services import analytics_service, prompt_service, research_service
 from src.services.findings import validate_findings
+from src.services.narrative_service import narrate
+from src.services.recommendation_service import (
+    LABEL_TEXT,
+    RECOMMENDATION_VERSION,
+    EngineSummary,
+    Recommendation,
+    recommend,
+)
 from src.services.job_extraction_service import ExtractedJob, extract_from_html, extract_from_text
 from src.services.providers import factory as providers
 from src.services.providers.errors import ProviderError
@@ -66,7 +74,7 @@ from src.services.retrieval.fetcher import FetchResult, fetch_job_page
 from src.utils.custom_logger import log_handler
 
 """VARIABLES-----------------------------------------------------------"""
-PIPELINE_VERSION = "partial-0.4"
+PIPELINE_VERSION = "pipeline-1.0"
 EXTRACTION_VERSION = "deterministic-0.1"
 STAGE_LABELS = {
     "queued": "Queued",
@@ -279,6 +287,43 @@ async def _analyze_evidence(
     return data
 
 
+def combine_engines(trust, fit, alignment) -> Recommendation:
+    """Feed the three engine outputs to the recommendation service (the only place they meet)."""
+    positives = [f["statement"] for f in trust.findings if f["direction"] == "reassurance"]
+    concerns = [
+        f["statement"]
+        for f in sorted(
+            trust.findings,
+            key=lambda f: {"critical": 0, "high": 1, "medium": 2, "low": 3}[f["severity"]],
+        )
+        if f["direction"] == "risk" and f["severity"] in ("critical", "high", "medium")
+    ]
+    if fit.fit_score is not None:
+        positives.append(
+            f"You match {len(fit.matching_skills)} of {len(fit.requirements)} listed requirements."
+        )
+        concerns += [
+            f"Required skill you said you don't have: {r['requirement']}"
+            for r in fit.requirements
+            if r["importance"] == "must" and r["state"] == "explicitly_lacking"
+        ]
+    positives += alignment.matches[:2]
+    concerns += alignment.conflicts[:2]
+    triggered = [d["label"] for d in alignment.dealbreakers if d["status"] == "triggered"]
+    return recommend(
+        trust=EngineSummary("trust", trust.trust_score, trust.confidence),
+        fit=EngineSummary("fit", fit.fit_score, fit.confidence, fit.status),
+        alignment=EngineSummary(
+            "alignment", alignment.alignment_score, alignment.confidence, alignment.status
+        ),
+        critical_flags=[flag["statement"] for flag in trust.critical_flags],
+        high_trust_concern=trust.has_high_concern,
+        triggered_dealbreakers=triggered,
+        positives=positives,
+        concerns=concerns,
+    )
+
+
 def _requirements(normalized: JobNormalization) -> list[dict]:
     return [
         {"text": r.text, "importance": r.importance}
@@ -433,26 +478,28 @@ async def run(investigation_id: uuid.UUID) -> None:
                     ),
                 )
             await _stub_stage(investigation_id, status)
+        stored_analysis = {
+            "normalized_job": normalized.model_dump(),
+            "evidence_analysis": evidence_analysis,
+            "research": {
+                "coverage": research.coverage,
+                "queries": len(research.queries),
+                "failed_queries": research.failed_queries,
+                "evidence_count": len(research.evidence),
+            },
+            "degradations": degradations,
+        }
         await _set(
             investigation_id,
             "scoring",
             95,
-            analysis={
-                "normalized_job": normalized.model_dump(),
-                "evidence_analysis": evidence_analysis,
-                "research": {
-                    "coverage": research.coverage,
-                    "queries": len(research.queries),
-                    "failed_queries": research.failed_queries,
-                    "evidence_count": len(research.evidence),
-                },
-                "degradations": degradations,
-            },
+            analysis=stored_analysis,
             prompt_versions={
                 "job_normalization": f"v{prompt_service.ACTIVE_VERSIONS['job_normalization']}",
                 "evidence_analysis": f"v{prompt_service.ACTIVE_VERSIONS['evidence_analysis']}",
                 "fit_mapping": f"v{prompt_service.ACTIVE_VERSIONS['fit_mapping']}",
                 "alignment_signals": f"v{prompt_service.ACTIVE_VERSIONS['alignment_signals']}",
+                "narrative": f"v{prompt_service.ACTIVE_VERSIONS['narrative']}",
             },
         )
     except _StopPipeline:
@@ -527,16 +574,38 @@ async def run(investigation_id: uuid.UUID) -> None:
         )
         await session.commit()
 
+    recommendation = combine_engines(trust, fit, alignment)
+    recommendation_record = recommendation.to_dict()
+    narrative = await narrate(
+        llm,
+        LABEL_TEXT[recommendation.label],
+        recommendation.explanation,
+        {
+            "positives": recommendation.key_positives[:4],
+            "concerns": recommendation.key_concerns[:4],
+            "unknowns": alignment.unknowns[:2]
+            + [f["statement"] for f in trust.findings if f["type"] == "unknown"][:2],
+        },
+        extracted.description_text,
+    )
+    if narrative:
+        recommendation_record["narrative"] = narrative
+
     await _set(
         investigation_id,
         "completed",
         100,
         stage=None,
         completed_at=datetime.now(UTC),
-        recommendation_label=interim_label(trust),
-        overall_score=trust.trust_score,
-        confidence=trust.confidence,
-        weights_used={"trust": trust.weights, "recommendation": "trust_only"},
+        recommendation_label=recommendation.label,
+        overall_score=recommendation.overall_score,
+        confidence=recommendation.confidence,
+        weights_used={
+            "recommendation": recommendation.weights_used,
+            "trust": trust.weights,
+            "gates": recommendation.gates,
+        },
+        analysis={**stored_analysis, "recommendation": recommendation_record},
         engine_versions={
             "pipeline": PIPELINE_VERSION,
             "extraction": EXTRACTION_VERSION,
@@ -545,9 +614,10 @@ async def run(investigation_id: uuid.UUID) -> None:
             "trust": TRUST_ENGINE_VERSION,
             "fit": FIT_ENGINE_VERSION,
             "alignment": ALIGNMENT_ENGINE_VERSION,
+            "recommendation": RECOMMENDATION_VERSION,
         },
     )
-    log_handler.info("Investigation %s completed (trust-only)", investigation_id)
+    log_handler.info("Investigation %s completed (%s)", investigation_id, recommendation.label)
     await analytics_service.track(
         "job_scan_completed",
         user_id=investigation.user_id,

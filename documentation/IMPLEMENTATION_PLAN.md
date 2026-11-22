@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.10 (Phase 7 done; 1.9 Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–7 done; Phase 8 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
+**Version:** 1.11 (Phase 8 done; 1.10 Phase 7 done; 1.9 Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–8 done; Phase 9 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -714,7 +714,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | **Done** (2026-11-22) |
 | 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | **Done** (2026-11-22) |
 | 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | **Done** (2026-11-22) |
-| 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report | Not started |
+| 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report | **Done** (2026-11-22) |
 | 9 | History, feedback, analytics, deletion | P0 (+P1 feedback) | 17–20 h | Saved reports, events, admin metrics, deletion | Not started |
 | 10 | Hardening, local deployment, launch | P0 | 17–24 h | Security tests, `v1.0.0` release via CD, local deployment, real-ad testing, user testing, demo | Not started |
 | 11 | P1 improvements + cloud deployment | P1 | Post-hackathon | Caching, refresh tokens, better history and confidence, Railway deployment | Not started |
@@ -1332,6 +1332,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 8 — Recommendation Engine and Report
 
+> **Status: Done (2026-11-22)**, with one exception: the safety-gate test and the report contract pass, and acceptance criteria §21.8–21.11 and §21.15 are demonstrated end to end with fake providers and fixtures. **The demonstration on real URLs with live Gemini and Tavily is still open (gap G-090)**, because it needs rotated keys. Completion notes are at the end of this phase.
+
 **Goal:** One clear, safety-gated, explainable conclusion and the full report.
 **PRD:** §10 (entire), §11 (entire), §7.3, §21.9–21.11, §21.15.
 
@@ -1370,6 +1372,28 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - PRD acceptance criteria §21.8–21.11 and §21.15 are demonstrated on real URLs; the safety-gate test passes.
+
+
+### Completion notes (Phase 8)
+
+**Delivered:**
+
+- **`recommendation_service.py` (`recommendation-1.0`):** 40/35/25 with renormalization, the safety gate (critical flag or trust < 25), dealbreaker, trust-concern and low-confidence caps, confidence from engine confidences minus missing engines, and stored gates, weights and key points.
+- **Report:**
+  - Combined recommendation (`available` with all three engines, otherwise `limited`).
+  - Next steps only from real unknowns, possible dealbreakers and unverified must-haves.
+  - The explainability block (PRD §10.4), the disclosures and the final contract.
+- **Optional narrative pass**, validated (ids cited, no new numbers) with template fallback; off by default.
+- **Extension:**
+  - Report: three always-visible score cards, coloured label with confidence, expandable explainability with evidence links, disclaimer, focus styles.
+  - Side-panel result card: label, scores and top concern.
+- **Tests:** decision table (13 rows incl. boundaries), reweighting, narrative validation (8 cases), next steps, explainability; integration safety gate (scam ad with Fit ≥ 50 and Alignment 100 → Do Not Apply) and report contract; 42 extension tests.
+- **Docs:** SCORING_METHODOLOGY §11 (decision table, one worked example per label, narrative rules), ARCHITECTURE §3d (final pipeline), API (final report example), AI_PROMPTS, EXTENSION, `user/USER_GUIDE.md`, CHANGELOG 0.9.0, GAPS G-090–G-094.
+
+**Open:**
+
+- G-090: demonstrate on real URLs once live keys are available.
+- G-092: the `report_viewed` event (Phase 9 analytics endpoint).
 
 ---
 

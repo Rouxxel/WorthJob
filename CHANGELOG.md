@@ -4,6 +4,30 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.9.0] - Recommendation engine and full report (Phase 8)
+
+### Added
+
+- **Recommendation service** (`recommendation_service.py`, `recommendation-1.0`), the only place the engines meet:
+  - Overall score = Trust 40 % + Fit 35 % + Alignment 25 %, rebalanced when Fit or Alignment can't be scored, with confidence lowered one level per missing engine.
+  - **Safety gate:** a critical flag or trust < 25 gives Do Not Apply.
+  - Caps: a triggered dealbreaker gives at most Low Priority; a high trust concern or low confidence gives at most Proceed With Caution.
+  - Gates applied, weights used, key positives and concerns are stored in `analysis.recommendation` and `weights_used`.
+- **Full report:**
+  - Recommendation `available` when all three engines contribute.
+  - Suggested next steps built only from verification steps, possible or unknown dealbreakers, unknown key preferences and unverified must-haves.
+  - **Explainability block** (PRD §10.4): attractive / unsuitable / risks / unknowns with evidence and counts by finding type.
+- **Optional narrative pass** (`narrative.v1`, off by default): every sentence must cite item ids and may not introduce new numbers; otherwise the template explanation is used.
+- Extension:
+  - Report: three always-visible score cards, colour-coded label with confidence, expandable explainability sections with evidence links, a disclaimer, keyboard focus styles.
+  - Side panel: the result card shows the label, all three scores and the top concern ("Open full report").
+- Docs: `user/USER_GUIDE.md` v1, the recommendation decision table, the final pipeline and the final report schema.
+
+### Changed
+
+- Pipeline version `pipeline-1.0`; the interim Trust-only label is replaced by the combined recommendation.
+- Version 0.9.0.
+
 ## [0.8.0] - Candidate Fit and Personal Alignment engines (Phase 7)
 
 ### Added

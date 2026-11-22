@@ -164,6 +164,13 @@ class ReportResponse(BaseModel):
         default=None, description="Community Intelligence (P2); null in the MVP."
     )
     next_steps: list[str] = Field(default_factory=list)
+    explainability: Optional[dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "PRD 10.4: attractive, unsuitable, risks, unknowns ({text, source, type, evidence}) "
+            "and counts by finding type"
+        ),
+    )
     evidence: list[EvidenceItem] = Field(default_factory=list)
     disclosures: list[str] = Field(
         default_factory=list, description="What could not be retrieved or analysed."

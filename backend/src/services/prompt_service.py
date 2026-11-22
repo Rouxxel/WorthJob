@@ -38,6 +38,7 @@ ACTIVE_VERSIONS = {
     "cv_extraction": 1,
     "fit_mapping": 1,
     "alignment_signals": 1,
+    "narrative": 1,
 }
 MAX_JOB_TEXT_CHARS = 20_000
 MAX_CONTEXT_CHARS = 30_000

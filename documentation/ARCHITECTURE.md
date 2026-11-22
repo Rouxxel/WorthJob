@@ -1,6 +1,6 @@
 # WorthJob — Architecture
 
-**Version:** 1.4 (Phase 4). Updated in Phases 2, 4 and 8 (plan §5.1).
+**Version:** 2 (Phase 8). Updated in Phases 2, 4 and 8 (plan §5.1).
 
 ## 1. Components
 
@@ -173,6 +173,30 @@ Degradations are disclosed in the report and will lower confidence in Phases 5�
 - On startup, every non-terminal investigation from a previous process is marked `failed` / `INTERRUPTED`. On shutdown, running tasks are cancelled.
 - **Limits:** a restart interrupts running analyses (the user retries). Only one API process (`WORKERS=1`) may run investigations, because the runner and rate limits live in memory. The upgrade path is an `arq` worker on Redis.
 - The pipeline only starts investigations in `queued`, so a duplicate schedule is a no-op.
+
+## 3d. Final pipeline (Phase 8)
+
+```mermaid
+graph TD
+  A[POST /jobs/analyze] --> Q[queued: URL normalized, SSRF shape check, snapshots frozen]
+  Q --> F[fetching: SSRF-guarded fetch, or the pasted description]
+  F -->|blocked / unreadable| M[needs_manual_input → POST manual-input]
+  F --> E[extracting: JSON-LD/meta/text + Gemini job_normalization]
+  E --> R[researching: Tavily queries → evidence ev_0..n]
+  R --> AN[analyzing: evidence_analysis ∥ fit_mapping ∥ alignment_signals]
+  AN --> S[scoring]
+  S --> T[Trust Engine]
+  S --> FI[Fit Engine: candidate snapshot]
+  S --> AL[Alignment Engine: preferences snapshot]
+  T --> REC[Recommendation service: 40/35/25, safety gate, caps]
+  FI --> REC
+  AL --> REC
+  REC --> N[optional narrative pass, validated]
+  N --> C[completed: risk_reports, fit_assessments, alignment_assessments, analysis.recommendation]
+  C --> REP[GET /reports/id: PRD §11 + explainability + next steps]
+```
+
+The engines are independent pure functions of `(job, evidence, own snapshot, LLM signals)`; only the recommendation service combines them. Every provider failure degrades the run (recorded in `analysis.degradations` and disclosed) rather than failing it.
 
 ## 4. Configuration
 

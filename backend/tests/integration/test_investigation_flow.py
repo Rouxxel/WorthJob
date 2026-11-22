@@ -49,7 +49,9 @@ async def test_analyze_runs_to_completion_with_trust_only_report(api, clean_db):
         "low_priority",
         "do_not_apply",
     }
-    assert "Trust-only" in report["recommendation"]["explanation"]
+    # No CV or preferences: Fit and Alignment are excluded, weights rebalanced, confidence lowered
+    assert "Not included: Candidate Fit" in report["recommendation"]["explanation"]
+    assert report["recommendation"]["confidence"] in {"low", "medium"}
     assert report["trust"]["availability"] == "available"
     assert 0 <= report["trust"]["trust_score"] <= 100
     assert report["fit"]["availability"] == "unavailable"  # no CV
@@ -64,6 +66,7 @@ async def test_analyze_runs_to_completion_with_trust_only_report(api, clean_db):
         "trust": "trust-1.0",
         "fit": "fit-1.0",
         "alignment": "alignment-1.0",
+        "recommendation": "recommendation-1.0",
     }
     assert report["job"]["title"] == "Senior Backend Developer | Example Board"
     assert report["job"]["work_mode"] == "hybrid"

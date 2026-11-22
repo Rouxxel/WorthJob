@@ -1,6 +1,6 @@
 # WorthJob — Chrome extension
 
-**Version:** 2.1 (Phase 7). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
+**Version:** 3 (Phase 8). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
 
 ## 1. Pages
 
@@ -54,7 +54,7 @@ sequenceDiagram
 | `poller.js` | Status polling with backoff and cancellation | `tests/poller.test.mjs` |
 | `url.js` | Client-side job URL check (the backend is authoritative) | `tests/render.test.mjs` |
 | `profile.js` | Pure onboarding helpers: `toggleMulti` (exclusive option), `toggleRanked`, `parseTextList`, `buildPreferences`, skill editing (`removeSkill`, `markLacking`, `unmarkLacking`, `addSkill`), `completenessHint` | `tests/profile.test.mjs` |
-| `render.js` | `reportViewModel` (pure), `bandText`, `groupFindings`, and `renderReport` / `el` / `link` (Trust section: bands, critical banner, findings grouped by type with `[ev_n]` evidence links, verification steps). Phase 7: `fitGroups` (matched / unverified / gap chips), `alignmentRows` (status always Match, Conflict or **Unknown**, never blank), `dealbreakerBadges`, `renderFit`, `renderAlignment`. DOM building **without any HTML parsing**; links are http(s) only with `rel="noopener noreferrer"` | `tests/render.test.mjs` (fake DOM, XSS strings stay text) |
+| `render.js` | `reportViewModel` (pure), `bandText`, `groupFindings`, and `renderReport` / `el` / `link` (Trust section: bands, critical banner, findings grouped by type with `[ev_n]` evidence links, verification steps). Phase 7: `fitGroups` (matched / unverified / gap chips), `alignmentRows` (status always Match, Conflict or **Unknown**, never blank), `dealbreakerBadges`, `renderFit`, `renderAlignment`. Phase 8: `scoreCards` (the three scores, always shown), `reportSummary` (side-panel result card: label, confidence, scores, top concern), `renderExplainability` (expandable `<details>` groups with evidence links). DOM building **without any HTML parsing**; links are http(s) only with `rel="noopener noreferrer"` | `tests/render.test.mjs` (fake DOM, XSS strings stay text) |
 
 ## 4. Storage keys (`chrome.storage.local`)
 

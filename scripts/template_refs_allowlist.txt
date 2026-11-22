@@ -7,3 +7,4 @@ extension/background.js :: clickCount :: Removes the legacy storage key from old
 extension/lib/config.js :: clickCount :: LEGACY_STORAGE_KEYS lists the old key so it can be cleaned up
 extension/tests/config.test.mjs :: clickCount :: Tests the legacy storage key cleanup
 backend/src/services/job_extraction_service.py :: "template", :: The HTML <template> element is skipped during text extraction (HTML tag name, not a leftover)
+extension/report.css :: grid-template-columns :: Standard CSS grid property name, not a leftover

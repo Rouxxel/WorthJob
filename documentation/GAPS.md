@@ -4,7 +4,7 @@ A living list of gaps found during implementation: things that are missing, defe
 
 **Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
 
-Last updated: 2026-11-22 (end of Phase 7).
+Last updated: 2026-11-22 (end of Phase 8).
 
 ## Open
 
@@ -85,8 +85,17 @@ Last updated: 2026-11-22 (end of Phase 7).
 | G-081 | Fit, alignment and value weights are **untuned**; calibrate with real ads and user feedback (Phase 9 feedback). | Medium | Dev | Phase 10 |
 | G-082 | Requirement-to-skill matching relies on the model plus a whole-word override for "don't have"; synonyms (for example "k8s" vs "Kubernetes") aren't normalized. | Medium | Dev | P1 |
 | G-083 | Hourly and daily salaries assume full-time hours (2080 h, 220 days), and there's no tax or region context; currencies are never converted, by design. | Low | Dev | P1 |
-| G-084 | The overall recommendation still uses Trust only; Fit and Alignment are shown separately until Phase 8 combines them (40/35/25 with reweighting). | Medium | Dev | Phase 8 |
 | G-085 | Name redaction only targets a leading name line (2–4 capitalised words in the first 3 lines); names elsewhere (references, signatures) still reach Gemini. | Medium | Dev | Phase 10 |
+
+### Recommendation and report (Phase 8)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-090 | **The exit criterion "demonstrated on real URLs" isn't met yet:** every run so far used fake providers and fixtures. It needs live keys (G-050) and real advertisements. | High | Owner + Dev | Before Phase 10 |
+| G-091 | The narrative pass is off by default and only tested with the fake LLM; its validation (ids, numbers) doesn't catch new qualitative claims without numbers. | Medium | Dev | Phase 10 (with live testing) |
+| G-092 | The `report_viewed` event isn't recorded (no client analytics endpoint yet, G-013). | Low | Dev | Phase 9 |
+| G-093 | Accessibility is covered by semantic markup and focus styles only; no automated a11y audit (axe/Lighthouse) or screen-reader test yet. | Medium | Dev | Phase 10 |
+| G-094 | Labels, explanations and next steps are English-only. | Low | Dev | P1 |
 
 ### Extension
 

@@ -200,3 +200,44 @@ test('fit and alignment: groups, explicit unknowns, dealbreaker badges', async (
   }
   assert.ok(container.all().some((n) => n.tagName === 'TABLE'));
 });
+
+test('full report: score cards always visible, summary, explainability, disclaimer', async () => {
+  const { scoreCards, reportSummary } = await import('../lib/render.js');
+  const report = {
+    ...PLACEHOLDER,
+    is_placeholder: false,
+    recommendation: { availability: 'available', label: 'do_not_apply', confidence: 'high', explanation: 'x', key_concerns: ['Asks for a fee.'] },
+    trust: { availability: 'available', trust_score: 30, confidence: 'high' },
+    fit: { availability: 'available', fit_score: 88, confidence: 'medium' },
+    alignment: { availability: 'unavailable' },
+    explainability: {
+      attractive: [{ text: 'You have: Python', source: 'fit', type: 'verified_fact', evidence_ids: [] }],
+      unsuitable: [],
+      risks: [{ text: 'Asks for a fee.', source: 'trust', type: 'verified_fact', evidence_ids: ['ev_0'] }],
+      unknowns: [{ text: 'Salary: Not stated.', source: 'alignment', type: 'unknown', evidence_ids: [] }],
+      counts_by_type: { verified_fact: 1, ai_interpretation: 0, community_opinion: 0, unknown: 1 },
+    },
+    evidence: [{ id: 'ev_0', url: 'https://jobs.example.com/1', reliability: 'independent' }],
+  };
+  assert.deepEqual(scoreCards(report).map((c) => [c.title, c.value, c.note]), [
+    ['Trust', '30', 'Confidence: high'],
+    ['Candidate Fit', '88', 'Confidence: medium'],
+    ['Personal Alignment', '—', 'Not available'],
+  ]);
+  assert.deepEqual(reportSummary(report), {
+    label: 'Do Not Apply',
+    labelId: 'do_not_apply',
+    confidence: 'high',
+    scores: 'Trust 30 · Fit 88 · Alignment —',
+    topConcern: 'Asks for a fee.',
+  });
+  const doc = createDocument();
+  const container = doc.createElement('main');
+  renderReport(doc, container, report);
+  const text = container.textContent;
+  for (const expected of ['Why this recommendation', 'What looks good (1)', 'Risks (1)', 'Unknowns (1)', '1 verified', 'not a prediction of hiring success']) {
+    assert.ok(text.includes(expected), expected);
+  }
+  assert.equal(container.all().filter((n) => String(n.className || '').split(' ').includes('score-card')).length, 3);
+  assert.ok(container.all().some((n) => n.tagName === 'A' && n.textContent === '[ev_0]'));
+});

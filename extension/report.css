@@ -85,3 +85,18 @@ tr.status-unknown td.status { color: var(--text-muted); }
 .badge-possible { border-color: #8a6d3b; color: #f0d9a0; }
 .badge-clear { border-color: #2e7d32; color: #a5d6a7; }
 .badge-unknown { color: var(--text-muted); }
+
+/* Phase 8: full report */
+.score-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+.score-card { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.score-title { font-size: 12px; color: var(--text-muted); }
+.score-value { font-size: 24px; font-weight: 700; }
+.recommendation .label { font-size: 22px; }
+.label-do_not_apply .label { color: #e57373; }
+.label-low_priority .label { color: #ffb74d; }
+.label-proceed_with_caution .label { color: #f0d9a0; }
+.label-worth_considering .label, .label-strong_opportunity .label { color: #81c784; }
+.report details { margin: 6px 0; }
+.report summary { cursor: pointer; font-weight: 600; }
+.report summary:focus-visible, .report a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.disclaimer { margin-top: 16px; }

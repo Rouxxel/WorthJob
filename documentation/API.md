@@ -1,6 +1,6 @@
 # WorthJob — API reference
 
-**Version:** 7 (Phase 7). Updated with every endpoint change (plan §5.4).
+**Version:** 8 (Phase 8). Updated with every endpoint change (plan §5.4).
 
 - Base URL (local): `http://127.0.0.1:8000`
 - Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, generated from the code and always current
@@ -31,7 +31,7 @@ Limits are configured per endpoint in `config_file.json` and keyed per IP, or **
 
 ### `GET /health` — health check
 
-200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.8.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
+200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.9.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
 
 ### `POST /auth/register` — create an account
 
@@ -211,6 +211,42 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 ```
 
 `label` is one of `strong_opportunity`, `worth_considering`, `proceed_with_caution`, `low_priority`, `do_not_apply`. `findings` follow the plan §4.3 contract (`type`: `verified_fact` | `ai_interpretation` | `community_opinion` | `unknown`).
+
+### Final report example (Phase 8)
+
+```json
+{
+  "investigation_id": "3460fadd-…", "status": "completed", "is_placeholder": false,
+  "created_at": "2026-11-22T06:00:00Z", "completed_at": "2026-11-22T06:00:09Z",
+  "job": { "title": "Data Engineer", "company": "Acme Analytics", "location": "Berlin, DE", "employment_type": "full_time",
+           "work_mode": "hybrid", "salary": { "minimum": 60000, "maximum": 70000, "currency": "EUR", "period": "annual" },
+           "original_url": "https://jobs.example.com/de/1", "domain": "jobs.example.com", "retrieval_method": "fetch",
+           "investigation_date": "2026-11-22T06:00:00Z" },
+  "recommendation": { "availability": "available", "label": "worth_considering", "overall_score": 76.9, "confidence": "medium",
+                      "explanation": "Worth Considering: overall 77/100 (Trust 91, Fit 70, Alignment 60).",
+                      "key_positives": ["An official company website was found (acme.example)."],
+                      "key_concerns": ["Required skill you said you don't have: Kubernetes"] },
+  "trust": { "availability": "available", "trust_score": 91, "scam_risk": 5, "ghost_job_risk": 10, "transparency": 75,
+             "confidence": "high", "critical_flags": [], "findings": [ { "id": "t_official_website_found", "type": "verified_fact", "…": "…" } ],
+             "verification_steps": ["Confirm this vacancy on acme.example's careers page."] },
+  "fit": { "availability": "available", "fit_score": 70, "confidence": "medium",
+           "requirements": [ { "requirement": "Python", "importance": "must", "state": "confirmed_by_cv", "evidence": "skills: Python" } ],
+           "matching_skills": ["Python"], "missing_or_unverified": ["Spark"], "experience_gaps": ["Kubernetes"],
+           "explanation": "… A high fit score is not a prediction of hiring success." },
+  "alignment": { "availability": "available", "alignment_score": 60, "confidence": "medium",
+                 "dimensions": [ { "dimension": "salary", "label": "Salary", "status": "match", "detail": "…", "evidence_ids": ["ev_0"], "weight": 2.0 } ],
+                 "dealbreakers": [ { "id": "no_salary_transparency", "label": "No salary transparency", "status": "clear", "detail": "A salary is stated.", "evidence_ids": [] } ] },
+  "community": null,
+  "next_steps": ["Confirm this vacancy on acme.example's careers page.", "If you have Spark, add it to your profile; it's currently unverified."],
+  "explainability": { "attractive": [ { "text": "You have: Python", "source": "fit", "type": "verified_fact", "evidence_ids": [] } ],
+                      "unsuitable": [], "risks": [], "unknowns": [], "counts_by_type": { "verified_fact": 2, "ai_interpretation": 0, "community_opinion": 0, "unknown": 1 } },
+  "evidence": [ { "id": "ev_0", "source_type": "job_page", "url": "https://jobs.example.com/de/1", "reliability": "independent", "…": "…" } ],
+  "disclosures": ["The recommendation combines Trust (40%), Candidate Fit (35%) and Personal Alignment (25%); a critical trust warning always overrides the other scores."],
+  "engine_versions": { "pipeline": "pipeline-1.0", "trust": "trust-1.0", "fit": "fit-1.0", "alignment": "alignment-1.0", "recommendation": "recommendation-1.0", "…": "…" }
+}
+```
+
+`recommendation.availability` is `available` when all three engines contributed, otherwise `limited` (the explanation says what was left out). The contract (top-level and recommendation keys) is pinned by `test_report_contract`.
 
 ## 4. Error-code catalogue
 

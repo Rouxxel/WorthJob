@@ -1,6 +1,6 @@
 # WorthJob — AI prompts
 
-**Version:** 3 (Phase 7). Updated in Phases 5–8 as engine prompts are added (plan §5.1).
+**Version:** 4 (Phase 8). Updated in Phases 5–8 as engine prompts are added (plan §5.1).
 
 Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active versions are set in `prompt_service.ACTIVE_VERSIONS`. The versions used are stored on every investigation (`investigations.prompt_versions`), so results stay reproducible. **Never edit a released prompt in place: add a new version file.**
 
@@ -68,6 +68,15 @@ Prompt files live in `backend/src/prompts/<prompt_id>.v<version>.md`; the active
 | Output | `AlignmentSignals`: per dimension match/conflict/unknown with evidence ids; per dealbreaker triggered/possible/clear/unknown with evidence; an intent summary |
 | Code rules | Match or conflict without valid evidence becomes unknown; triggered without evidence becomes possible; salary, work mode, employment type and location are never taken from the model |
 | On failure | Soft dimensions become unknown; degradation `alignment_signals:<code>` |
+
+### `narrative` v1 (Phase 8, optional)
+
+| | |
+|---|---|
+| When | After the recommendation, only if `scoring.narrative_enabled` is true (default false) |
+| Inputs | The label, the template explanation, and numbered items `i1…` (key positives, key concerns, unknowns); the ad text (fenced) |
+| Output | `Narrative`: sentences, each with `item_ids` |
+| Code rules | Every sentence cites known ids; every number must appear in the cited items or the template; ≤ 6 sentences. Otherwise the template is kept |
 
 ### Trust signals (Phase 5)
 

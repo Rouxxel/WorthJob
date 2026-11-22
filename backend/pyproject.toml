@@ -69,6 +69,7 @@ ignore = [
 "src/engines/trust_engine.py" = ["E501"]
 # Dimension statements read better unbroken
 "src/engines/alignment_engine.py" = ["E501"]
+"src/services/report_service.py" = ["E501"]
 
 [tool.ruff.format]
 quote-style = "double"

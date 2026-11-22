@@ -20,6 +20,9 @@ Assembles the report (PRD §11) from an investigation and its job.
 from typing import Any
 
 # Other files imports
+from src.core_specs.configuration.config_loader import config_loader
+
+# Other files imports
 from src.models.report_models import (
     AlignmentSection,
     EvidenceItem,
@@ -59,8 +62,8 @@ def _disclosures(investigation: InvestigationOrm, extracted: dict[str, Any]) -> 
         ]
     else:
         notes = [
-            "Trust-only recommendation: Candidate Fit and Personal Alignment are shown separately "
-            "and will be combined into the overall recommendation in a later update."
+            "The recommendation combines Trust (40%), Candidate Fit (35%) and Personal Alignment "
+            "(25%); a critical trust warning always overrides the other scores."
         ]
     source = extracted.get("source")
     if source == "manual":
@@ -179,21 +182,114 @@ def _recommendation(
         return RecommendationSection(
             availability="not_implemented", explanation=PLACEHOLDER_EXPLANATION
         )
-    concerns = [f["statement"] for f in risk.findings or [] if f.get("direction") == "risk"][:5]
-    positives = [
-        f["statement"] for f in risk.findings or [] if f.get("direction") == "reassurance"
-    ][:5]
+    stored = (getattr(investigation, "analysis", None) or {}).get("recommendation")
+    if not stored:  # trust-only reports created before Phase 8
+        concerns = [f["statement"] for f in risk.findings or [] if f.get("direction") == "risk"][:5]
+        positives = [
+            f["statement"] for f in risk.findings or [] if f.get("direction") == "reassurance"
+        ][:5]
+        return RecommendationSection(
+            availability="limited",
+            label=investigation.recommendation_label,
+            overall_score=float(investigation.overall_score)
+            if investigation.overall_score is not None
+            else None,
+            explanation=TRUST_ONLY_EXPLANATION,
+            key_positives=positives,
+            key_concerns=concerns,
+            confidence=investigation.confidence,
+        )
+    complete = set(stored.get("engines_used", [])) == {"trust", "fit", "alignment"}
     return RecommendationSection(
-        availability="limited",
-        label=investigation.recommendation_label,
-        overall_score=float(investigation.overall_score)
-        if investigation.overall_score is not None
-        else None,
-        explanation=TRUST_ONLY_EXPLANATION,
-        key_positives=positives,
-        key_concerns=concerns,
-        confidence=investigation.confidence,
+        availability="available" if complete else "limited",
+        label=stored["label"],
+        overall_score=stored.get("overall_score"),
+        explanation=stored.get("narrative") or stored.get("explanation", ""),
+        key_positives=stored.get("key_positives", []),
+        key_concerns=stored.get("key_concerns", []),
+        confidence=stored.get("confidence"),
     )
+
+
+def next_steps(risk, fit, alignment, limit: int) -> list[str]:
+    """
+    Suggested next steps, built only from actual verification steps, possible or
+    unknown dealbreakers, unknown key preferences and unverified must-haves (PRD §11.7).
+    """
+    steps = list((risk.verification_steps or []) if risk else [])
+    if alignment:
+        for d in alignment.dealbreakers or []:
+            if d.get("status") in ("possible", "unknown"):
+                steps.append(
+                    f"Ask the employer about {d.get('label', d.get('id', '')).lower()} before applying."
+                )
+        for d in alignment.dimensions or []:
+            if d.get("status") == "unknown" and d.get("dimension") in (
+                "salary",
+                "work_mode",
+                "location",
+                "employment_type",
+            ):
+                steps.append(
+                    f"Ask about the {d.get('label', '').lower()}: the advertisement doesn't make it clear."
+                )
+    if fit:
+        unverified = [
+            r["requirement"]
+            for r in fit.requirements or []
+            if r.get("importance") == "must" and r.get("state") == "not_mentioned"
+        ]
+        if unverified:
+            steps.append(
+                f"If you have {', '.join(unverified[:3])}, add it to your profile; it's currently unverified."
+            )
+    return list(dict.fromkeys(steps))[:limit]
+
+
+def explainability(risk, fit, alignment) -> dict:
+    """PRD §10.4: attractive vs unsuitable aspects, risks, unknowns, and counts by finding type."""
+
+    def item(text, source, type_="ai_interpretation", evidence_ids=None):
+        return {
+            "text": text,
+            "source": source,
+            "type": type_,
+            "evidence_ids": list(evidence_ids or []),
+        }
+
+    attractive, unsuitable, risks, unknowns = [], [], [], []
+    counts = {"verified_fact": 0, "ai_interpretation": 0, "community_opinion": 0, "unknown": 0}
+    for f in (risk.findings or []) if risk else []:
+        counts[f.get("type", "unknown")] = counts.get(f.get("type", "unknown"), 0) + 1
+        entry = item(f["statement"], "trust", f.get("type"), f.get("evidence_ids"))
+        if f.get("type") == "unknown":
+            unknowns.append(entry)
+        elif f.get("direction") == "risk":
+            risks.append(entry)
+        elif f.get("direction") == "reassurance":
+            attractive.append(entry)
+    for r in (fit.requirements or []) if fit else []:
+        if r.get("state") in ("confirmed_by_cv", "confirmed_by_user"):
+            attractive.append(item(f"You have: {r['requirement']}", "fit", "verified_fact"))
+        elif r.get("state") in ("explicitly_lacking", "partially_met"):
+            unsuitable.append(item(f"Gap: {r['requirement']}", "fit", "verified_fact"))
+        elif r.get("state") == "not_mentioned":
+            unknowns.append(item(f"Unverified requirement: {r['requirement']}", "fit", "unknown"))
+    for d in (alignment.dimensions or []) if alignment else []:
+        text = f"{d.get('label')}: {d.get('detail')}"
+        if d.get("status") == "match":
+            attractive.append(item(text, "alignment", evidence_ids=d.get("evidence_ids")))
+        elif d.get("status") == "conflict":
+            unsuitable.append(item(text, "alignment", evidence_ids=d.get("evidence_ids")))
+        else:
+            unknowns.append(item(text, "alignment", "unknown"))
+    return {
+        "attractive": attractive,
+        "unsuitable": unsuitable,
+        "risks": risks,
+        "unknowns": unknowns,
+        "counts_by_type": counts,
+    }
 
 
 def build_report(
@@ -248,6 +344,8 @@ def build_report(
         fit=_fit_section(fit),
         alignment=_alignment_section(alignment),
         evidence=_evidence_items(evidence or []),
+        next_steps=next_steps(risk, fit, alignment, config_loader["scoring"]["max_next_steps"]),
+        explainability=explainability(risk, fit, alignment) if risk else None,
         disclosures=_disclosures(investigation, extracted),
         engine_versions=dict(investigation.engine_versions or {}),
     )

@@ -1,6 +1,6 @@
 # WorthJob — Scoring methodology
 
-**Version:** 2 (Phase 7: Trust `trust-1.0`, Fit `fit-1.0`, Alignment `alignment-1.0`). The overall recommendation is added in Phase 8.
+**Version:** 3 (Phase 8: Trust `trust-1.0`, Fit `fit-1.0`, Alignment `alignment-1.0`, Recommendation `recommendation-1.0`).
 
 **Principle (ADR-009):** the LLM identifies *signals* with evidence ids, and deterministic Python (`backend/src/engines/trust_engine.py`) calculates every score. Weights and thresholds live in `config_file.json → scoring`, and the values used are stored on each investigation (`weights_used`, `engine_versions.trust`).
 
@@ -78,7 +78,7 @@ AI `transparency` risk findings subtract half their points.
 - **Guardrail G4:** every critical flag cites evidence (deterministic flags cite `ev_0`).
 - **Safety gate:** any critical flag forces **Do Not Apply**, regardless of scores (PRD §10.2).
 
-## 5. Interim recommendation (Trust-only, until Phase 8)
+## 5. Trust-only label (`interim_label`, used before Phase 8 and for the Trust card)
 
 | Rule | Label |
 |---|---|
@@ -190,7 +190,54 @@ A triggered dealbreaker caps the overall label at Low Priority in Phase 8 (§4.4
   - The Fit prompt receives only the structured, user-reviewed profile.
 - **Tested:** the same CV with different name, age, gender, nationality and family cues gives an identical profile, fit score and requirement mapping (`test_fairness_protected_cues_do_not_change_fit`, using fake outputs). A periodic live check with real Gemini outputs is pending (gap G-080).
 
-## 11. Evaluation
+## 11. Recommendation (`recommendation-1.0`, `src/services/recommendation_service.py`)
+
+The **only** component that combines the engines. It's pure and deterministic.
+
+1. **Overall score** = `Σ wᵢ · scoreᵢ` over the engines that have a score, with `w` = Trust 0.40, Fit 0.35, Alignment 0.25 renormalized to sum to 1 (`recommendation_weights`).
+2. **Base label** from `label_thresholds`: ≥ 80 Strong Opportunity · ≥ 65 Worth Considering · ≥ 50 Proceed With Caution · otherwise Low Priority.
+3. **Gates, in order:**
+   - **Safety gate:** any critical flag → **Do Not Apply**; otherwise trust < 25 → **Do Not Apply**.
+   - Triggered dealbreaker → at most Low Priority.
+   - High trust concern → at most Proceed With Caution.
+   - Low overall confidence → at most Proceed With Caution.
+4. **Confidence** = the lowest confidence among the engines used, minus one level for each of Fit or Alignment that couldn't be used.
+
+### Decision table (each row is a unit test in `test_recommendation.py`)
+
+| Trust | Fit | Alignment | Other | Label | Gate |
+|---|---|---|---|---|---|
+| 90 | 90 | 90 | – | Strong Opportunity | – |
+| 80 | 79 | 79 | overall 79.4 | Worth Considering | – |
+| 64 | 64 | 64 | – | Proceed With Caution | – |
+| 49 | 49 | 49 | – | Low Priority | – |
+| 60 | 100 | 100 | critical flag (fee request) | **Do Not Apply** | safety gate |
+| 20 | 100 | 100 | – | **Do Not Apply** | safety gate (trust < 25) |
+| 95 | 95 | 95 | triggered dealbreaker | Low Priority | dealbreaker cap |
+| 95 | 95 | 95 | high trust concern | Proceed With Caution | trust-concern cap |
+| 95 | 95 | 95 | trust confidence low | Proceed With Caution | low-confidence cap |
+| 95 | – | – | no CV, no preferences | Proceed With Caution | low confidence (high − 2 levels) |
+
+### Worked examples (one per label)
+
+| Label | Example |
+|---|---|
+| **Strong Opportunity** | Verified employer, vacancy on the careers page (trust 98), Fit 85 (all must-haves confirmed), Alignment 90 → 0.4·98 + 0.35·85 + 0.25·90 = 91.0, high confidence |
+| **Worth Considering** | Trust 91, Fit 70 (two must-haves unverified), Alignment 60 (hours unknown) → 76.9 |
+| **Proceed With Caution** | Trust 78, no CV, no preferences → weights rebalanced to Trust only and confidence lowered two levels (low) → capped |
+| **Low Priority** | Trust 95, Fit 80, Alignment 70, but the advertised maximum is below the user's minimum (dealbreaker) → capped |
+| **Do Not Apply** | Integration test `test_safety_gate_overrides_excellent_fit_and_alignment`: a remote Python/SQL role with Fit ≥ 50 and Alignment 100 that asks for a 99 EUR "registration fee" → safety gate |
+
+### Narrative pass (optional, `scoring.narrative_enabled`, default off)
+
+- Gemini rewrites the explanation using only numbered items (positives, concerns, unknowns).
+- Code validation:
+  - every sentence cites at least one item id;
+  - every number must appear in the cited items or the template;
+  - at most 6 sentences.
+- Anything invalid falls back to the template explanation (unit-tested).
+
+## 12. Evaluation
 
 `backend/tests/eval/trust_fixtures.json` holds 12 labelled synthetic ads (legitimate, scam, ghost-like, sparse) with expected bands, labels, critical flags and confidence. `pytest -m eval -s` prints per-fixture scores and the agreement (currently **12/12**). It runs in CI (`ci-backend` unit job), nightly (`eval.yml`) and in `scripts/ci_local`. Labelling guide: [TESTING.md](TESTING.md#eval-harness).
 

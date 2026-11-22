@@ -57,7 +57,14 @@
             "stale": 30,
             "old": 60
         },
-        "listing_age_max_ghost": 50
+        "listing_age_max_ghost": 50,
+        "recommendation_weights": {
+            "trust": 0.4,
+            "fit": 0.35,
+            "alignment": 0.25
+        },
+        "narrative_enabled": false,
+        "max_next_steps": 8
     },
     "endpoints": {
         "root_directory_endpoint": {

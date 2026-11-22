@@ -93,6 +93,10 @@ class FakeLLMProvider:
         context = read_context(prompt)
         if schema is JobNormalization:
             return schema.model_validate(_normalization(context))
+        if schema.__name__ == "Narrative":
+            from src.services.narrative_service import fake_narrative  # pylint: disable=import-outside-toplevel
+
+            return schema.model_validate(fake_narrative(context))
         if schema is FitMapping:
             return schema.model_validate(_fit(context))
         if schema is AlignmentSignals:

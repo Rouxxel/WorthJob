@@ -180,6 +180,8 @@ export function reportViewModel(report) {
     },
     keyConcerns: report.recommendation?.key_concerns || [],
     keyPositives: report.recommendation?.key_positives || [],
+    scores: scoreCards(report),
+    explainability: report.explainability || null,
     nextSteps: report.next_steps || [],
     disclosures: report.disclosures || [],
     evidence: (report.evidence || []).map((item) => ({ title: item.title || item.url, url: item.url, reliability: item.reliability })),
@@ -215,12 +217,27 @@ export function renderReport(doc, container, report) {
   );
 
   container.appendChild(
-    el(doc, 'section', { className: 'card' }, [
+    el(doc, 'section', { className: `card recommendation label-${report.recommendation?.label || 'none'}` }, [
       el(doc, 'h2', { text: 'Recommendation' }),
       el(doc, 'p', { className: 'label', text: vm.label }),
       el(doc, 'p', { text: vm.explanation }),
       vm.confidence ? el(doc, 'p', { className: 'muted small', text: `Confidence: ${vm.confidence}` }) : null,
     ]),
+  );
+
+  container.appendChild(
+    el(
+      doc,
+      'div',
+      { className: 'score-cards', attrs: { role: 'list' } },
+      vm.scores.map((card) =>
+        el(doc, 'div', { className: `score-card score-${card.key}`, attrs: { role: 'listitem' } }, [
+          el(doc, 'span', { className: 'score-title', text: card.title }),
+          el(doc, 'span', { className: 'score-value', text: card.value }),
+          el(doc, 'span', { className: 'muted small', text: card.note }),
+        ]),
+      ),
+    ),
   );
 
   const evidenceById = new Map((report.evidence || []).map((item) => [item.id, item]));
@@ -289,6 +306,14 @@ export function renderReport(doc, container, report) {
   ]) {
     if (block) container.appendChild(block);
   }
+  const explain = renderExplainability(doc, vm.explainability, evidenceById);
+  if (explain) container.appendChild(explain);
+  container.appendChild(
+    el(doc, 'p', {
+      className: 'muted small disclaimer',
+      text: 'WorthJob gives guidance, not a guarantee: scores are not a prediction of hiring success, and important information should be confirmed with the employer.',
+    }),
+  );
   return vm;
 }
 
@@ -360,4 +385,79 @@ export function renderAlignment(doc, alignment) {
   }
   if (alignment.explanation) nodes.push(el(doc, 'p', { className: 'muted small', text: alignment.explanation }));
   return nodes;
+}
+
+
+const AVAILABILITY_SHORT = { limited: 'Limited', unavailable: 'Not available', not_implemented: 'Not analysed' };
+
+/** The three independent score cards (PRD §10.1): always shown, even when unavailable. */
+export function scoreCards(report) {
+  const card = (key, title, score) => {
+    const section = report[key] || {};
+    const value = section[score];
+    return {
+      key,
+      title,
+      value: value === null || value === undefined ? '—' : String(value),
+      note: value === null || value === undefined ? AVAILABILITY_SHORT[section.availability] || 'Not available' : section.confidence ? `Confidence: ${section.confidence}` : '',
+    };
+  };
+  return [card('trust', 'Trust', 'trust_score'), card('fit', 'Candidate Fit', 'fit_score'), card('alignment', 'Personal Alignment', 'alignment_score')];
+}
+
+/** Compact summary for the side-panel result card. */
+export function reportSummary(report) {
+  const scores = scoreCards(report);
+  return {
+    label: labelText(report.recommendation?.label),
+    labelId: report.recommendation?.label || null,
+    confidence: report.recommendation?.confidence || null,
+    scores: scores.map((s) => `${s.title.split(' ').at(-1)} ${s.value}`).join(' · '),
+    topConcern: (report.recommendation?.key_concerns || [])[0] || null,
+  };
+}
+
+const EXPLAIN_GROUPS = [
+  ['attractive', 'What looks good'],
+  ['unsuitable', 'What may not suit you'],
+  ['risks', 'Risks'],
+  ['unknowns', 'Unknowns'],
+];
+const TYPE_TEXT = { verified_fact: 'verified', ai_interpretation: 'interpretation', community_opinion: 'community', unknown: 'unknown' };
+
+/** Explainability block (PRD §10.4). */
+export function renderExplainability(doc, block, evidenceById) {
+  if (!block) return null;
+  const children = [el(doc, 'h2', { text: 'Why this recommendation' })];
+  const counts = block.counts_by_type || {};
+  children.push(
+    el(doc, 'p', {
+      className: 'muted small',
+      text: `Trust findings: ${counts.verified_fact || 0} verified, ${counts.ai_interpretation || 0} interpretation, ${counts.community_opinion || 0} community, ${counts.unknown || 0} unknown.`,
+    }),
+  );
+  for (const [key, title] of EXPLAIN_GROUPS) {
+    const items = block[key] || [];
+    if (!items.length) continue;
+    const details = el(doc, 'details', { attrs: key === 'unknowns' ? {} : { open: '' } }, [
+      el(doc, 'summary', { text: `${title} (${items.length})` }),
+      el(
+        doc,
+        'ul',
+        {},
+        items.map((item) =>
+          el(doc, 'li', {}, [
+            el(doc, 'span', { text: item.text }),
+            el(doc, 'span', { className: 'muted small', text: ` · ${item.source}, ${TYPE_TEXT[item.type] || 'interpretation'}` }),
+            ...(item.evidence_ids || []).flatMap((id) => {
+              const evidence = evidenceById.get(id);
+              return [el(doc, 'span', { text: ' ' }), evidence ? link(doc, evidence.url, `[${id}]`) : el(doc, 'span', { className: 'muted', text: `[${id}]` })];
+            }),
+          ]),
+        ),
+      ),
+    ]);
+    children.push(details);
+  }
+  return el(doc, 'section', { className: 'card' }, children);
 }

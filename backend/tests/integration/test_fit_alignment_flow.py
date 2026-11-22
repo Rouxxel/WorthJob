@@ -123,3 +123,83 @@ async def test_engines_use_snapshots_not_live_profile(api, ready_user, fake_fetc
     after = (await api.get(f"/reports/{investigation_id}", headers=headers)).json()
     assert before["fit"] == after["fit"]
     assert before["alignment"] == after["alignment"]
+
+
+async def test_safety_gate_overrides_excellent_fit_and_alignment(api, ready_user, fake_fetch):
+    """A critical scam flag forces Do Not Apply even with strong fit and alignment (PRD §10.2)."""
+    headers = ready_user
+    await api.put(
+        "/profile/preferences",
+        json={"work_modes": ["remote"], "employment_types": ["full_time"], "values": ["autonomy"]},
+        headers=headers,
+    )
+    fake_fetch.respond("ok", "scam_posting.html")
+    created = await api.post(
+        "/jobs/analyze", json={"url": "https://jobs.example.com/scam/1"}, headers=headers
+    )
+    await get_runner().wait_idle()
+    report = (
+        await api.get(f"/reports/{created.json()['investigation_id']}", headers=headers)
+    ).json()
+    assert report["fit"]["fit_score"] >= 50
+    assert report["alignment"]["alignment_score"] == 100
+    recommendation = report["recommendation"]
+    assert recommendation["label"] == "do_not_apply"
+    assert "critical warning sign overrides every other score" in recommendation["explanation"]
+    assert recommendation["key_concerns"][0].startswith(
+        "The advertisement asks candidates to pay money"
+    )
+    assert report["trust"]["critical_flags"]
+    assert any("Don't pay any fee" in step for step in report["next_steps"])
+
+
+async def test_report_contract(api, ready_user, fake_fetch):
+    """The full PRD §11 report shape (contract snapshot of keys)."""
+    headers = ready_user
+    fake_fetch.respond("ok", "json_ld_posting.html")
+    created = await api.post(
+        "/jobs/analyze", json={"url": "https://jobs.example.com/de/3"}, headers=headers
+    )
+    await get_runner().wait_idle()
+    report = (
+        await api.get(f"/reports/{created.json()['investigation_id']}", headers=headers)
+    ).json()
+    assert set(report) == {
+        "investigation_id",
+        "status",
+        "is_placeholder",
+        "created_at",
+        "completed_at",
+        "job",
+        "recommendation",
+        "trust",
+        "fit",
+        "alignment",
+        "community",
+        "next_steps",
+        "explainability",
+        "evidence",
+        "disclosures",
+        "engine_versions",
+    }
+    assert set(report["recommendation"]) == {
+        "availability",
+        "label",
+        "overall_score",
+        "explanation",
+        "key_positives",
+        "key_concerns",
+        "confidence",
+    }
+    assert report["recommendation"]["availability"] == "available"
+    assert report["community"] is None
+    assert set(report["explainability"]) == {
+        "attractive",
+        "unsuitable",
+        "risks",
+        "unknowns",
+        "counts_by_type",
+    }
+    assert report["engine_versions"]["recommendation"] == "recommendation-1.0"
+    assert report["is_placeholder"] is False
+    assert report["next_steps"]

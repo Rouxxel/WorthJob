@@ -58,6 +58,7 @@ async def test_evidence_is_stored_and_reported(api, fake_fetch, clean_db):
         "evidence_analysis": "v1",
         "fit_mapping": "v1",
         "alignment_signals": "v1",
+        "narrative": "v1",
     }
 
 
