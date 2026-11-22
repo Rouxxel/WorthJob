@@ -560,3 +560,11 @@ h1, h2, h3, .card-title, summary.card-title, .score-title, .recommendation .labe
   color: var(--accent);
   vertical-align: middle;
 }
+
+/* Header logo + name double as a silent backend health check (lib/health_ping.js): no visual cues */
+.header-logo,
+.header-text {
+  user-select: none;
+  -webkit-user-drag: none;
+  cursor: default;
+}

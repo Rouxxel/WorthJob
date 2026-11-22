@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Silent health check:** clicking the logo or the WorthJob name and slogan in the extension header sends `GET /health` to the active backend, with no visual feedback. It wakes a sleeping Render instance before an analysis. Throttled to once per 5 s (`lib/health_ping.js`).
 - **Admins get the highest tier:** accounts in `ADMIN_EMAILS` always get Pro (unlimited, all scores). It's computed at request time (`plan_service.effective_plan_id`); the stored `users.plan` isn't changed, so removing an email from `ADMIN_EMAILS` reverts that account to its own plan.
 - **Live:** the API on Render (`https://worthjob.onrender.com`) and the landing page on Vercel (`https://worth-job.vercel.app`). The downloadable extension now defaults to the Render backend, with localhost kept for Developer mode.
 - `documentation/ROADMAP.md`, covering the planned **MCP tier** (€9.99/month: Free plus MCP/API access with its own quota, evidence-first, the caller's own LLM), **Stripe** payments and **donations**. The landing page has "Coming soon" and donation sections.

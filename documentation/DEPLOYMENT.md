@@ -62,7 +62,7 @@ Both use the same entry point, `python main.py`: the Docker image's `CMD` runs i
 | Mode | Locally | On Render |
 |---|---|---|
 | **Docker** (recommended: the tested release image) | `scripts/deploy_local` or `docker compose -f backend/docker-compose.yml up -d` | Runtime **Docker**, Dockerfile `backend/DOCKERFILE`, context `.`, start command empty (or `python main.py`), health check `/health`; `render.yaml` sets all of this |
-| **Python** | `cd backend`, `.venv\Scriptsctivate`, `python main.py` (or `start.bat` / `start.sh`) | Runtime **Python**, Root Directory `backend`, Build Command `pip install -r requirements.txt`, Start Command `python main.py`, health check `/health`. Python 3.12 is pinned by `backend/.python-version` |
+| **Python** | `cd backend`, `.venv\Scripts\activate`, `python main.py` (or `start.bat` / `start.sh`) | Runtime **Python**, Root Directory `backend`, Build Command `pip install -r requirements.txt`, Start Command `python main.py`, health check `/health`. Python 3.12 is pinned by `backend/.python-version` |
 
 In both modes, apply migrations separately before deploying (`scripts/deploy_local`, which asks before changing Supabase), keep **one instance** (`WORKERS=1`), and set the same environment variables (see `render.yaml`). `main.py` stops with a clear message if the installed package versions don't match `requirements.txt`.
 

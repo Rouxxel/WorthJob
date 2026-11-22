@@ -11,8 +11,10 @@ import { completenessHint } from './lib/profile.js';
 import { isUpgrade, planSummary, UPGRADE_COMING_SOON } from './lib/plan.js';
 import { el, labelText } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
+import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
 
 const storage = createStorage();
+attachSilentHealthPing(document, createSilentHealthPing({ getBaseUrl: () => getBackendBaseUrl(storage) }));
 let auth;
 const api = createApiClient({
   getBaseUrl: () => getBackendBaseUrl(storage),

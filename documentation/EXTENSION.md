@@ -97,6 +97,13 @@ npm run package    # dist/worthjob-extension-<version>.zip
 
 Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.
 
+## Silent health check
+
+Clicking the header logo or the WorthJob name and slogan, on the side panel, Settings or onboarding, sends `GET {backend}/health`.
+- **No visual feedback:** no cursor change, no text selection, no focus ring, no message, and errors are swallowed.
+- **Purpose:** wakes a sleeping host, such as Render's free tier, before the user starts an analysis.
+- **Throttling:** at most once every 5 s (`lib/health_ping.js`).
+
 ## Developer mode (Phase 10, admins only)
 
 - **Where:** Settings → **Developer mode**, visible when `user.is_admin` (from `ADMIN_EMAILS`) or when a non-default backend is active.
