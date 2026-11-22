@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- `documentation/ROADMAP.md`, covering the planned **MCP tier** (€9.99/month: Free plus MCP/API access with its own quota, evidence-first, the caller's own LLM), **Stripe** payments and **donations**. The landing page has "Coming soon" and donation sections.
 - **Three tiers** (migration `0010` adds `pro`):
 
   | Plan | Price | Analyses per day | Scores |

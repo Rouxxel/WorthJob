@@ -15,6 +15,7 @@ npm run build    # type-check + production build into dist/
 
 1. Import the repository in Vercel and set **Root Directory** to `frontend`. Vercel detects Vite through `vercel.json`.
 2. **Optional:** once the Chrome Web Store listing is approved, add the environment variable `VITE_CHROME_WEB_STORE_URL=https://chromewebstore.google.com/detail/<id>` and redeploy.
+3. **Optional:** set `VITE_DONATION_URL` (for example a Stripe Payment Link or Ko-fi page) to turn on the **Donate** button; without it the page shows "Donations coming soon".
 
 ## "Add to Chrome" button
 

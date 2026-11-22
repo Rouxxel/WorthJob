@@ -1,5 +1,7 @@
 import InstallButton from './components/InstallButton';
 
+const DONATION_URL: string = import.meta.env.VITE_DONATION_URL ?? '';
+
 const QUESTIONS = [
   {
     title: 'Can I trust it?',
@@ -51,6 +53,8 @@ export default function App() {
           <a href="#how" className="hover:text-ivory">How it works</a>
           <a href="#why" className="hover:text-ivory">Why WorthJob</a>
           <a href="#pricing" className="hover:text-ivory">Pricing</a>
+          <a href="#soon" className="hover:text-ivory">Coming soon</a>
+          <a href="#donate" className="hover:text-ivory">Donate</a>
         </nav>
       </header>
 
@@ -135,6 +139,50 @@ export default function App() {
             <PlanCard name="Free" price="€0" items={['5 job analyses per day', 'Trust score (scams and ghost jobs)', 'Report history and feedback']} />
             <PlanCard name="Plus" price="€1.99" suffix="/month" highlight note="Coming soon" items={['25 job analyses per day', 'Trust, Fit and Alignment scores', 'Everything in Free', 'Support the project']} />
             <PlanCard name="Pro" price="€3.99" suffix="/month" note="Coming soon" items={['Unlimited job analyses', 'Everything in Plus']} />
+          </div>
+        </section>
+
+        {/* Coming soon */}
+        <section id="soon" className="border-t border-line/60 bg-ink/60 py-20">
+          <div className="mx-auto max-w-6xl px-6">
+            <h2 className="text-3xl font-semibold text-ivory sm:text-4xl">Coming soon</h2>
+            <p className="mt-4 max-w-2xl text-lg text-text/85">What we're building next.</p>
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              <article className="rounded-2xl border border-ivory/40 bg-ivory/[0.06] p-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-ivory">MCP plan</h3>
+                  <span className="font-display text-2xl text-ivory-strong">€9.99<span className="font-sans text-sm text-muted">/month</span></span>
+                </div>
+                <p className="mt-3 leading-relaxed text-text/85">
+                  Plug WorthJob's job investigation into your own AI agents and automated job-search flows through MCP. Everything in Free, plus API access with its own quota. Your agents skip the jobs that aren't worth applying to.
+                </p>
+              </article>
+              <article className="rounded-2xl border border-line bg-surface p-6">
+                <h3 className="text-lg font-semibold text-ivory">Secure payments</h3>
+                <p className="mt-3 leading-relaxed text-text/85">Upgrade to Plus, Pro or MCP in a couple of clicks with Stripe. Cancel or change your plan anytime.</p>
+              </article>
+              <article className="rounded-2xl border border-line bg-surface p-6">
+                <h3 className="text-lg font-semibold text-ivory">One-click install</h3>
+                <p className="mt-3 leading-relaxed text-text/85">WorthJob on the Chrome Web Store, so you can add it straight from your browser.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Donate */}
+        <section id="donate" className="mx-auto max-w-3xl px-6 py-20 text-center">
+          <h2 className="text-3xl font-semibold text-ivory sm:text-4xl">Support WorthJob</h2>
+          <p className="mt-4 text-lg text-text/85">
+            WorthJob is built independently. If it saved you from a scam or a wasted application, a small donation keeps it running and free for everyone.
+          </p>
+          <div className="mt-8">
+            {DONATION_URL ? (
+              <a href={DONATION_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-xl border border-ivory/40 px-6 py-3 font-semibold text-ivory transition hover:bg-ivory/10">
+                Donate
+              </a>
+            ) : (
+              <span className="inline-flex items-center rounded-xl border border-line px-6 py-3 text-muted">Donations coming soon</span>
+            )}
           </div>
         </section>
 
