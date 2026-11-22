@@ -154,7 +154,7 @@ function showPlan(plan) {
   els.planUsage.textContent = summary.usage;
   els.planUsage.classList.toggle('exhausted', summary.exhausted);
   els.upgradeBtn.hidden = !summary.upgrade;
-  els.upgradeBtn.textContent = summary.upgrade ? 'Go unlimited' : '';
+  els.upgradeBtn.textContent = summary.upgrade ? 'Upgrade' : '';
   els.upgradeBtn.title = summary.upgrade || '';
 }
 

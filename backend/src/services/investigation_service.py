@@ -121,6 +121,7 @@ async def start(
         extracted_job={"capture": "page"}
         if description and payload.description_source == "page"
         else None,
+        engine_versions={"plan": user.plan, "features": plan_service.features_for(user)},
     )
     await session.commit()
 

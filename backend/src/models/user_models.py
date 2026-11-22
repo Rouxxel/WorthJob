@@ -80,6 +80,12 @@ class PlanState(BaseModel):
     upgrade_price_eur_month: Optional[float] = Field(
         default=None, description="Paid plan price (EUR/month)."
     )
+    features: list[str] = Field(
+        default_factory=list, description="Engines in this plan: trust, fit, alignment."
+    )
+    upgrade_daily_limit: Optional[int] = Field(
+        default=None, description="Daily limit of the upgrade plan (null = unlimited)."
+    )
 
 
 class User(UserBase):

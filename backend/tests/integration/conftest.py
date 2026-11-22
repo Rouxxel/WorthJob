@@ -122,3 +122,11 @@ async def api(clean_db, settings_env):
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
     await db_engine.dispose_engine()
+
+
+@pytest.fixture(autouse=True)
+def all_engines_for_test_accounts(monkeypatch):
+    """Engine tests run with every engine; plan gating is tested explicitly (test_plans.py)."""
+    from src.core_specs.configuration.config_loader import config_loader  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.setitem(config_loader["plans"]["free"], "features", ["trust", "fit", "alignment"])

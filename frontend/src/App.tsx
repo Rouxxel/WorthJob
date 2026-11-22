@@ -68,7 +68,7 @@ export default function App() {
             <div className="mt-8 flex justify-center md:justify-start">
               <InstallButton />
             </div>
-            <p className="mt-4 text-sm text-muted">Free: 5 analyses a day · Works on Chrome, Edge and Brave</p>
+            <p className="mt-4 text-sm text-muted">Free plan: 5 analyses a day · Works on Chrome, Edge and Brave</p>
           </div>
           <ReportPreview />
         </section>
@@ -129,11 +129,12 @@ export default function App() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="mx-auto max-w-4xl px-6 py-20">
+        <section id="pricing" className="mx-auto max-w-6xl px-6 py-20">
           <h2 className="text-center text-3xl font-semibold text-ivory sm:text-4xl">Simple pricing</h2>
-          <div className="mt-10 grid gap-6 md:grid-cols-2">
-            <PlanCard name="Free" price="€0" items={['5 job analyses per day', 'Trust, Fit and Alignment scores', 'Report history and feedback']} />
-            <PlanCard name="Plus" price="€1.99" suffix="/month" highlight note="Coming soon" items={['Unlimited job analyses', 'Everything in Free', 'Support the project']} />
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            <PlanCard name="Free" price="€0" items={['5 job analyses per day', 'Trust score (scams and ghost jobs)', 'Report history and feedback']} />
+            <PlanCard name="Plus" price="€1.99" suffix="/month" highlight note="Coming soon" items={['25 job analyses per day', 'Trust, Fit and Alignment scores', 'Everything in Free', 'Support the project']} />
+            <PlanCard name="Pro" price="€3.99" suffix="/month" note="Coming soon" items={['Unlimited job analyses', 'Everything in Plus']} />
           </div>
         </section>
 

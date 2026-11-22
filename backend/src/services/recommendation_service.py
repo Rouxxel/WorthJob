@@ -110,6 +110,7 @@ def recommend(  # pylint: disable=too-many-arguments,too-many-locals
     triggered_dealbreakers: list[str],
     positives: Optional[list[str]] = None,
     concerns: Optional[list[str]] = None,
+    excluded: Optional[set[str]] = None,
 ) -> Recommendation:
     """
     Combine the engines into one label.
@@ -131,7 +132,9 @@ def recommend(  # pylint: disable=too-many-arguments,too-many-locals
     weights = {e.name: round(base[e.name] / total, 4) for e in engines} if total else {}
     overall = round(sum(weights[e.name] * e.score for e in engines), 1) if engines else None
 
-    missing = [e.name for e in (fit, alignment) if e.score is None]
+    excluded = excluded or set()
+    # Engines left out by the user's plan aren't missing data: no confidence penalty
+    missing = [e.name for e in (fit, alignment) if e.score is None and e.name not in excluded]
     levels = [CONFIDENCE_RANK.get(e.confidence or "low", 0) for e in engines] or [0]
     confidence = CONFIDENCE_BY_RANK[max(0, min(levels) - len(missing))]
 
@@ -173,6 +176,11 @@ def recommend(  # pylint: disable=too-many-arguments,too-many-locals
         "low_confidence_cap": "There's too little evidence to recommend more strongly.",
     }
     explanation = " ".join([explanation] + [reasons[g] for g in gates])
+    if excluded:
+        explanation += (
+            " Based on Trust only (Free plan): Candidate Fit and Personal Alignment"
+            " are included in Plus and Pro."
+        )
     if missing:
         explanation += (
             " Not included: "

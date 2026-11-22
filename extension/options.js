@@ -8,7 +8,7 @@ import { createAuth } from './lib/auth.js';
 import { DEFAULT_BACKEND_BASE_URL, getBackendBaseUrl, STORAGE_KEYS } from './lib/config.js';
 import { backendPresets, presetFor, validateBackendChoice } from './lib/devmode.js';
 import { completenessHint } from './lib/profile.js';
-import { planSummary, priceText, UPGRADE_COMING_SOON } from './lib/plan.js';
+import { isUpgrade, planSummary, UPGRADE_COMING_SOON } from './lib/plan.js';
 import { el, labelText } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
 
@@ -114,21 +114,21 @@ async function loadPlan() {
     if (!plan) return;
     $('planCard').hidden = false;
     $('planUsageText').textContent = planSummary(plan).usage;
-    $('planFree').classList.toggle('current', plan.id === 'free');
-    $('planPlus').classList.toggle('current', plan.id === 'plus');
-    if (plan.upgrade_price_eur_month) $('plusPrice').firstChild.textContent = priceText(plan.upgrade_price_eur_month).replace('/month', '');
-    $('upgradePlus').hidden = plan.id === 'plus';
+    for (const card of document.querySelectorAll('.plan-option')) card.classList.toggle('current', card.dataset.plan === plan.id);
+    for (const button of document.querySelectorAll('.upgrade-btn')) button.hidden = !isUpgrade(plan.id, button.dataset.target);
     if (window.location.hash === '#plan') $('planCard').scrollIntoView({ block: 'start' });
   } catch {
     $('planCard').hidden = true;
   }
 }
 
-$('upgradePlus').addEventListener('click', () => {
-  const status = $('planStatus');
-  status.textContent = UPGRADE_COMING_SOON;
-  status.className = 'status success';
-});
+for (const button of document.querySelectorAll('.upgrade-btn')) {
+  button.addEventListener('click', () => {
+    const status = $('planStatus');
+    status.textContent = UPGRADE_COMING_SOON;
+    status.className = 'status success';
+  });
+}
 
 // ---- Developer mode (admins only) ---------------------------------------------------------
 let devChoice = 'deployed';

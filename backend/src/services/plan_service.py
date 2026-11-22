@@ -9,8 +9,11 @@
 
 Plans and daily analysis limits (``config_file.json`` → ``plans``).
 
-* **Free:** ``daily_analyses`` per UTC day (default 5).
-* **Plus:** unlimited (``daily_analyses: null``), shown at ``price_eur_month``.
+* **Free:** 5 analyses per UTC day, Trust only.
+* **Plus** (€1.99/month): 25 per day, Trust + Candidate Fit + Personal Alignment.
+* **Pro** (€3.99/month): unlimited, everything in Plus.
+
+Each plan lists its ``features`` (engines) and the plan it ``upgrade_to``.
 
 There's no payment integration yet: ``users.plan`` is set manually (admin SQL).
 Deleted reports still count toward today's limit, so deleting doesn't reset it.
@@ -44,6 +47,8 @@ class PlanUsage:
     upgrade_available: bool
     upgrade_label: Optional[str]
     upgrade_price_eur_month: Optional[float]
+    features: list[str]
+    upgrade_daily_limit: Optional[int] = None
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-ready dict."""
@@ -77,7 +82,7 @@ async def usage(session: AsyncSession, user: UserOrm, now: Optional[datetime] = 
     cfg = plan_config(plan_id)
     limit = cfg.get("daily_analyses")
     used = await InvestigationRepository(session, user.id).count_created_since(_start_of_day(now))
-    upgrade = config_loader["plans"].get("plus") if plan_id == "free" else None
+    upgrade = config_loader["plans"].get(cfg.get("upgrade_to") or "")
     return PlanUsage(
         id=plan_id,
         label=cfg["label"],
@@ -88,6 +93,8 @@ async def usage(session: AsyncSession, user: UserOrm, now: Optional[datetime] = 
         upgrade_available=upgrade is not None,
         upgrade_label=upgrade["label"] if upgrade else None,
         upgrade_price_eur_month=upgrade.get("price_eur_month") if upgrade else None,
+        features=list(cfg.get("features") or ["trust"]),
+        upgrade_daily_limit=upgrade.get("daily_analyses") if upgrade else None,
     )
 
 
@@ -102,13 +109,24 @@ async def check_can_analyze(session: AsyncSession, user: UserOrm) -> None:
     if current.remaining_today is not None and current.remaining_today <= 0:
         offer = ""
         if current.upgrade_available:
+            more = (
+                "unlimited analyses"
+                if current.upgrade_daily_limit is None
+                else f"{current.upgrade_daily_limit} analyses a day"
+            )
             offer = (
-                f" Unlimited analyses with WorthJob {current.upgrade_label} "
+                f" {more.capitalize()} with WorthJob {current.upgrade_label} "
                 f"(€{current.upgrade_price_eur_month:.2f}/month) are coming soon."
             )
         raise AppError(
             429,
             "ANALYZE_QUOTA_EXCEEDED",
-            f"You've used your {current.daily_limit} free analyses for today. "
+            f"You've used today's {current.daily_limit} analyses on the {current.label} plan. "
             f"They reset at midnight (UTC).{offer}",
         )
+
+
+def features_for(user: UserOrm) -> list[str]:
+    """Engines included in the user's plan (stored on each investigation at creation)."""
+    plan_id = user.plan if user.plan in config_loader["plans"] else "free"
+    return list(plan_config(plan_id).get("features") or ["trust"])

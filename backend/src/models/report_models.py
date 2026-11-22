@@ -28,7 +28,7 @@ from typing import Any, Literal, Optional
 # Third-party imports
 from pydantic import BaseModel, Field
 
-Availability = Literal["available", "limited", "unavailable", "not_implemented"]
+Availability = Literal["available", "limited", "unavailable", "not_implemented", "locked"]
 Confidence = Literal["low", "medium", "high"]
 RecommendationLabel = Literal[
     "strong_opportunity",

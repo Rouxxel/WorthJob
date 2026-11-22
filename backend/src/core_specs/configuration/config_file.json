@@ -248,12 +248,33 @@
         "free": {
             "label": "Free",
             "daily_analyses": 5,
-            "price_eur_month": null
+            "price_eur_month": null,
+            "features": [
+                "trust"
+            ],
+            "upgrade_to": "plus"
         },
         "plus": {
             "label": "Plus",
+            "daily_analyses": 25,
+            "price_eur_month": 1.99,
+            "features": [
+                "trust",
+                "fit",
+                "alignment"
+            ],
+            "upgrade_to": "pro"
+        },
+        "pro": {
+            "label": "Pro",
             "daily_analyses": null,
-            "price_eur_month": 1.99
+            "price_eur_month": 3.99,
+            "features": [
+                "trust",
+                "fit",
+                "alignment"
+            ],
+            "upgrade_to": null
         }
     }
 }

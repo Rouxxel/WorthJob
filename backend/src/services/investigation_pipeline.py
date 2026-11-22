@@ -42,11 +42,12 @@ from src.core_specs.configuration.config_loader import config_loader
 from src.resources.db.engine import get_sessionmaker
 from src.engines.alignment_engine import (
     ALIGNMENT_ENGINE_VERSION,
+    AlignmentAssessment,
     assess_alignment,
     dimensions_to_assess,
     llm_dealbreakers,
 )
-from src.engines.fit_engine import FIT_ENGINE_VERSION, assess_fit
+from src.engines.fit_engine import FIT_ENGINE_VERSION, FitAssessment, assess_fit
 from src.engines.trust_engine import TRUST_ENGINE_VERSION, assess_trust
 from src.resources.db.orm import (
     AlignmentAssessmentOrm,
@@ -383,7 +384,21 @@ async def _analyze_evidence(
     return data
 
 
-def combine_engines(trust, fit, alignment) -> Recommendation:
+ALL_FEATURES = ["trust", "fit", "alignment"]
+LOCKED_FIT = "Candidate Fit is included in the Plus and Pro plans."
+LOCKED_ALIGNMENT = "Personal Alignment is included in the Plus and Pro plans."
+
+
+def _features(investigation: InvestigationOrm) -> list[str]:
+    """Engines in the plan this investigation was created under (older ones: all)."""
+    return list((investigation.engine_versions or {}).get("features") or ALL_FEATURES)
+
+
+async def _none():
+    return None
+
+
+def combine_engines(trust, fit, alignment, excluded: Optional[set[str]] = None) -> Recommendation:
     """Feed the three engine outputs to the recommendation service (the only place they meet)."""
     positives = [f["statement"] for f in trust.findings if f["direction"] == "reassurance"]
     concerns = [
@@ -417,6 +432,7 @@ def combine_engines(trust, fit, alignment) -> Recommendation:
         triggered_dealbreakers=triggered,
         positives=positives,
         concerns=concerns,
+        excluded=excluded or set(),
     )
 
 
@@ -554,6 +570,7 @@ async def run(investigation_id: uuid.UUID) -> None:
                 career_direction = ((candidate_snapshot or {}).get("data") or {}).get(
                     "career_direction"
                 )
+                features = _features(investigation)
                 evidence_analysis, fit_mapping, alignment_signals = await asyncio.gather(
                     _analyze_evidence(
                         llm, normalized, extracted.description_text, research.evidence, degradations
@@ -564,7 +581,9 @@ async def run(investigation_id: uuid.UUID) -> None:
                         extracted.description_text,
                         candidate_snapshot,
                         degradations,
-                    ),
+                    )
+                    if "fit" in features
+                    else _none(),
                     _alignment_signals(
                         llm,
                         normalized,
@@ -573,7 +592,9 @@ async def run(investigation_id: uuid.UUID) -> None:
                         investigation.preferences_snapshot,
                         career_direction,
                         degradations,
-                    ),
+                    )
+                    if "alignment" in features
+                    else _none(),
                 )
             await _stub_stage(investigation_id, status)
         stored_analysis = {
@@ -615,18 +636,27 @@ async def run(investigation_id: uuid.UUID) -> None:
         evidence=research.evidence,
         research_coverage=research.coverage,
     )
-    fit = assess_fit(
-        job_requirements=_requirements(normalized),
-        candidate_snapshot=investigation.candidate_profile_snapshot,
-        mapping=fit_mapping,
+    features = _features(investigation)
+    fit = (
+        assess_fit(
+            job_requirements=_requirements(normalized),
+            candidate_snapshot=investigation.candidate_profile_snapshot,
+            mapping=fit_mapping,
+        )
+        if "fit" in features
+        else FitAssessment(status="unavailable", explanation=LOCKED_FIT)
     )
-    alignment = assess_alignment(
-        normalized=analysis["normalized_job"],
-        extracted=extracted.to_dict(),
-        preferences_snapshot=investigation.preferences_snapshot,
-        career_direction=career_direction,
-        signals=alignment_signals,
-        evidence_ids={item["id"] for item in research.evidence},
+    alignment = (
+        assess_alignment(
+            normalized=analysis["normalized_job"],
+            extracted=extracted.to_dict(),
+            preferences_snapshot=investigation.preferences_snapshot,
+            career_direction=career_direction,
+            signals=alignment_signals,
+            evidence_ids={item["id"] for item in research.evidence},
+        )
+        if "alignment" in features
+        else AlignmentAssessment(status="unavailable", explanation=LOCKED_ALIGNMENT)
     )
     async with get_sessionmaker()() as session:
         session.add(
@@ -672,7 +702,9 @@ async def run(investigation_id: uuid.UUID) -> None:
         )
         await session.commit()
 
-    recommendation = combine_engines(trust, fit, alignment)
+    recommendation = combine_engines(
+        trust, fit, alignment, excluded={"fit", "alignment"} - set(features)
+    )
     recommendation_record = recommendation.to_dict()
     narrative = await narrate(
         llm,
@@ -705,6 +737,8 @@ async def run(investigation_id: uuid.UUID) -> None:
         },
         analysis={**stored_analysis, "recommendation": recommendation_record},
         engine_versions={
+            "plan": (investigation.engine_versions or {}).get("plan", "unknown"),
+            "features": features,
             "pipeline": PIPELINE_VERSION,
             "extraction": EXTRACTION_VERSION,
             "llm": f"{llm.name}:{llm.model}",

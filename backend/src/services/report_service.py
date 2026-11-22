@@ -134,6 +134,17 @@ TRUST_ONLY_EXPLANATION = (
 )
 
 
+def _lock(section, feature: str, investigation: InvestigationOrm):
+    """Mark an engine section as locked when the user's plan didn't include it."""
+    features = (investigation.engine_versions or {}).get("features")
+    if features is not None and feature not in features:
+        section.availability = "locked"
+        section.explanation = (
+            "Included in the Plus and Pro plans. Upgrade in Settings to see this for new reports."
+        )
+    return section
+
+
 def _fit_section(fit: FitAssessmentOrm | None) -> FitSection:
     if fit is None:
         return FitSection(availability="not_implemented")
@@ -351,8 +362,8 @@ def build_report(
         ),
         recommendation=_recommendation(investigation, risk),
         trust=_trust_section(risk),
-        fit=_fit_section(fit),
-        alignment=_alignment_section(alignment),
+        fit=_lock(_fit_section(fit), "fit", investigation),
+        alignment=_lock(_alignment_section(alignment), "alignment", investigation),
         evidence=_evidence_items(evidence or []),
         next_steps=next_steps(risk, fit, alignment, config_loader["scoring"]["max_next_steps"]),
         explainability=explainability(risk, fit, alignment) if risk else None,

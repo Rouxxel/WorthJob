@@ -20,6 +20,7 @@ const AVAILABILITY_TEXT = {
   limited: 'Limited: based on part of the analysis only.',
   unavailable: 'Not available for this job.',
   not_implemented: 'Not analysed yet: this engine is still being built.',
+  locked: 'Included in the Plus and Pro plans — upgrade in Settings to see this for new reports.',
 };
 
 /**
@@ -418,7 +419,7 @@ export function renderAlignment(doc, alignment) {
 }
 
 
-const AVAILABILITY_SHORT = { limited: 'Limited', unavailable: 'Not available', not_implemented: 'Not analysed' };
+const AVAILABILITY_SHORT = { limited: 'Limited', unavailable: 'Not available', not_implemented: 'Not analysed', locked: 'Plus & Pro' };
 
 /** The three independent score cards (PRD §10.1): always shown, even when unavailable. */
 export function scoreCards(report) {
