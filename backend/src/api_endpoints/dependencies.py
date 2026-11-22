@@ -83,3 +83,17 @@ async def require_admin(user: UserOrm = Depends(get_current_user)) -> UserOrm:
     if not user.is_admin:
         raise AppError(403, "FORBIDDEN", "You don't have access to this resource.")
     return user
+
+
+async def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    session: AsyncSession = Depends(get_db),
+) -> UserOrm | None:
+    """The signed-in user, or None when anonymous (invalid tokens count as anonymous)."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    try:
+        claims = decode_access_token(credentials.credentials)
+    except AppError:
+        return None
+    return await UserRepository(session).get_by_id(uuid.UUID(claims["sub"]))

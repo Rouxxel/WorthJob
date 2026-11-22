@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.11 (Phase 8 done; 1.10 Phase 7 done; 1.9 Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–8 done; Phase 9 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
+**Version:** 1.12 (Phase 9 done; 1.11 Phase 8 done; 1.10 Phase 7 done; 1.9 Phase 6 done; 1.8 Phase 5 done; 1.7 Phase 4 done; 1.6 Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–9 done; Phase 10 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -715,7 +715,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | **Done** (2026-11-22) |
 | 7 | Candidate Fit and Personal Alignment | P0 | 14–17 h | Two more independent engines | **Done** (2026-11-22) |
 | 8 | Recommendation and report | P0 | 14–17 h | Safety-gated label, full explainable report | **Done** (2026-11-22) |
-| 9 | History, feedback, analytics, deletion | P0 (+P1 feedback) | 17–20 h | Saved reports, events, admin metrics, deletion | Not started |
+| 9 | History, feedback, analytics, deletion | P0 (+P1 feedback) | 17–20 h | Saved reports, events, admin metrics, deletion | **Done** (2026-11-22) |
 | 10 | Hardening, local deployment, launch | P0 | 17–24 h | Security tests, `v1.0.0` release via CD, local deployment, real-ad testing, user testing, demo | Not started |
 | 11 | P1 improvements + cloud deployment | P1 | Post-hackathon | Caching, refresh tokens, better history and confidence, Railway deployment | Not started |
 | 12 | Community Intelligence (Reddit) | P2 | Post-MVP | Compliant, supplementary evidence layer | Not started |
@@ -1399,6 +1399,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 9 — History, Feedback, Analytics and Data Deletion
 
+> **Status: Done (2026-11-22).** Exit criteria met: PRD §21.12–21.13 are covered by integration tests (history, immutable historical reports), and the admin metrics endpoint returns the expected numbers for seeded data. Completion notes are at the end of this phase.
+
 **Goal:** Saved investigations, product learning and user data control.
 **PRD:** §4.1 Step 6, §5.3, §16 (reports, feedback, analytics), §17 (deletion), §18 (entire), §21.12–21.13.
 
@@ -1437,6 +1439,18 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - PRD §21.12–21.13 are met; the admin metrics endpoint returns correct numbers for seeded data.
+
+
+### Completion notes (Phase 9)
+
+**Delivered:**
+
+- `GET /reports` (paginated, scores, ownership) and `DELETE /reports/{id}` (soft delete). A retention purge at startup and every 6 h (deleted after 7 days, failed after 30, cascading).
+- Feedback (`investigation_feedback`, migration `0007`, RLS, upsert, `feedback_submitted`).
+- Client events (anonymous install id, allowlist, PII scrubbing), admin metrics (test accounts excluded, 403 for non-admins), and account deletion with typed confirmation (storage first, then cascade).
+- **Extension:** install event, `report_viewed`, feedback widget, recent reports, Settings history with delete, and account deletion.
+- **Tests:** 8 new integration tests plus unit and extension (43) tests.
+- **Docs:** ANALYTICS.md, API, SECURITY_PRIVACY §2e (retention and data subject rights), DATA_MODEL, USER_GUIDE, TESTING, CHANGELOG 0.10.0, GAPS G-100–G-104.
 
 ---
 

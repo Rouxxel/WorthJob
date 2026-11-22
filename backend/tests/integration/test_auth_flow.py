@@ -187,4 +187,4 @@ def test_every_table_has_rls_and_nothing_is_public(migrated_database_url):
         migrated_database_url, "SELECT count(*) FROM pg_tables WHERE schemaname = 'worthjob'"
     )
     assert no_rls == []
-    assert tables == [(13,)]
+    assert tables == [(14,)]

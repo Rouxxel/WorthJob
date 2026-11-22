@@ -4,6 +4,26 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.10.0] - History, feedback, analytics and data deletion (Phase 9)
+
+### Added
+
+- `GET /reports` (paginated history with label and scores) and `DELETE /reports/{id}` (soft delete).
+- A **retention purge** at startup and every 6 h: deleted reports after 7 days, failed investigations after 30. Purging cascades to assessments, evidence, feedback and snapshots.
+- `POST /reports/{id}/feedback` (PRD §18; upsert per user and report; `feedback_submitted`). New `investigation_feedback` table (migration `0007`, RLS on).
+- `POST /analytics/events`: client events `extension_installed`, `report_viewed`, `report_shared`. Works anonymously with a random install id; personal keys are dropped and contact details scrubbed.
+- `GET /analytics/admin` (admin only): users, active users, scans, completion rate, CV uploads, onboarding completion, returning users, shares, views, installs and usefulness. Test accounts are excluded by default.
+- `DELETE /users/me` with typed confirmation `{"confirm": "DELETE"}`: CV files are deleted from storage first, then everything else cascades.
+- Extension:
+  - The install event from `background.js`, and `report_viewed` plus a feedback widget on the report.
+  - "Recent reports" in the side panel.
+  - Full report history with delete, and "Delete my account and data", in Settings.
+- `documentation/ANALYTICS.md`.
+
+### Changed
+
+- Version 0.10.0.
+
 ## [0.9.0] - Recommendation engine and full report (Phase 8)
 
 ### Added

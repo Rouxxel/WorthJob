@@ -1,6 +1,6 @@
 # WorthJob — Security and privacy
 
-**Version:** 4 (Phase 6). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
+**Version:** 5 (Phase 9). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
 
 ## 1. Data we hold (Phase 1)
 
@@ -107,6 +107,23 @@ graph LR
 
 **Retention:** the CV and profile are kept until you replace or delete them. The draft user-facing notice is [user/PRIVACY_NOTICE.md](user/PRIVACY_NOTICE.md).
 
+## 2e. Retention, deletion and data subject rights (Phase 9)
+
+| Data | Retention | Mechanism |
+|---|---|---|
+| Deleted report | Hidden immediately; purged after 7 days (`retention.deleted_report_days`) | `DELETE /reports/{id}` soft delete, then the purge job (startup and every 6 h) |
+| Failed investigation | 30 days (`retention.failed_investigation_days`) | Purge job |
+| Investigation data (assessments, evidence, feedback, snapshots) | With its investigation | FK `ON DELETE CASCADE` |
+| CV file and profile | Until replaced or deleted | `DELETE /profile/cv` or account deletion |
+| Account and everything else | Until account deletion | `DELETE /users/me`: storage objects first (503 and nothing deleted if storage is down), then the user row cascades |
+| Logs | 14 days (`retention.log_days`) | Log rotation |
+
+**Data subject requests (GDPR arts. 15–21):**
+- **Access and portability:** `GET /users/me`, `GET /profile`, `GET /reports` and each report. A one-click export is gap G-100.
+- **Rectification:** profile and preferences editing.
+- **Erasure:** report, CV and account deletion (self-service).
+- **Objection, restriction or other requests:** handled by email to the controller within one month (address in the privacy notice).
+
 ## 3. Supabase posture (ADR-015)
 
 - The backend is the only client. The extension holds no Supabase URL or key; the anon/publishable and service_role keys aren't used at all.
@@ -138,5 +155,5 @@ If a secret is exposed: **rotate it first** (Supabase password reset, new API ke
 - [x] Data minimization for accounts (email, optional name, password hash only)
 - [x] Personal data excluded from logs and analytics properties
 - [x] Privacy notice drafted (`user/PRIVACY_NOTICE.md`, pending legal review) and onboarding disclosure of third-party AI processing
-- [ ] Account, CV and report deletion, plus retention jobs (Phase 9)
+- [x] Account, CV and report deletion, plus retention jobs (Phase 9)
 - [ ] Review the Supabase, Google (Gemini) and Tavily data-processing terms before inviting real users (Phase 10)

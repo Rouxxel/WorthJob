@@ -37,6 +37,7 @@ from src.utils.request_limiter import rate_limit_handler
 from src.resources.cache.redis_client import close_redis
 from src.resources.db.engine import dispose_engine
 from src.services.cv_service import check_storage_on_startup
+from src.services.history_service import purge_loop
 from src.services.investigation_runner import get_runner, recover_interrupted_investigations
 
 # Endpoints imports
@@ -48,6 +49,12 @@ from src.api_endpoints.routers.jobs.analyze import router as jobs_analyze_router
 from src.api_endpoints.routers.jobs.get_status import router as jobs_status_router
 from src.api_endpoints.routers.jobs.submit_manual_input import router as jobs_manual_router
 from src.api_endpoints.routers.reports.get_report import router as reports_get_router
+from src.api_endpoints.routers.reports.list_reports import router as list_reports_router
+from src.api_endpoints.routers.reports.delete_report import router as delete_report_router
+from src.api_endpoints.routers.reports.submit_feedback import router as submit_feedback_router
+from src.api_endpoints.routers.analytics.track_event import router as track_event_router
+from src.api_endpoints.routers.analytics.admin_metrics import router as admin_metrics_router
+from src.api_endpoints.routers.users.delete_me import router as delete_me_router
 from src.api_endpoints.routers.profile.get_profile import router as profile_get_profile_router
 from src.api_endpoints.routers.profile.update_profile import router as profile_update_profile_router
 from src.api_endpoints.routers.profile.get_questionnaire import (
@@ -87,7 +94,9 @@ async def lifespan(_app: FastAPI):
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log_handler.warning("Startup recovery skipped: %s", type(exc).__name__)
     await check_storage_on_startup()
+    purge_task = asyncio.create_task(purge_loop(), name="retention-purge")
     yield
+    purge_task.cancel()
     await get_runner().shutdown()
     await dispose_engine()
     close_redis()
@@ -134,7 +143,13 @@ def create_app() -> FastAPI:
     application.include_router(jobs_analyze_router)
     application.include_router(jobs_status_router)
     application.include_router(jobs_manual_router)
+    application.include_router(list_reports_router)
     application.include_router(reports_get_router)
+    application.include_router(delete_report_router)
+    application.include_router(submit_feedback_router)
+    application.include_router(track_event_router)
+    application.include_router(admin_metrics_router)
+    application.include_router(delete_me_router)
     application.include_router(profile_get_profile_router)
     application.include_router(profile_update_profile_router)
     application.include_router(profile_get_questionnaire_router)

@@ -69,7 +69,9 @@ Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tes
 
 Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests.
 
-Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 8: recommendation decision table, narrative validation, next steps and explainability unit tests; integration safety-gate and report-contract tests; 42 extension tests.
+Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Phase 9: history pagination and ownership, soft delete and purge, failed-investigation retention, feedback upsert, anonymous events with PII scrubbing, admin metrics on seeded data (test accounts excluded, non-admin 403), account deletion (storage and rows removed, other users unaffected), and historical-report immutability (PRD §21.13). 43 extension tests.
+
+Phase 8: recommendation decision table, narrative validation, next steps and explainability unit tests; integration safety-gate and report-contract tests; 42 extension tests.
 
 Phase 7: 435 backend tests (96.7%) and 41 extension tests, including the intent fixture (same CV, two goal sets, management vs hands-on role) and the fairness test (name, age, gender and nationality cues don't change the profile or fit).
 

@@ -1,6 +1,6 @@
 # WorthJob — API reference
 
-**Version:** 8 (Phase 8). Updated with every endpoint change (plan §5.4).
+**Version:** 9 (Phase 9). Updated with every endpoint change (plan §5.4).
 
 - Base URL (local): `http://127.0.0.1:8000`
 - Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, generated from the code and always current
@@ -31,7 +31,7 @@ Limits are configured per endpoint in `config_file.json` and keyed per IP, or **
 
 ### `GET /health` — health check
 
-200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.9.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
+200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.10.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
 
 ### `POST /auth/register` — create an account
 
@@ -212,6 +212,17 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 
 `label` is one of `strong_opportunity`, `worth_considering`, `proceed_with_caution`, `low_priority`, `do_not_apply`. `findings` follow the plan §4.3 contract (`type`: `verified_fact` | `ai_interpretation` | `community_opinion` | `unknown`).
 
+### History, feedback, analytics and account deletion (Phase 9)
+
+| Endpoint | Auth | Body / response | Errors |
+|---|---|---|---|
+| `GET /reports?limit=20&offset=0` | user | → `{items: [{investigation_id, status, label, overall_score, confidence, trust_score, fit_score, alignment_score, title, company, domain, created_at, completed_at}], total, limit, offset}`, newest first | 401 |
+| `DELETE /reports/{id}` | user | → 204; hidden immediately, purged within 7 days | 404 `INVESTIGATION_NOT_FOUND` |
+| `POST /reports/{id}/feedback` | user | `{useful, changed_decision?, inaccurate_finding?, finding_id?, comment? (≤ 500)}` → 201 `{investigation_id, saved, updated}` (replaces earlier feedback) | 404, 409 `REPORT_NOT_READY`, 422 |
+| `POST /analytics/events` | optional | `{event_name: extension_installed / report_viewed / report_shared, anonymous_install_id?: uuid, properties?}` → 202 `{recorded}` | 422 (unknown name or fields), 429 (30/minute) |
+| `GET /analytics/admin?include_test=false&window_days=30` | admin | → metrics ([ANALYTICS.md](ANALYTICS.md)) | 401, 403 `FORBIDDEN` |
+| `DELETE /users/me` | user | `{"confirm": "DELETE"}` → 204; deletes the account, CV files and all data | 422 (missing confirmation), 503 `STORAGE_UNAVAILABLE` |
+
 ### Final report example (Phase 8)
 
 ```json
@@ -285,4 +296,3 @@ From PRD §16, added in later phases:
 
 | Phase | Endpoints |
 |---|---|
-| 9 | `GET /reports`, `DELETE /reports/{id}`, `POST /reports/{id}/feedback`, `GET /analytics/admin`, `POST /analytics/events`, `DELETE /users/me` |

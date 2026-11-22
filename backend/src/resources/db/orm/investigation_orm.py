@@ -20,6 +20,7 @@ from typing import Any, Optional
 
 # Third-party imports
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -288,3 +289,29 @@ class EvidenceOrm(IdMixin, TimestampMixin, Base):
     summary: Mapped[Optional[str]] = mapped_column(Text)
     reliability: Mapped[str] = mapped_column(String(20), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+
+
+class InvestigationFeedbackOrm(IdMixin, TimestampMixin, Base):
+    """User feedback on a report (PRD §18): one row per user and investigation."""
+
+    __tablename__ = "investigation_feedback"
+    __table_args__ = (
+        Index(
+            "uq_investigation_feedback_investigation_user",
+            "investigation_id",
+            "user_id",
+            unique=True,
+        ),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = _investigation_fk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    useful: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    changed_decision: Mapped[Optional[bool]] = mapped_column(Boolean)
+    inaccurate_finding: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    finding_id: Mapped[Optional[str]] = mapped_column(String(80))
+    comment: Mapped[Optional[str]] = mapped_column(String(500))

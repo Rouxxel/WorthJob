@@ -1,6 +1,6 @@
 # WorthJob — Data model
 
-**Version:** 1.5 (Phase 7). Updated in Phases 6, 9 and 12 (plan §5.1).
+**Version:** 1.6 (Phase 9). Updated in Phases 6, 9 and 12 (plan §5.1).
 
 Database: the WorthJob **Supabase** PostgreSQL project (ADR-015). All tables live in the **`worthjob` schema** (never `public`) and have **Row Level Security enabled with no policies**, so the Supabase Data API (`anon`/`authenticated` roles) can't read them. Only the backend connects, as the database owner.
 
@@ -68,7 +68,9 @@ Allowed values (CHECK constraints): `investigations.status` is one of `queued`, 
 |---|---|---|
 | `analytics_events` | `user_id` (nullable, cascade), `anonymous_install_id`, `event_name`, `properties` JSONB, `is_test`, `occurred_at` | Event names are allowlisted (`analytics_service.EVENT_NAMES`); properties are small, non-personal scalars |
 
-Deferred tables: `investigation_feedback` (Phase 9) and `community_sources` / `community_evidence` (Phase 12).
+| `investigation_feedback` | `investigation_id` (cascade), `user_id` (cascade), `useful`, `changed_decision`, `inaccurate_finding`, `finding_id`, `comment` (≤ 500); unique per investigation and user | PRD §18 feedback (Phase 9) |
+
+Deferred tables: `community_sources` / `community_evidence` (Phase 12).
 
 ## 4. JSONB shapes
 
@@ -133,6 +135,7 @@ Shapes are validated by Pydantic before storage and specified in the phase that 
 | `0003` investigation_extracted_job | `migrations/0003_investigation_extracted_job.up.sql` / `.down.sql` | `investigations.extracted_job` (Phase 3) |
 | `0004` investigation_analysis | `migrations/0004_investigation_analysis.up.sql` / `.down.sql` | `investigations.analysis` (Phase 4) |
 | `0005` cv_parse_error | `migrations/0005_cv_parse_error.up.sql` / `.down.sql` | `cv_documents.parse_error` (Phase 6) |
+| `0007` investigation_feedback | `migrations/0007_investigation_feedback.up.sql` / `.down.sql` | `investigation_feedback` table with RLS (Phase 9) |
 | `0006` fit_alignment_details | `migrations/0006_fit_alignment_details.up.sql` / `.down.sql` | `fit_assessments.requirements`, `alignment_assessments.status` (+ `ck_alignment_assessments_status`), `alignment_assessments.dimensions` (Phase 7) |
 
 Seeds: `migrations/seeds/0001_dev_test_accounts.sql` adds two synthetic test accounts (`seed.admin@test.local`, `seed.user@test.local`) whose password hash is a disabled placeholder, so they can't sign in.

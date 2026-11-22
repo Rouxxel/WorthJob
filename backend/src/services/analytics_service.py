@@ -24,6 +24,7 @@ from typing import Any, Optional
 from src.resources.db.engine import get_sessionmaker
 from src.resources.db.orm import AnalyticsEventOrm
 from src.utils.custom_logger import log_handler
+from src.utils.redaction import redact_contact_details
 
 """VARIABLES-----------------------------------------------------------"""
 EVENT_NAMES = frozenset(
@@ -39,18 +40,22 @@ EVENT_NAMES = frozenset(
         "feedback_submitted",
     }
 )
+CLIENT_EVENT_NAMES = frozenset({"extension_installed", "report_viewed", "report_shared"})
+PERSONAL_KEYS = frozenset(
+    {"email", "name", "phone", "address", "user", "username", "cv", "text", "url"}
+)
 _MAX_PROPERTIES = 20
 _MAX_VALUE_LENGTH = 200
 
 
 def _clean_properties(properties: Optional[dict[str, Any]]) -> dict[str, Any]:
-    """Keep only small scalar values under short keys."""
+    """Keep only small scalar values under short, non-personal keys; scrub contact details."""
     cleaned: dict[str, Any] = {}
     for key, value in list((properties or {}).items())[:_MAX_PROPERTIES]:
-        if not isinstance(key, str) or len(key) > 50:
+        if not isinstance(key, str) or len(key) > 50 or key.lower() in PERSONAL_KEYS:
             continue
         if isinstance(value, str):
-            cleaned[key] = value[:_MAX_VALUE_LENGTH]
+            cleaned[key] = redact_contact_details(value[:_MAX_VALUE_LENGTH])
         elif isinstance(value, (bool, int, float)) or value is None:
             cleaned[key] = value
     return cleaned

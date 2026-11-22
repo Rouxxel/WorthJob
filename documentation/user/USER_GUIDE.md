@@ -45,4 +45,12 @@ Click an `[ev_n]` link to open the source.
 - Answer the questionnaire. Every question can be skipped, but each answer makes Alignment more precise.
 - Reports keep the profile and preferences from when they were created, so your later changes don't alter past reports.
 
+## 6. History, feedback and your data
+
+- **History:** the side panel shows your 5 most recent reports. Settings lists all of them.
+- **Feedback:** at the bottom of each report, tell us whether it was useful, whether it changed your decision, and whether anything was inaccurate.
+- **Delete a report:** Settings → Delete next to the report. It disappears immediately and is permanently removed within 7 days.
+- **Delete your CV:** Settings → Delete my CV.
+- **Delete your account:** Settings → type DELETE → Delete my account. This permanently removes your account, CV, profile, preferences, reports and feedback.
+
 See also the [FAQ](FAQ.md).

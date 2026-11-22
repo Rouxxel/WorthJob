@@ -63,7 +63,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # Tests: long fixture/data lines read better unbroken
-"tests/**" = ["S101", "S104", "S105", "S106", "E501"]
+"tests/**" = ["S101", "S104", "S105", "S106", "S608", "E501"]
 "src/utils/pycache_n_logs_deleter.py" = ["E501", "B006", "B007"]
 # Signal catalogue: long regex patterns and user-facing statements read better unbroken
 "src/engines/trust_engine.py" = ["E501"]

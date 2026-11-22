@@ -4,7 +4,7 @@ A living list of gaps found during implementation: things that are missing, defe
 
 **Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
 
-Last updated: 2026-11-22 (end of Phase 8).
+Last updated: 2026-11-22 (end of Phase 9).
 
 ## Open
 
@@ -27,9 +27,7 @@ Last updated: 2026-11-22 (end of Phase 8).
 | G-010 | The investigation runner and rate limits are **in memory**. The API must run with `WORKERS=1`, and a restart interrupts running analyses (recovered as `INTERRUPTED`). Upgrade path: `arq` worker + Redis-backed limits. | Medium | Dev | P1 (Phase 11) |
 | G-011 | **uvicorn's access log records client IPs and request paths.** Acceptable locally, but not for a public deployment (`SECURITY_PRIVACY.md` §4). | Medium | Dev | Phase 10 |
 | G-012 | **No refresh tokens or "sign out everywhere".** Access tokens live 24 h and can't be revoked individually (deleting the account does revoke them). | Low | Dev | P1 (Phase 11) |
-| G-013 | `POST /analytics/events` (client events such as `extension_installed`, `report_viewed`) doesn't exist yet, so those PRD §18 events aren't recorded. | Low | Dev | Phase 9 |
 | G-014 | The CodeQL and `pip-audit` jobs are **advisory** (`continue-on-error`); dependency vulnerabilities don't fail CI yet. | Medium | Dev | Phase 10 |
-| G-015 | The `extension_installed` analytics event needs an anonymous install id generated in `background.js`; not implemented. | Low | Dev | Phase 9 |
 
 ### Retrieval (Phase 3)
 
@@ -93,9 +91,18 @@ Last updated: 2026-11-22 (end of Phase 8).
 |---|---|---|---|---|
 | G-090 | **The exit criterion "demonstrated on real URLs" isn't met yet:** every run so far used fake providers and fixtures. It needs live keys (G-050) and real advertisements. | High | Owner + Dev | Before Phase 10 |
 | G-091 | The narrative pass is off by default and only tested with the fake LLM; its validation (ids, numbers) doesn't catch new qualitative claims without numbers. | Medium | Dev | Phase 10 (with live testing) |
-| G-092 | The `report_viewed` event isn't recorded (no client analytics endpoint yet, G-013). | Low | Dev | Phase 9 |
 | G-093 | Accessibility is covered by semantic markup and focus styles only; no automated a11y audit (axe/Lighthouse) or screen-reader test yet. | Medium | Dev | Phase 10 |
 | G-094 | Labels, explanations and next steps are English-only. | Low | Dev | P1 |
+
+### History, analytics and deletion (Phase 9)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-100 | No one-click **data export** (GDPR portability); data is available through the API but not as a download. | Medium | Dev | Phase 10 |
+| G-101 | The purge job runs in the API process (startup and every 6 h); with the API stopped, purges are delayed until the next start. | Low | Dev | P1 (worker) |
+| G-102 | Account deletion also deletes the user's analytics events, so historical admin metrics drop. Option: anonymize instead of delete. | Low | Owner | Phase 10 |
+| G-103 | `report_shared` exists as an event, but there's no share or copy-summary feature yet (P1). | Low | Dev | Phase 11 |
+| G-104 | Logs are rotated per process start; the 14-day retention isn't enforced automatically outside `pycache_n_logs_deleter.py`. | Low | Dev | Phase 10 |
 
 ### Extension
 

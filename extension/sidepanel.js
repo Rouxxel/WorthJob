@@ -13,7 +13,7 @@ import { createAuth } from './lib/auth.js';
 import { STORAGE_KEYS, getBackendBaseUrl } from './lib/config.js';
 import { createPoller } from './lib/poller.js';
 import { completenessHint } from './lib/profile.js';
-import { reportSummary } from './lib/render.js';
+import { el, labelText, reportSummary } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
 import { checkJobUrl } from './lib/url.js';
 
@@ -69,6 +69,8 @@ const els = {
   resultText: $('resultText'),
   openReportBtn: $('openReportBtn'),
   settingsLink: $('settingsLink'),
+  recentCard: $('recentCard'),
+  recentList: $('recentList'),
   backendUrl: $('backendUrl'),
   checkBtn: $('checkBtn'),
   checkStatus: $('checkStatus'),
@@ -111,6 +113,7 @@ function render(user, message) {
     els.userName.textContent = user.display_name || user.email.split('@')[0];
     els.userEmail.textContent = user.email;
     refreshProfileHint();
+    refreshRecent();
   } else {
     els.profileHint.hidden = true;
     els.password.value = '';
@@ -131,6 +134,28 @@ function showProgress(status) {
 
 const openOnboarding = (step) =>
   chrome.tabs.create({ url: chrome.runtime.getURL(step ? `onboarding.html?step=${step}` : 'onboarding.html') });
+
+const openReport = (id) =>
+  chrome.tabs.create({ url: chrome.runtime.getURL(`report.html?id=${encodeURIComponent(id)}`) });
+
+async function refreshRecent() {
+  try {
+    const page = await api.get('/reports?limit=5');
+    els.recentCard.hidden = page.items.length === 0;
+    els.recentList.replaceChildren(
+      ...page.items.map((item) => {
+        const title = item.title || item.domain;
+        const label = item.status === 'completed' ? labelText(item.label) : item.status.replace(/_/g, ' ');
+        const button = el(document, 'button', { className: 'btn btn-link', text: `${title} · ${label}`, attrs: { type: 'button' } });
+        button.disabled = item.status !== 'completed';
+        button.addEventListener('click', () => openReport(item.investigation_id));
+        return el(document, 'li', {}, [button]);
+      }),
+    );
+  } catch {
+    els.recentCard.hidden = true;
+  }
+}
 
 async function refreshProfileHint() {
   try {
@@ -157,6 +182,7 @@ async function finish(status) {
     return;
   }
   await storage.remove(STORAGE_KEYS.currentInvestigationId);
+  refreshRecent();
   if (status.status === 'completed') {
     reportId = status.report_id;
     els.resultTitle.textContent = 'Report ready';
@@ -289,7 +315,7 @@ els.manualText.addEventListener('input', () => {
   els.manualCount.textContent = els.manualText.value.length.toLocaleString();
 });
 els.openReportBtn.addEventListener('click', () => {
-  if (reportId) chrome.tabs.create({ url: chrome.runtime.getURL(`report.html?id=${encodeURIComponent(reportId)}`) });
+  if (reportId) openReport(reportId);
 });
 els.completeProfileBtn.addEventListener('click', () => openOnboarding());
 els.settingsLink.addEventListener('click', (event) => {

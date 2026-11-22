@@ -42,6 +42,12 @@ def test_config_has_only_worthjob_endpoints():
         "profile_cv_upload",
         "profile_cv_get",
         "profile_cv_delete",
+        "reports_list",
+        "reports_delete",
+        "reports_feedback",
+        "analytics_events",
+        "analytics_admin",
+        "users_delete_me",
     }
 
 

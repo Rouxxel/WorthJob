@@ -178,6 +178,54 @@
             "endpoint_prefix": "/profile",
             "endpoint_tag": "profile",
             "endpoint_route": "/cv"
+        },
+        "reports_list": {
+            "request_limit": 60,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/reports",
+            "endpoint_tag": "reports",
+            "endpoint_route": ""
+        },
+        "reports_delete": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/reports",
+            "endpoint_tag": "reports",
+            "endpoint_route": "/{investigation_id}"
+        },
+        "reports_feedback": {
+            "request_limit": 20,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/reports",
+            "endpoint_tag": "reports",
+            "endpoint_route": "/{investigation_id}/feedback"
+        },
+        "analytics_events": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/analytics",
+            "endpoint_tag": "analytics",
+            "endpoint_route": "/events"
+        },
+        "analytics_admin": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/analytics",
+            "endpoint_tag": "analytics",
+            "endpoint_route": "/admin"
+        },
+        "users_delete_me": {
+            "request_limit": 5,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/users",
+            "endpoint_tag": "users",
+            "endpoint_route": "/me"
         }
+    },
+    "retention": {
+        "failed_investigation_days": 30,
+        "deleted_report_days": 7,
+        "log_days": 14,
+        "purge_interval_hours": 6
     }
 }

@@ -67,6 +67,7 @@ Run every CI check locally: `scripts/ci_local.ps1` (Windows) or `scripts/ci_loca
 | [Scoring methodology](documentation/SCORING_METHODOLOGY.md) | Trust signals, formulas, guardrails, worked example |
 | [Privacy notice (draft)](documentation/user/PRIVACY_NOTICE.md) | User-facing data processing notice, pending legal review |
 | [User guide](documentation/user/USER_GUIDE.md) | How to read a report |
+| [Analytics](documentation/ANALYTICS.md) | Event dictionary, metrics, privacy guarantees |
 | [Data model](documentation/DATA_MODEL.md) | Tables, constraints, migration history |
 | [Security & privacy](documentation/SECURITY_PRIVACY.md) | Auth design, Supabase posture, logging and secrets rules |
 | [Migrations](migrations/README.md) | Schema-change workflow and SQL rules |

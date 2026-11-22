@@ -7,6 +7,7 @@ import { createApiClient } from './lib/api.js';
 import { createAuth } from './lib/auth.js';
 import { getBackendBaseUrl } from './lib/config.js';
 import { completenessHint } from './lib/profile.js';
+import { el, labelText } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
 
 const storage = createStorage();
@@ -46,6 +47,57 @@ async function load() {
   }
 }
 
+async function loadHistory() {
+  try {
+    const page = await api.get('/reports?limit=50');
+    $('historyCard').hidden = false;
+    $('historyEmpty').hidden = page.items.length > 0;
+    $('historyList').replaceChildren(
+      ...page.items.map((item) => {
+        const date = new Date(item.created_at).toLocaleDateString();
+        const label = item.status === 'completed' ? labelText(item.label) : item.status.replace(/_/g, ' ');
+        const open = el(document, 'button', { className: 'btn btn-link', text: `${item.title || item.domain} · ${label} · ${date}`, attrs: { type: 'button' } });
+        open.disabled = item.status !== 'completed';
+        open.addEventListener('click', () => {
+          window.location.href = chrome.runtime.getURL(`report.html?id=${encodeURIComponent(item.investigation_id)}`);
+        });
+        const remove = el(document, 'button', { className: 'chip-action', text: 'Delete', attrs: { type: 'button', 'aria-label': `Delete report ${item.title || item.domain}` } });
+        remove.addEventListener('click', async () => {
+          if (!window.confirm('Delete this report? It will be permanently removed within 7 days.')) return;
+          try {
+            await api.delete(`/reports/${item.investigation_id}`);
+            await loadHistory();
+          } catch (error) {
+            window.alert(error.message || 'Could not delete the report.');
+          }
+        });
+        return el(document, 'li', {}, [open, remove]);
+      }),
+    );
+  } catch {
+    $('historyCard').hidden = true;
+  }
+}
+
+$('deleteConfirm').addEventListener('input', () => {
+  $('deleteAccount').disabled = $('deleteConfirm').value !== 'DELETE';
+});
+$('deleteAccount').addEventListener('click', async () => {
+  const statusEl = $('dataStatus');
+  if ($('deleteConfirm').value !== 'DELETE') return;
+  try {
+    await api.request('DELETE', '/users/me', { body: { confirm: 'DELETE' } });
+    await auth.logout();
+    statusEl.textContent = 'Your account and all your data were deleted.';
+    statusEl.className = 'status success';
+    for (const id of ['profileCard', 'historyCard']) $(id).hidden = true;
+    $('accountInfo').textContent = 'Not signed in.';
+  } catch (error) {
+    statusEl.textContent = error.message || 'Could not delete your account.';
+    statusEl.className = 'status error';
+  }
+});
+
 $('editProfile').addEventListener('click', () => openStep('profile'));
 $('editPreferences').addEventListener('click', () => openStep('preferences'));
 $('replaceCv').addEventListener('click', () => openStep('cv'));
@@ -64,3 +116,4 @@ $('deleteCv').addEventListener('click', async () => {
 });
 
 load();
+loadHistory();
