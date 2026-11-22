@@ -230,3 +230,42 @@ def test_report_mentions_manual_description_and_snapshots():
     assert report.job.title == "Pasted role"
     assert any("description you pasted" in text for text in report.disclosures)
     assert not any("No CV profile" in text for text in report.disclosures)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "https://www.linkedin.com/jobs/search-results/?currentJobId=4487841532&eBP=CwEAAA&refId=3ob%3D%3D"
+            "&trackingId=N9N%3D%3D&keywords=full-time&origin=PREFERENCES_LANDING&geoId=90009712",
+            "https://www.linkedin.com/jobs/view/4487841532/",
+        ),
+        (
+            "https://de.linkedin.com/jobs/view/software-engineer-at-acme-4487841532?trk=public_jobs",
+            "https://www.linkedin.com/jobs/view/4487841532/",
+        ),
+        (
+            "https://www.linkedin.com/jobs/view/4487841532",
+            "https://www.linkedin.com/jobs/view/4487841532/",
+        ),
+        (
+            "https://www.linkedin.com/jobs/collections/recommended/",
+            "https://www.linkedin.com/jobs/collections/recommended/",
+        ),
+        (
+            "https://www.stepstone.de/stellenangebote--Software-Developer-Zeuthen-DESY--14756712-inline.html?rltr=1_1_25_seorl_m_0",
+            "https://www.stepstone.de/stellenangebote--Software-Developer-Zeuthen-DESY--14756712-inline.html",
+        ),
+        (
+            "https://www.infojobs.net/madrid/software-engineer/of-id186fc4c9?applicationOrigin=search-new&page=1&sortBy=RELEVANCE",
+            "https://www.infojobs.net/madrid/software-engineer/of-id186fc4c9",
+        ),
+        (
+            "https://careers.example.com/jobs?id=42&utm_source=x",
+            "https://careers.example.com/jobs?id=42",
+        ),
+    ],
+)
+def test_job_board_urls_are_canonical(raw, expected):
+    """Live finding: board search/tracking parameters made the same ad look like different jobs."""
+    assert normalize_job_url(raw).normalized_url == expected

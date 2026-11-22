@@ -116,6 +116,9 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-118 | Live runs: the legitimate ad took **68 s** end to end (target p50 < 60 s), and the scam ad took 25 s. Measure p50/p95 over the 20+ real ads (G-111). | Medium | Dev | With G-111 |
 | G-119 | Gemini sometimes leaves `title` null for ads with an obvious title (seen on the scam ad); the report then falls back to extracted fields. Consider a prompt tweak. | Low | Dev | Phase 10 |
 
+| G-120 | **Major job boards block server-side fetching:** on 2026-11-22, LinkedIn job pages returned `429`, StepStone timed out and InfoJobs returned `405`, so all three fell back to pasting the description. Proposed fix (P1, high value): an **"Analyze this page" button** where the extension reads the visible job text from the user's own open tab (content script, `activeTab` permission) and sends it as the description, with no scraping and no login bypass. | High | Dev + Owner | Phase 11 |
+| G-121 | LinkedIn **search-results** links (`/jobs/search-results/?currentJobId=…`) point at a list page, not the ad. They're now canonicalized to `/jobs/view/<id>/`, but that page is still blocked (G-120). | Low | Dev | With G-120 |
+
 ### Extension
 
 | ID | Gap | Severity | Owner | Target |
@@ -141,6 +144,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-070 | Names weren't redacted from CV text sent to Gemini. | 2026-11-22 | Phase 7: `strip_leading_name` removes the leading name line, including hyphenated names (bug found by the fairness test). Remaining cases are in G-085 |
 | G-050 | Gemini and Tavily had never been called with real keys. | 2026-11-22 | Live tests added (`tests/live/test_providers_live.py`) and passing. The first live run found that Gemini **rejected 4 of 5 output schemas** ("too many states", and `title` fields stripped from schemas), so every call fell back to schema-less JSON and CV extraction failed validation. Fixed in `inline_json_schema`, with a unit test |
 | G-007 | The `GEMINI_MODEL` id was unverified. | 2026-11-22 | Verified through the models API; see G-117 for availability |
+| G-122 | Board tracking and search parameters (`eBP`, `refId`, `rltr`, `applicationOrigin`, …) made the same ad count as different jobs. | 2026-11-22 | Fixed: canonical URLs for LinkedIn (`/jobs/view/<id>/`), StepStone, InfoJobs, Indeed and Glassdoor (query dropped), plus more tracking parameters; unit-tested with the real links |
 | G-001 | Supabase `.env` (project ref, pooler URLs, password, JWT secret) was invalid. | 2026-11-22 | Fixed: session pooler `aws-0-eu-west-1`, migrations `0001`–`0007` applied (14 tables, all with RLS), `/health` reports `db: ok` |
 | G-072 | Supabase Storage had only been tested with a fake S3 client. | 2026-11-22 | Verified live: CV upload, parse and account deletion against the private `cv-documents` bucket; no leftover objects |
 | G-020 | The extension ID wasn't stable. | 2026-11-22 | Phase 10: fixed manifest `key`, ID `jlibbdlndcpddiihjdmeffmgoplcgmad` |

@@ -23,6 +23,7 @@ before anything is fetched.
 """
 
 # Native imports
+import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -46,6 +47,41 @@ TRACKING_PARAMS = frozenset(
     }
 )
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+# Job boards whose job id lives in the path: the query string is only search or
+# tracking context, so it's dropped (the same ad found via two searches is one job)
+_PATH_ID_BOARDS = (
+    "stepstone.de",
+    "stepstone.at",
+    "stepstone.be",
+    "infojobs.net",
+    "indeed.com",
+    "glassdoor.com",
+)
+_LINKEDIN_VIEW = re.compile(r"^/jobs/view/(?:[^/]*-)?(\d{6,})/?$")
+_DIGITS = re.compile(r"^\d{6,}$")
+
+
+def _on(host: str, domain: str) -> bool:
+    return host == domain or host.endswith("." + domain)
+
+
+def _canonical_board_url(scheme: str, netloc: str, host: str, path: str, query: str) -> str | None:
+    """
+    Canonical URL for known job boards, or None for generic handling.
+
+    * LinkedIn search or collection pages with ``currentJobId`` and job pages
+      ``/jobs/view/<id>/`` become ``https://www.linkedin.com/jobs/view/<id>/``.
+    * Boards with the job id in the path drop the whole query string.
+    """
+    if _on(host, "linkedin.com"):
+        job_id = dict(parse_qsl(query)).get("currentJobId", "")
+        match = _LINKEDIN_VIEW.match(path)
+        if match or _DIGITS.match(job_id):
+            return f"https://www.linkedin.com/jobs/view/{match.group(1) if match else job_id}/"
+        return None
+    if any(_on(host, board) for board in _PATH_ID_BOARDS) and path.rstrip("/"):
+        return urlunsplit((scheme, netloc, path, "", ""))
+    return None
 
 
 @dataclass(frozen=True)
@@ -97,6 +133,9 @@ def normalize_job_url(raw_url: str) -> NormalizedJobUrl:
         raise _invalid("This doesn't look like a valid web address.")
 
     netloc = host if port in (None, _DEFAULT_PORTS[scheme]) else f"{host}:{port}"
+    canonical = _canonical_board_url(scheme, netloc, host, parts.path or "/", parts.query)
+    if canonical:
+        return NormalizedJobUrl(source_url=url, normalized_url=canonical, domain=host)
     query = urlencode(
         sorted(
             (key, value)
