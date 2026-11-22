@@ -12,7 +12,6 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 
 | ID | Gap | Severity | Owner | Target |
 |---|---|---|---|---|
-| G-001 | The schema has **not been applied to the Supabase project**. `backend/.env` still has a UUID `JWT_SECRET` (rejected at startup), `SUPABASE_PROJECT_REF` set to the full URL, a database password that Supabase rejects, and a direct-connection URL that's unreachable on this network (IPv6 only). `/health` can't show `db: ok` against Supabase yet. | High | Owner | Before Phase 4 |
 | G-002 | **GitHub Actions results are unverified.** The repository is private, so CI runs couldn't be inspected from the development environment; only the local equivalents (`scripts/ci_local.*`) were run. | Medium | Owner | Next push |
 | G-003 | **Branch protection** with required checks isn't enabled (`documentation/CI_CD.md` §6). | Medium | Owner | Before inviting collaborators |
 | G-004 | **Gemini and Tavily keys were shared in chat** and should be considered exposed until rotated. | High | Owner | Before Phase 4 |
@@ -68,7 +67,6 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | ID | Gap | Severity | Owner | Target |
 |---|---|---|---|---|
 | G-071 | **No OCR:** scanned or image-only CVs can't be parsed (clear message; the user can add skills manually). | Low | Dev | P1 (Phase 11) |
-| G-072 | Supabase Storage has only been tested with a fake S3 client; the real bucket, keys and path-style endpoint need a live check (`STORAGE_BACKEND=supabase`). | High | Owner + Dev | With G-001 |
 | G-073 | CV parsing uses FastAPI background tasks in the API process: a restart during parsing leaves the CV `uploaded` forever (the user can re-upload). Add startup recovery like investigations. | Medium | Dev | Phase 9 |
 | G-074 | The onboarding and Settings UI isn't covered by automated browser tests (logic helpers are unit-tested); see G-021. | Medium | Dev | Phase 10 |
 | G-075 | The privacy acknowledgement is stored only in the extension (`privacyAcknowledgedAt`), not server-side with a notice version; consent can't be proven later. | Medium | Dev + Owner | Phase 9 |
@@ -138,5 +136,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-902 | `.env` would have been baked into Docker images (template `.dockerignore`). | 2026-11-22 | Phase 0: root `.dockerignore`, plus a CI check that the image has no `.env` |
 | G-903 | The template's test-file ignore patterns would have excluded the test suite from git. | 2026-11-22 | Phase 0 |
 | G-070 | Names weren't redacted from CV text sent to Gemini. | 2026-11-22 | Phase 7: `strip_leading_name` removes the leading name line, including hyphenated names (bug found by the fairness test). Remaining cases are in G-085 |
+| G-001 | Supabase `.env` (project ref, pooler URLs, password, JWT secret) was invalid. | 2026-11-22 | Fixed: session pooler `aws-0-eu-west-1`, migrations `0001`–`0007` applied (14 tables, all with RLS), `/health` reports `db: ok` |
+| G-072 | Supabase Storage had only been tested with a fake S3 client. | 2026-11-22 | Verified live: CV upload, parse and account deletion against the private `cv-documents` bucket; no leftover objects |
 | G-020 | The extension ID wasn't stable. | 2026-11-22 | Phase 10: fixed manifest `key`, ID `jlibbdlndcpddiihjdmeffmgoplcgmad` |
 | G-904 | `scripts/export_sql_migrations.ps1` pointed to a mangled path (an escape character instead of `\e`). | 2026-11-22 | Phase 6: fixed and verified; a repository-wide control-character scan found no other cases |
