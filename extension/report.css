@@ -100,3 +100,68 @@ tr.status-unknown td.status { color: var(--text-muted); }
 .report summary { cursor: pointer; font-weight: 600; }
 .report summary:focus-visible, .report a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .disclaimer { margin-top: 16px; }
+
+/* Readable source chips instead of [ev_n] ids */
+.source-chip {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+/* Feedback widget */
+.feedback .question {
+  margin: 12px 0 6px;
+}
+.feedback .chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.feedback .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+.feedback textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  resize: vertical;
+  margin: 6px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.feedback .btn {
+  width: 100%;
+}
+.feedback .chip {
+  padding: 4px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.feedback .chip.selected {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+.feedback .chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

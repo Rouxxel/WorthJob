@@ -48,10 +48,12 @@
       <section class="card">
         <h2 class="card-title">Hi <span id="userName"></span></h2>
         <p class="muted small" id="userEmail"></p>
-        <button type="button" id="analyzePageBtn" class="btn btn-primary">Analyze this page</button>
-        <p class="muted small">Reads the job ad open in your current tab (works on boards that block automatic reading, such as InfoJobs). Only when you click.</p>
-        <p id="analyzePageStatus" class="status" aria-live="polite"></p>
-        <p class="muted small divider">or paste a link</p>
+        <div class="analyze-page">
+          <button type="button" id="analyzePageBtn" class="btn btn-primary">Analyze this page</button>
+          <p class="muted small hint">Reads the job ad open in your current tab, only when you click. Works on boards that block automatic reading, such as InfoJobs.</p>
+          <p id="analyzePageStatus" class="status" aria-live="polite"></p>
+        </div>
+        <p class="muted small divider"><span>or paste a link</span></p>
         <form id="analyzeForm" class="form" novalidate>
           <label class="field">
             <span>Job advertisement URL</span>
@@ -96,8 +98,10 @@
       </section>
 
       <section id="recentCard" class="card" hidden>
-        <h2 class="card-title">Recent reports</h2>
-        <ul class="recent" id="recentList"></ul>
+        <details class="collapsible" open>
+          <summary class="card-title">Recent reports</summary>
+          <ul class="recent" id="recentList"></ul>
+        </details>
       </section>
 
       <p class="small"><a href="#" id="settingsLink">Settings</a></p>

@@ -37,6 +37,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Fixed (Phase 10)
 
+- **UI polish (from user testing):**
+  - Citations show readable source chips ("job ad", "worldsoftware.com") instead of `[ev_0]`, and the evidence list is now "Sources checked", with "independent source" / "official company source".
+  - Feedback form: Yes/No buttons are styled, the "inaccurate" checkbox sits on its own line, and the comment field is full width with a label.
+  - Words are no longer broken mid-word (`word-break: break-all` removed).
+  - The side panel has consistent spacing and an "or paste a link" divider, and empty status lines no longer leave gaps.
+  - "Recent reports" (side panel) and "Your reports" (Settings) can be expanded and collapsed.
 - The right-click entry "Analyze this job with WorthJob" was only created on install or update, so it could be missing after Chrome restarted the service worker. It's now registered on every service-worker start (and on `onStartup`), and also appears on links.
 - The extract fallback logged nothing when Tavily returned too little text, so InfoJobs looked as if it had never been tried. It now logs why it gave up. The browser-check detection also recognises InfoJobs' Spanish JavaScript-check page.
 - **Real CVs failed AI extraction** (`LLM_OUTPUT_INVALID` after the repair attempt): Gemini doesn't receive length limits, so long CVs produced fields over the limits and the whole profile was rejected. LLM output models now **trim** over-long text and lists (`ClampedModel`) while unknown keys, types and protected-characteristic checks stay strict. Validation failures now log field paths and error types only, never values, and a live test with a long two-page CV was added.

@@ -58,13 +58,15 @@ function feedbackWidget(id) {
       });
       group.appendChild(button);
     }
-    return el(document, 'div', {}, [el(document, 'p', { className: 'small', text: question }), group]);
+    return el(document, 'div', {}, [el(document, 'p', { className: 'question', text: question }), group]);
   };
   const inaccurate = el(document, 'input', { attrs: { type: 'checkbox', id: 'inaccurate' } });
   inaccurate.addEventListener('change', () => {
     state.inaccurate_finding = inaccurate.checked;
   });
-  const comment = el(document, 'textarea', { attrs: { rows: '2', maxlength: '500', 'aria-label': 'Optional comment' } });
+  const comment = el(document, 'textarea', {
+    attrs: { id: 'feedbackComment', rows: '3', maxlength: '500', placeholder: 'What was wrong or missing? (optional)' },
+  });
   const send = el(document, 'button', { className: 'btn btn-primary', text: 'Send feedback', attrs: { type: 'button' } });
   send.addEventListener('click', async () => {
     if (state.useful === null) {
@@ -80,11 +82,12 @@ function feedbackWidget(id) {
       send.disabled = false;
     }
   });
-  return el(document, 'section', { className: 'card' }, [
+  return el(document, 'section', { className: 'card feedback' }, [
     el(document, 'h2', { text: 'Was this report helpful?' }),
     choice('Was this report useful?', 'useful'),
     choice('Did it change your decision about applying?', 'changed_decision'),
-    el(document, 'label', { className: 'small' }, [inaccurate, el(document, 'span', { text: ' Something in this report was inaccurate' })]),
+    el(document, 'label', { className: 'check', attrs: { for: 'inaccurate' } }, [inaccurate, el(document, 'span', { text: 'Something in this report was inaccurate' })]),
+    el(document, 'label', { className: 'muted small', text: 'Comments (optional)', attrs: { for: 'feedbackComment' } }),
     comment,
     send,
     statusEl,

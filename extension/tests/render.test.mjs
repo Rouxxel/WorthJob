@@ -142,10 +142,11 @@ test('trust section: bands, grouped findings, evidence links, critical banner', 
   assert.ok(text.includes('Verify before you apply'));
   assert.ok(text.includes('Do Not Apply'));
   const links = container.all().filter((n) => n.tagName === 'A');
-  assert.ok(links.some((a) => a.attributes.href === 'https://jobs.example.com/1' && a.textContent === '[ev_0]'));
-  // unknown evidence id is shown as plain text, not a link
-  assert.ok(!links.some((a) => a.textContent === '[ev_9]'));
-  assert.ok(text.includes('[ev_9]'));
+  assert.ok(links.some((a) => a.attributes.href === 'https://jobs.example.com/1' && a.textContent === 'job ad'));
+  // ids never appear; an unknown evidence id is shown as plain "source" text, not a link
+  assert.ok(!text.includes('ev_'));
+  assert.ok(!links.some((a) => a.textContent === 'source'));
+  assert.ok(text.includes('source'));
   assert.ok(!text.includes('Placeholder report.'));
 });
 
@@ -239,5 +240,16 @@ test('full report: score cards always visible, summary, explainability, disclaim
     assert.ok(text.includes(expected), expected);
   }
   assert.equal(container.all().filter((n) => String(n.className || '').split(' ').includes('score-card')).length, 3);
-  assert.ok(container.all().some((n) => n.tagName === 'A' && n.textContent === '[ev_0]'));
+  assert.ok(container.all().some((n) => n.tagName === 'A' && n.textContent === 'job ad'));
+});
+
+
+test('source labels are readable for non-technical users', async () => {
+  const { sourceLabel, reliabilityText } = await import('../lib/render.js');
+  assert.equal(sourceLabel({ id: 'ev_0', url: 'https://www.infojobs.net/x' }), 'job ad');
+  assert.equal(sourceLabel({ id: 'ev_3', url: 'https://www.worldsoftware.com/about' }), 'worldsoftware.com');
+  assert.equal(sourceLabel({ id: 'ev_4', url: 'not a url' }), 'source');
+  assert.equal(reliabilityText('independent'), 'independent source');
+  assert.equal(reliabilityText('official'), 'official company source');
+  assert.equal(reliabilityText('???'), 'source');
 });

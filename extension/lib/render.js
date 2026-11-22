@@ -49,9 +49,32 @@ export function isSafeHref(value) {
 }
 
 /** External link (http/https only), otherwise plain text. */
-export function link(doc, href, text) {
-  if (!isSafeHref(href)) return el(doc, 'span', { text: text || href });
-  return el(doc, 'a', { text: text || href, attrs: { href: String(href), target: '_blank', rel: 'noopener noreferrer' } });
+const RELIABILITY_TEXT = {
+  official: 'official company source',
+  independent: 'independent source',
+  advertisement: 'the job ad itself',
+};
+
+/** Human label for a source: "job ad" for the advertisement (ev_0), otherwise its website. */
+export function sourceLabel(item) {
+  if (!item) return 'source';
+  if (item.id === 'ev_0' || item.source_type === 'job_page_self') return 'job ad';
+  try {
+    return new URL(item.url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'source';
+  }
+}
+
+/** Plain-language reliability ("independent source", …). */
+export function reliabilityText(reliability) {
+  return RELIABILITY_TEXT[reliability] || 'source';
+}
+
+export function link(doc, href, text, className) {
+  const cls = className ? { className } : {};
+  if (!isSafeHref(href)) return el(doc, 'span', { ...cls, text: text || href });
+  return el(doc, 'a', { ...cls, text: text || href, attrs: { href: String(href), target: '_blank', rel: 'noopener noreferrer' } });
 }
 
 /** Human-readable label for a recommendation id. */
@@ -184,7 +207,7 @@ export function reportViewModel(report) {
     explainability: report.explainability || null,
     nextSteps: report.next_steps || [],
     disclosures: report.disclosures || [],
-    evidence: (report.evidence || []).map((item) => ({ title: item.title || item.url, url: item.url, reliability: item.reliability })),
+    evidence: (report.evidence || []).map((item) => ({ title: item.title || item.url, url: item.url, reliability: item.reliability, label: sourceLabel(item) })),
   };
 }
 
@@ -243,7 +266,9 @@ export function renderReport(doc, container, report) {
   const evidenceById = new Map((report.evidence || []).map((item) => [item.id, item]));
   const citation = (id) => {
     const item = evidenceById.get(id);
-    return item ? link(doc, item.url, `[${id}]`) : el(doc, 'span', { className: 'muted', text: `[${id}]` });
+    return item
+      ? link(doc, item.url, sourceLabel(item), 'source-chip')
+      : el(doc, 'span', { className: 'source-chip muted', text: 'source' });
   };
 
   for (const sectionVm of vm.sections) {
@@ -301,7 +326,12 @@ export function renderReport(doc, container, report) {
 
   for (const block of [
     list('Suggested next steps', vm.nextSteps),
-    list('Evidence', vm.evidence, (item) => el(doc, 'li', {}, [link(doc, item.url, item.title), el(doc, 'span', { className: 'muted small', text: ` (${item.reliability})` })])),
+    list('Sources checked', vm.evidence, (item) =>
+      el(doc, 'li', {}, [
+        link(doc, item.url, item.title),
+        el(doc, 'span', { className: 'muted small', text: ` · ${item.label} · ${reliabilityText(item.reliability)}` }),
+      ]),
+    ),
     list('What we could not check', vm.disclosures),
   ]) {
     if (block) container.appendChild(block);
@@ -451,7 +481,7 @@ export function renderExplainability(doc, block, evidenceById) {
             el(doc, 'span', { className: 'muted small', text: ` · ${item.source}, ${TYPE_TEXT[item.type] || 'interpretation'}` }),
             ...(item.evidence_ids || []).flatMap((id) => {
               const evidence = evidenceById.get(id);
-              return [el(doc, 'span', { text: ' ' }), evidence ? link(doc, evidence.url, `[${id}]`) : el(doc, 'span', { className: 'muted', text: `[${id}]` })];
+              return [el(doc, 'span', { text: ' ' }), evidence ? link(doc, evidence.url, sourceLabel(evidence), 'source-chip') : el(doc, 'span', { className: 'source-chip muted', text: 'source' })];
             }),
           ]),
         ),
