@@ -14,6 +14,7 @@ of shared resources (database engine, optional Redis).
 
 # Native imports
 import asyncio
+import os
 import sys
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -204,7 +205,8 @@ if __name__ == "__main__":
     uvicorn.run(
         config_loader["network"]["uvicorn_app_reference"],
         host=config_loader["network"]["host"],
-        port=config_loader["network"]["server_port"],
+        # Hosts like Render and Railway assign the port through $PORT
+        port=int(os.environ.get("PORT") or config_loader["network"]["server_port"]),
         reload=config_loader["network"]["reload"],
         workers=config_loader["network"]["workers"],
         proxy_headers=config_loader["network"]["proxy_headers"],
