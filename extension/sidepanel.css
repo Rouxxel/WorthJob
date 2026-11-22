@@ -23,10 +23,10 @@
   --success: #7fb08a;
   --error: #d98471;
   /* Ivory accent: headings, titles, scores, links, focus rings. Gray stays the surface, green the action. */
-  --accent: #f4efe1;
-  --accent-strong: #fffff0;
-  --accent-soft: rgba(244, 239, 225, 0.14);
-  --accent-border: rgba(244, 239, 225, 0.35);
+  --accent: #e2cf9a;
+  --accent-strong: #ecdcb0;
+  --accent-soft: rgba(226, 207, 154, 0.14);
+  --accent-border: rgba(226, 207, 154, 0.5);
 }
 
 * {
@@ -381,7 +381,7 @@ a:hover {
   border-top-color: var(--accent-soft);
 }
 .card {
-  border-color: rgba(244, 239, 225, 0.08);
+  border-color: rgba(226, 207, 154, 0.1);
 }
 .btn-secondary {
   border: 1px solid var(--accent-border);
@@ -462,7 +462,7 @@ h1, h2, h3, .card-title, summary.card-title, .score-title, .recommendation .labe
   padding: 6px 10px;
   border: 1px solid var(--accent-soft);
   border-radius: 8px;
-  background: rgba(244, 239, 225, 0.04);
+  background: rgba(226, 207, 154, 0.05);
 }
 .plan-usage {
   color: var(--accent);

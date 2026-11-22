@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Visible ivory accent:** the previous ivory (`#f4efe1` / `#fffff0`) was indistinguishable from the white body text on dark backgrounds. The accent is now an ivory-gold (`--accent: #e2cf9a`, `--accent-strong: #ecdcb0`), with stronger accent borders, in both the extension and the landing page (`--color-ivory`).
 - **"Any" option in the questionnaire:** added to employment type, work mode, willingness to relocate and every company preference (size, stage, culture, management style, team structure, hierarchy).
   - It's exclusive: selecting it makes the other options inactive until it's deselected, and the API rejects combining it with others.
   - The alignment engine treats it as no preference, except relocation "Any", which counts as open to relocating.
