@@ -66,6 +66,20 @@
         <p class="muted small" id="progressText">Queued</p>
       </section>
 
+      <section id="manualCard" class="card" hidden>
+        <h2 class="card-title">Paste the job description</h2>
+        <p class="muted small" id="manualReason"></p>
+        <form id="manualForm" class="form" novalidate>
+          <label class="field">
+            <span>Job advertisement text</span>
+            <textarea id="manualText" rows="8" maxlength="30000" required></textarea>
+          </label>
+          <p class="muted small"><span id="manualCount">0</span> / 30,000 characters</p>
+          <button type="submit" id="manualBtn" class="btn btn-primary">Continue analysis</button>
+          <p id="manualStatus" class="status" aria-live="polite"></p>
+        </form>
+      </section>
+
       <section id="resultCard" class="card" hidden>
         <h2 class="card-title" id="resultTitle">Report ready</h2>
         <p class="muted small" id="resultText"></p>

@@ -52,6 +52,13 @@ const els = {
   progressBar: $('progressBar'),
   progressFill: $('progressFill'),
   progressText: $('progressText'),
+  manualCard: $('manualCard'),
+  manualReason: $('manualReason'),
+  manualForm: $('manualForm'),
+  manualText: $('manualText'),
+  manualCount: $('manualCount'),
+  manualBtn: $('manualBtn'),
+  manualStatus: $('manualStatus'),
   resultCard: $('resultCard'),
   resultTitle: $('resultTitle'),
   resultText: $('resultText'),
@@ -64,6 +71,7 @@ const els = {
 
 let mode = 'login';
 let reportId = null;
+let waitingId = null;
 
 const poller = createPoller({
   fetchStatus: (id) => api.get(`/jobs/${id}/status`),
@@ -101,6 +109,7 @@ function render(user, message) {
     els.password.value = '';
     els.progressCard.hidden = true;
     els.resultCard.hidden = true;
+    els.manualCard.hidden = true;
     setStatus(els.authStatus, message || '', message ? 'error' : '');
   }
 }
@@ -114,10 +123,19 @@ function showProgress(status) {
 }
 
 async function finish(status) {
-  await storage.remove(STORAGE_KEYS.currentInvestigationId);
   els.analyzeBtn.disabled = false;
   els.progressCard.hidden = true;
   if (!status) return;
+  if (status.status === 'needs_manual_input') {
+    // Keep the id stored: reopening the panel shows this step again
+    waitingId = status.investigation_id;
+    els.manualReason.textContent = status.error_message_public || 'We couldn’t read this page.';
+    els.manualCard.hidden = false;
+    els.resultCard.hidden = true;
+    els.manualText.focus();
+    return;
+  }
+  await storage.remove(STORAGE_KEYS.currentInvestigationId);
   if (status.status === 'completed') {
     reportId = status.report_id;
     els.resultTitle.textContent = 'Report ready';
@@ -136,6 +154,7 @@ async function finish(status) {
 async function follow(investigationId) {
   els.analyzeBtn.disabled = true;
   els.resultCard.hidden = true;
+  els.manualCard.hidden = true;
   els.progressCard.hidden = false;
   try {
     await finish(await poller.start(investigationId));
@@ -163,6 +182,26 @@ async function onAnalyze(event) {
   } catch (error) {
     els.analyzeBtn.disabled = false;
     if (error.status !== 401) setStatus(els.analyzeStatus, error.message || 'Could not start the analysis.', 'error');
+  }
+}
+
+async function onManualSubmit(event) {
+  event.preventDefault();
+  const text = els.manualText.value.trim();
+  if (!text) return setStatus(els.manualStatus, 'Paste the job advertisement text first.', 'error');
+  if (!waitingId) return;
+  els.manualBtn.disabled = true;
+  setStatus(els.manualStatus, 'Sending…');
+  try {
+    await api.post(`/jobs/${waitingId}/manual-input`, { job_description: text });
+    setStatus(els.manualStatus, '');
+    els.manualText.value = '';
+    els.manualCount.textContent = '0';
+    await follow(waitingId);
+  } catch (error) {
+    if (error.status !== 401) setStatus(els.manualStatus, error.message || 'Could not continue the analysis.', 'error');
+  } finally {
+    els.manualBtn.disabled = false;
   }
 }
 
@@ -215,6 +254,10 @@ els.tabLogin.addEventListener('click', () => setMode('login'));
 els.tabRegister.addEventListener('click', () => setMode('register'));
 els.authForm.addEventListener('submit', onSubmitAuth);
 els.analyzeForm.addEventListener('submit', onAnalyze);
+els.manualForm.addEventListener('submit', onManualSubmit);
+els.manualText.addEventListener('input', () => {
+  els.manualCount.textContent = els.manualText.value.length.toLocaleString();
+});
 els.openReportBtn.addEventListener('click', () => {
   if (reportId) chrome.tabs.create({ url: chrome.runtime.getURL(`report.html?id=${encodeURIComponent(reportId)}`) });
 });

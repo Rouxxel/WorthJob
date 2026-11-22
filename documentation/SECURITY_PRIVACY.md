@@ -1,6 +1,6 @@
 # WorthJob — Security and privacy
 
-**Version:** 1 (Phase 1). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
+**Version:** 2 (Phase 3). Updated in Phases 3 (SSRF), 4 (AI data flows), 6 (CVs), 9 (deletion) and 10 (final review). Baseline: plan §4.5 and PRD §17.
 
 ## 1. Data we hold (Phase 1)
 
@@ -33,6 +33,34 @@ CVs, preferences and job investigations arrive in later phases. Each phase exten
 ### Token storage in the extension
 
 The token lives in `chrome.storage.local`, which only this extension can read. It isn't synced to other devices, and it's removed on sign-out, on expiry and on any 401. The extension has no content scripts, so web pages can't reach it. Refresh tokens and "sign out everywhere" are P1.
+
+## 2b. Job retrieval and SSRF protection (Phase 3)
+
+The API fetches URLs supplied by users, so it must never become a way to reach internal systems (cloud metadata, the database, local services).
+
+**Threat model:** a user submits a URL, or a URL that redirects or resolves, to a private, loopback, link-local or metadata address, a non-web port, or a non-HTTP scheme, hoping the server fetches it and reveals the response. Variants covered:
+- IP encodings (`2130706433`, `0x7f.1`, `017700000001`)
+- IPv4-mapped, IPv4-compatible, 6to4 and NAT64 IPv6
+- DNS rebinding (the name resolves to a public address first, then a private one)
+- mixed DNS answers
+- redirects to forbidden targets
+- environment proxies
+- Unix sockets
+
+**Controls:**
+
+| Layer | Control | Where |
+|---|---|---|
+| Submission | Format check (http/https, host, no credentials); obvious local targets (localhost, `*.local`, `*.internal`, private literal IPs, non-80/443 ports) → 400 `URL_BLOCKED` | `url_normalization.py`, `url_guard.check_url_shape` |
+| Every redirect hop | Same shape check before the request is sent; at most `FETCH_MAX_REDIRECTS` (5) hops | `fetcher.py` |
+| Every connection | DNS resolved inside a custom httpcore backend; **all** addresses must be public (`is_global`, not multicast, after unwrapping embedded IPv4); the socket connects to the **validated IP** (no second lookup, so rebinding is impossible); TLS still verifies the original hostname; ports 80/443 only; Unix sockets refused | `url_guard.GuardedNetworkBackend` / `GuardedTransport` |
+| Client | `trust_env=False` (no environment proxies), no cookies sent or kept, no auth headers, honest User-Agent | `fetcher.py` |
+| Resources | Connect/read timeout 10 s, total 20 s, body cap 2 MB (by header and while streaming), HTML/XHTML/plain-text only | `fetcher.py`, settings `FETCH_*` |
+| Outcome | A blocked address at fetch time → investigation `failed` / `URL_BLOCKED` (the response is never read) | `investigation_pipeline.py` |
+
+**Retrieval ethics:** no sign-in, no bypassing paywalls, login walls or bot protection. 401/403/429/451 responses, challenge pages and near-empty pages produce `needs_manual_input`, and the user can paste the description instead (PRD §17).
+
+**Content handling:** page HTML is parsed with the standard-library parser and never executed or rendered. Only extracted text and fields are stored: on the shared `jobs` row for fetched pages, and on the investigation for pasted text. Pasted descriptions are never written to the shared job.
 
 ## 3. Supabase posture (ADR-015)
 

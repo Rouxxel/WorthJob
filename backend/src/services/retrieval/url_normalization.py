@@ -91,7 +91,9 @@ def normalize_job_url(raw_url: str) -> NormalizedJobUrl:
     if parts.username is not None or parts.password is not None:
         raise _invalid("Links containing a username or password are not supported.")
     host = (parts.hostname or "").rstrip(".").lower()
-    if not host or "." not in host and host != "localhost":
+    # Hostnames need a dot; IP literals (including IPv6) and localhost pass here so the
+    # SSRF guard can reject them with the clearer URL_BLOCKED error
+    if not host or ("." not in host and ":" not in host and host != "localhost"):
         raise _invalid("This doesn't look like a valid web address.")
 
     netloc = host if port in (None, _DEFAULT_PORTS[scheme]) else f"{host}:{port}"

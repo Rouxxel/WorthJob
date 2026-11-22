@@ -45,6 +45,7 @@ from src.api_endpoints.routers.auth.login import router as auth_login_router
 from src.api_endpoints.routers.auth.register import router as auth_register_router
 from src.api_endpoints.routers.jobs.analyze import router as jobs_analyze_router
 from src.api_endpoints.routers.jobs.get_status import router as jobs_status_router
+from src.api_endpoints.routers.jobs.submit_manual_input import router as jobs_manual_router
 from src.api_endpoints.routers.reports.get_report import router as reports_get_router
 from src.api_endpoints.routers.users.get_me import router as users_me_router
 
@@ -119,6 +120,7 @@ def create_app() -> FastAPI:
     application.include_router(users_me_router)
     application.include_router(jobs_analyze_router)
     application.include_router(jobs_status_router)
+    application.include_router(jobs_manual_router)
     application.include_router(reports_get_router)
     return application
 

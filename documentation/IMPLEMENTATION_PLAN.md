@@ -1,7 +1,7 @@
 # WorthJob — Implementation Plan
 
-**Version:** 1.5 (Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
-**Status:** In progress. Phases 0–2 done; Phase 3 next (awaiting approval).
+**Version:** 1.6 (Phase 3 done; 1.5 Phase 2 done; 1.4 Phase 1 done; 1.3 Phase 0 done; 1.2 added Supabase as the database and CV storage platform; 1.1 added CI/CD, testing strategy, environment variables and local-first deployment)
+**Status:** In progress. Phases 0–3 done; Phase 4 next (awaiting approval). Known gaps: [GAPS.md](GAPS.md).
 **Based on:** `documentation/PRD.md` (v2.1), `documentation/RED_LINKS.md`, `python_rest_api_template/`, `sidepanel_template/`
 **Audience:** Everyone building WorthJob (backend, extension, AI, product)
 
@@ -709,7 +709,7 @@ Format: `documentation/adr/NNNN-kebab-title.md` with **Status / Context / Decisi
 | 0 | Foundation and repository setup | P0 | 0–3 h | Clean backend and extension scaffolds, CI/CD workflows, test harness, local deployment script, docs skeleton, ADRs | **Done** (2026-11-22) |
 | 1 | Database, authentication and users | P0 | 0–3 h | Supabase connection, migrations, register/login/me | **Done** (2026-11-22) |
 | 2 | Extension shell and investigation walking skeleton | P0 | 3–6 h | Login → paste URL → Analyze → poll → stub report, end to end | **Done** (2026-11-22) |
-| 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | Not started |
+| 3 | Safe job retrieval and extraction | P0 | 6–10 h | SSRF-safe fetch, structured job, manual fallback | **Done** (2026-11-22) |
 | 4 | AI and research providers, evidence store | P0 | 6–10 h | Gemini/Tavily abstraction, evidence persistence | Not started |
 | 5 | Trust Engine | P0 | 6–10 h | Real trust assessment in reports (**minimum demoable product**) | Not started |
 | 6 | Career profile: CV and preferences | P0 | 10–14 h | CV upload/parse/review, questionnaire, editable profile | Not started |
@@ -982,6 +982,8 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 
 ## Phase 3 — Safe Job Retrieval and Extraction
 
+> **Status: Done (2026-11-22).** Exit criteria met: real public pages produce structured job details, blocked or unreadable pages fall back to manual input, and every SSRF test passes (`url_guard.py` 100% coverage). Completion notes are at the end of this phase.
+
 **Goal:** Retrieve job advertisements safely and normalize them, with a manual fallback.
 **PRD:** §14 steps 2–4, §13.4, §17 (SSRF, limits, no auth bypass), §20 P0 (job extraction), §21.6, §24 (retrieval risks).
 
@@ -1016,6 +1018,30 @@ Phase 6 (profile) can run **in parallel** with Phases 3–5 if two people are av
 ### Exit criteria
 
 - Real public job URLs produce a structured job record. Blocked pages fall back to manual input. All SSRF tests pass (PRD §21.6).
+
+
+### Completion notes (Phase 3)
+
+**Delivered:**
+
+- **SSRF guard:**
+  - Shape checks at submission and at every redirect hop.
+  - A custom httpcore network backend resolves DNS, requires every address to be public (unwrapping IPv4-mapped, IPv4-compatible, 6to4 and NAT64), and connects to the validated IP (rebinding-safe).
+  - No environment proxies, no Unix sockets, ports 80/443 only.
+- **Fetcher:** manual redirects (max 5), 10 s / 20 s timeouts, a 2 MB streamed cap, HTML/text only, no cookies, honest User-Agent, and block and challenge detection.
+- **Extraction:** JSON-LD `JobPosting`, meta/OpenGraph and readable text, using only the standard library; pasted text is supported.
+- **Pipeline:** real `fetching` / `extracting` with 24 h reuse of shared jobs, `needs_manual_input` reasons, and `failed` / `URL_BLOCKED`. New `POST /jobs/{id}/manual-input`; migration `0003` (`extracted_job`); `URL_BLOCKED` at analyze time.
+- **Extension:** a manual-input step with a counter that resumes polling; the report shows the extracted details.
+- **Tests:** 264 backend tests at 96.7% combined coverage (`url_guard.py` 100%), 3 live tests (real `example.com` fetch; loopback and metadata blocked), 32 extension tests.
+- **End to end over HTTP:** `example.com` → `needs_manual_input` (`TOO_LITTLE_TEXT`) → paste → completed; `http://localhost:5432/` → 400 `URL_BLOCKED`.
+- **Docs:** SECURITY_PRIVACY §2b (threat model and controls), API, DATA_MODEL, ARCHITECTURE, EXTENSION, TESTING, READMEs, CHANGELOG 0.4.0, and the new [GAPS.md](GAPS.md).
+
+**Findings:**
+
+1. Python's `ipaddress` treats **NAT64 (`64:ff9b::/96`) as global**, so on a NAT64 network `64:ff9b::a00:1` would reach `10.0.0.1`. The guard now unwraps NAT64; a test caught this.
+2. Generic challenge words such as "captcha" appear on many legitimate job pages (reCAPTCHA on apply forms), so only specific challenge-page markers are used. Near-empty pages are caught by the minimum-text rule instead.
+3. httpx 0.28 has no public hook for the network backend. `GuardedTransport` replaces the transport's private connection pool, so this must be re-checked on httpx upgrades (gap G-040, covered by a unit test).
+4. Extraction is deterministic. Pages without JSON-LD give partial fields (title from the page title, no company or location), and Gemini normalization in Phase 4 will improve this (gap G-041).
 
 ---
 

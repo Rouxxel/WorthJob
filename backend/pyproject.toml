@@ -62,7 +62,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S104", "S105", "S106"]
 "src/utils/pycache_n_logs_deleter.py" = ["E501", "B006", "B007"]
 
 [tool.ruff.format]

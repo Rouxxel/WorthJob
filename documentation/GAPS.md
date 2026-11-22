@@ -1,0 +1,69 @@
+# WorthJob — Known gaps
+
+A living list of gaps found during implementation: things that are missing, deferred, unverified, or weaker than the plan or PRD intends. Each gap names its **owner** (who has to act) and **target** (when it should be closed). Close a gap by moving it to "Closed" with the date and the commit/phase that fixed it.
+
+**Severity:** **High** = blocks a phase exit criterion or is a security/privacy risk · **Medium** = degrades quality or reliability · **Low** = polish or documentation.
+
+Last updated: 2026-11-22 (end of Phase 3).
+
+## Open
+
+### Environment and operations
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-001 | The schema has **not been applied to the Supabase project**. `backend/.env` still has a UUID `JWT_SECRET` (rejected at startup), `SUPABASE_PROJECT_REF` set to the full URL, a database password that Supabase rejects, and a direct-connection URL that's unreachable on this network (IPv6 only). `/health` can't show `db: ok` against Supabase yet. | High | Owner | Before Phase 4 |
+| G-002 | **GitHub Actions results are unverified.** The repository is private, so CI runs couldn't be inspected from the development environment; only the local equivalents (`scripts/ci_local.*`) were run. | Medium | Owner | Next push |
+| G-003 | **Branch protection** with required checks isn't enabled (`documentation/CI_CD.md` §6). | Medium | Owner | Before inviting collaborators |
+| G-004 | **Gemini and Tavily keys were shared in chat** and should be considered exposed until rotated. | High | Owner | Before Phase 4 |
+| G-005 | The `v0.1.0`–`v0.3.0` **release tags** were never pushed, so `release.yml` has never run. | Low | Owner | Phase 10 at the latest |
+| G-006 | Confirm in the Supabase dashboard that the `worthjob` schema is **not exposed** through the Data API (defence in depth on top of RLS). | Medium | Owner | When applying migrations |
+| G-007 | `GEMINI_MODEL=gemini-3.8-flash` in the local `.env` is **unverified**. A wrong model id makes every Gemini call fail. | Medium | Owner | Phase 4 |
+
+### Backend
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-010 | The investigation runner and rate limits are **in memory**. The API must run with `WORKERS=1`, and a restart interrupts running analyses (recovered as `INTERRUPTED`). Upgrade path: `arq` worker + Redis-backed limits. | Medium | Dev | P1 (Phase 11) |
+| G-011 | **uvicorn's access log records client IPs and request paths.** Acceptable locally, but not for a public deployment (`SECURITY_PRIVACY.md` §4). | Medium | Dev | Phase 10 |
+| G-012 | **No refresh tokens or "sign out everywhere".** Access tokens live 24 h and can't be revoked individually (deleting the account does revoke them). | Low | Dev | P1 (Phase 11) |
+| G-013 | `POST /analytics/events` (client events such as `extension_installed`, `report_viewed`) doesn't exist yet, so those PRD §18 events aren't recorded. | Low | Dev | Phase 9 |
+| G-014 | The CodeQL and `pip-audit` jobs are **advisory** (`continue-on-error`); dependency vulnerabilities don't fail CI yet. | Medium | Dev | Phase 10 |
+| G-015 | The `extension_installed` analytics event needs an anonymous install id generated in `background.js`; not implemented. | Low | Dev | Phase 9 |
+
+### Retrieval (Phase 3)
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-040 | `GuardedTransport` swaps httpx's **private** `_pool` attribute (httpx 0.28 has no public network-backend hook). An httpx upgrade could silently bypass the guard. Mitigated by a unit test asserting the guarded backend is in place; re-check on every httpx bump (Dependabot PRs). | High (on upgrade) | Dev | Every httpx upgrade |
+| G-041 | **Extraction is heuristic for pages without JSON-LD:** title comes from `<title>` (often includes the site name), and company/location/salary are usually missing. Gemini normalization in Phase 4 should fill these. | Medium | Dev | Phase 4 |
+| G-042 | JavaScript-rendered job boards (content loaded client-side) return little text and fall back to manual input. No headless browser by design (cost, attack surface); Apify is the optional P1 fallback. | Medium | Dev | P1 (Phase 11) |
+| G-043 | Bot-challenge detection relies on a short list of vendor markers; unknown challenge pages may pass as "ok" and then fail the minimum-text rule (still safe, just a less precise message). | Low | Dev | Revisit with real-ad testing (Phase 10) |
+| G-044 | Retrieval doesn't check `robots.txt`. Requests are single, user-initiated, and identified by User-Agent, but a robots policy decision should be documented before public launch. | Low | Owner | Phase 10 |
+| G-045 | The `not_found` (404/410) outcome is a useful ghost-job signal, but it's only used to request manual input; the Trust Engine should consume it (Phase 5). | Medium | Dev | Phase 5 |
+| G-046 | Shared job rows are refreshed only when older than 24 h, so a listing removed within that window still looks available to the next investigation. | Low | Dev | Phase 5 (ghost-job signals) |
+| G-047 | A pasted description's title is only guessed from its first line (≤ 120 characters); otherwise the report has no title until Phase 4's Gemini normalization. | Low | Dev | Phase 4 |
+
+### Extension
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-020 | **The extension ID isn't stable** (no fixed `key` in `manifest.json`), so the unpacked extension's origin changes per machine/folder and `ALLOWED_ORIGINS` has to be updated by hand. | Low | Dev | Phase 10 |
+| G-021 | **No automated browser tests** (Chrome APIs and real DOM). The extension's logic is unit-tested in Node with mocks, and the UI is covered by the manual QA checklist only. | Medium | Dev | Phase 10 (consider Playwright with the extension loaded) |
+| G-022 | Report history isn't shown in the side panel; only the latest investigation is reachable. | Low | Dev | Phase 9 |
+
+### Product and documentation
+
+| ID | Gap | Severity | Owner | Target |
+|---|---|---|---|---|
+| G-030 | `PRIVACY_NOTICE.md`, the onboarding disclosure of third-party AI processing, and the GDPR review of vendor terms are pending. | High (before real users) | Dev + Owner | Phases 6 and 10 |
+| G-031 | Open questions in plan §23 (authorship headers, Supabase plan and production project, report sharing, account model, distribution, scoring thresholds, admin access, languages, GHCR, Supabase Auth) are unanswered. | Medium | Owner | Before the phase that needs each answer |
+
+## Closed
+
+| ID | Gap | Closed | How |
+|---|---|---|---|
+| G-900 | Rate limits never applied (the template's `"5/m"` was silently ignored by slowapi). | 2026-11-22 | Phase 1: limits use `"minute"`, and a test parses every configured limit |
+| G-901 | `scripts/ci_local.ps1` could read the real `backend/.env` (PowerShell deletes empty variables). | 2026-11-22 | Phase 1: `ENV_FILE=none` sentinel |
+| G-902 | `.env` would have been baked into Docker images (template `.dockerignore`). | 2026-11-22 | Phase 0: root `.dockerignore`, plus a CI check that the image has no `.env` |
+| G-903 | The template's test-file ignore patterns would have excluded the test suite from git. | 2026-11-22 | Phase 0 |

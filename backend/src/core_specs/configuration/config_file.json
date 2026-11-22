@@ -28,7 +28,8 @@
         "url_max_length": 2048,
         "manual_description_max_chars": 30000,
         "stub_stage_delay_seconds": 0.6,
-        "recover_stale_on_startup": true
+        "recover_stale_on_startup": true,
+        "job_refresh_hours": 24
     },
     "endpoints": {
         "root_directory_endpoint": {
@@ -86,6 +87,13 @@
             "endpoint_prefix": "/reports",
             "endpoint_tag": "reports",
             "endpoint_route": "/{investigation_id}"
+        },
+        "jobs_manual_input": {
+            "request_limit": 10,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/jobs",
+            "endpoint_tag": "investigations",
+            "endpoint_route": "/{investigation_id}/manual-input"
         }
     }
 }

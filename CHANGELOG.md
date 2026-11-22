@@ -4,6 +4,27 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.4.0] - Safe job retrieval and extraction (Phase 3)
+
+### Added
+
+- **SSRF guard** (`services/retrieval/url_guard.py`):
+  - Only http/https, ports 80/443, no credentials, no local hostnames.
+  - Every resolved address must be public. IPv4-mapped, IPv4-compatible, 6to4 and NAT64 forms are unwrapped, and mixed DNS answers are rejected.
+  - Connections are pinned to the validated IP through a custom httpcore network backend (DNS-rebinding safe), environment proxies are ignored, and Unix sockets are refused.
+- **Fetcher** (`services/retrieval/fetcher.py`): manual redirects re-validated per hop, connect/read and total timeouts, streamed 2 MB cap, HTML/text-only content types, no cookies, honest User-Agent, and detection of login walls, 401/403/429 and bot challenges.
+- **Deterministic extraction** (`services/job_extraction_service.py`): JSON-LD `JobPosting` (title, organization, location, remote flag, salary, `datePosted`, `validThrough`), meta/OpenGraph, and readable text (scripts, styles, navigation and hidden content removed; 30k cap). Pasted text is supported. Standard library only.
+- **Pipeline:** real `fetching` and `extracting` stages; shared jobs are reused when fetched within 24 h; `needs_manual_input` (`RETRIEVAL_BLOCKED`, `RETRIEVAL_NOT_FOUND`, `RETRIEVAL_FAILED`, `TOO_LITTLE_TEXT`); `failed` / `URL_BLOCKED` when the guard blocks at fetch time.
+- `POST /jobs/{investigation_id}/manual-input` resumes with a pasted description. `POST /jobs/analyze` rejects obvious SSRF targets with 400 `URL_BLOCKED`.
+- Migration `0003`: `investigations.extracted_job` (per-investigation job details used by the report).
+- Extension: a manual-input step (textarea with character counter) that resumes polling; the report shows the extracted job details.
+- `documentation/GAPS.md`: a living list of known gaps.
+- Tests: an SSRF suite (encodings, IPv6 forms, rebinding, redirects to private targets), fetcher limits, extraction fixtures, integration flows; live smoke tests (`pytest -m live`).
+
+### Changed
+
+- Version 0.4.0.
+
 ## [0.3.0] - Investigation walking skeleton (Phase 2)
 
 ### Added

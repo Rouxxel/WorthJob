@@ -51,6 +51,7 @@ backend/
 | `GET` | `/users/me` | Current user and onboarding state (Bearer token) |
 | `POST` | `/jobs/analyze` | Start an investigation (202) |
 | `GET` | `/jobs/{investigation_id}/status` | Poll progress |
+| `POST` | `/jobs/{investigation_id}/manual-input` | Paste the description when the page can't be read |
 | `GET` | `/reports/{investigation_id}` | Report (placeholder until the engines exist) |
 | `GET` | `/docs`, `/redoc`, `/openapi.json` | Interactive API documentation |
 

@@ -1,6 +1,6 @@
 # WorthJob — Architecture
 
-**Version:** 1.2 (Phase 2). Updated in Phases 2, 4 and 8 (plan §5.1).
+**Version:** 1.3 (Phase 3). Updated in Phases 2, 4 and 8 (plan §5.1).
 
 ## 1. Components
 
@@ -137,6 +137,24 @@ stateDiagram-v2
   completed --> [*]
   failed --> [*]
 ```
+
+**Retrieval and extraction (Phase 3):**
+
+```mermaid
+graph LR
+  A[fetching] -->|pasted description| E[extracting: extract_from_text]
+  A -->|shared job fetched < 24 h ago| E2[extracting: reuse jobs.structured]
+  A -->|fetch_job_page via GuardedTransport| F{outcome}
+  F -->|ok| E3[extracting: extract_from_html]
+  F -->|blocked / not_found / unreachable / too_large / unsupported| M[needs_manual_input]
+  F -->|forbidden_address| X[failed: URL_BLOCKED]
+  E3 -->|too little text| M
+  E3 --> S[store on shared job + investigation.extracted_job]
+  E --> S2[investigation.extracted_job]
+  M -->|POST manual-input| Q[queued → fetching → extracting]
+```
+
+The SSRF design is in [SECURITY_PRIVACY.md §2b](SECURITY_PRIVACY.md#2b-job-retrieval-and-ssrf-protection-phase-3).
 
 **Runner and concurrency model (ADR-003):**
 

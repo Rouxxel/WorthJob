@@ -149,6 +149,8 @@ class InvestigationOrm(IdMixin, TimestampMixin, Base):
     # Job description pasted by this user (manual fallback, PRD §14); kept per investigation,
     # never written to the shared jobs row
     manual_job_description: Mapped[Optional[str]] = mapped_column(Text)
+    # Job details as extracted for THIS investigation (fetched page or pasted text, Phase 3)
+    extracted_job: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     candidate_profile_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     preferences_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     recommendation_label: Mapped[Optional[str]] = mapped_column(String(30))

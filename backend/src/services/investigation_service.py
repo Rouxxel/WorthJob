@@ -30,6 +30,7 @@ from src.models.investigation_models import (
     InvestigationCreate,
     InvestigationCreated,
     InvestigationStatusResponse,
+    ManualInputRequest,
 )
 from src.models.report_models import ReportResponse
 from src.resources.db.orm import InvestigationOrm, UserOrm
@@ -41,6 +42,7 @@ from src.resources.db.repositories.investigation_repository import (
 from src.services import analytics_service, report_service
 from src.services.investigation_pipeline import STAGE_LABELS
 from src.services.investigation_runner import InvestigationRunner
+from src.services.retrieval.url_guard import UrlBlockedError, check_url_shape
 from src.services.retrieval.url_normalization import normalize_job_url
 from src.utils.errors import AppError
 
@@ -77,9 +79,17 @@ async def start(
         InvestigationCreated: The new investigation id and its ``queued`` status.
 
     Raises:
-        AppError: 400 ``URL_INVALID``, 429 ``ANALYZE_QUOTA_EXCEEDED``.
+        AppError: 400 ``URL_INVALID`` / ``URL_BLOCKED``, 429 ``ANALYZE_QUOTA_EXCEEDED``.
     """
     url = normalize_job_url(payload.url)
+    try:
+        check_url_shape(url.normalized_url)
+    except UrlBlockedError:
+        raise AppError(
+            400,
+            "URL_BLOCKED",
+            "This address can't be analysed (local or private network, or a non-standard port).",
+        ) from None
     investigations = InvestigationRepository(session, user.id)
     start_of_day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     if (
@@ -112,6 +122,39 @@ async def start(
         is_test=user.is_test_account,
         properties={"domain": url.domain, "has_manual_description": description is not None},
     )
+    return InvestigationCreated(investigation_id=investigation.id, status="queued")
+
+
+async def submit_manual_input(
+    session: AsyncSession,
+    user: UserOrm,
+    investigation_id: uuid.UUID,
+    payload: ManualInputRequest,
+    runner: InvestigationRunner,
+) -> InvestigationCreated:
+    """
+    Resume an investigation that needs the pasted job description.
+
+    Raises:
+        AppError: 404 ``INVESTIGATION_NOT_FOUND``; 409 ``MANUAL_INPUT_NOT_EXPECTED``
+            when the investigation isn't waiting for input.
+    """
+    investigation = await _owned(session, user, investigation_id)
+    if investigation.status != "needs_manual_input":
+        raise AppError(
+            409, "MANUAL_INPUT_NOT_EXPECTED", "This investigation isn't waiting for a description."
+        )
+    description = payload.job_description.strip()
+    if not description:
+        raise AppError(400, "BAD_REQUEST", "Please paste the job description.")
+    investigation.manual_job_description = description
+    investigation.status = "queued"
+    investigation.stage = None
+    investigation.progress_pct = 0
+    investigation.error_code = None
+    investigation.error_message_public = None
+    await session.commit()
+    runner.schedule(investigation.id)
     return InvestigationCreated(investigation_id=investigation.id, status="queued")
 
 

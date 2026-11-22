@@ -1,6 +1,6 @@
 # WorthJob — API reference
 
-**Version:** 2 (Phase 2). Updated with every endpoint change (plan §5.4).
+**Version:** 3 (Phase 3). Updated with every endpoint change (plan §5.4).
 
 - Base URL (local): `http://127.0.0.1:8000`
 - Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, generated from the code and always current
@@ -31,7 +31,7 @@ Limits are configured per endpoint in `config_file.json` and keyed per IP, or **
 
 ### `GET /health` — health check
 
-200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.3.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
+200 `{ "status": "ok" | "degraded", "db": "ok" | "unavailable" | "not_configured", "redis": "disabled" | "connected" | "unavailable", "version": "0.4.0" }`. Always returns 200; `status` is `degraded` when the database isn't reachable. Limit: 60/minute per IP.
 
 ### `POST /auth/register` — create an account
 
@@ -91,13 +91,14 @@ Requires a Bearer token. Body:
 
 202 `{ "investigation_id": "<uuid>", "status": "queued" }`. The investigation runs in the background; poll its status.
 
-- The URL must be http(s) with a host and no `user:pass@`. Tracking parameters (`utm_*`, `gclid`, `fbclid`, …) and fragments are dropped to build the shared job key. Network-level safety checks (SSRF) are added in Phase 3, before anything is fetched.
+- The URL must be http(s) with a host and no `user:pass@`. Tracking parameters (`utm_*`, `gclid`, `fbclid`, …) and fragments are dropped to build the shared job key.
+- Obvious internal targets (localhost, `*.local`, private or metadata IPs, ports other than 80/443) are rejected immediately with `URL_BLOCKED`. Every redirect and DNS answer is checked again at fetch time (see `SECURITY_PRIVACY.md` §2b).
 - The user's current candidate profile and preferences are **copied into the investigation** (snapshots), so later edits don't change this report.
 - `job_description` is stored on this investigation only.
 
 | Status | `error_code` |
 |---|---|
-| 400 | `URL_INVALID` |
+| 400 | `URL_INVALID`, `URL_BLOCKED` |
 | 401 | `AUTH_REQUIRED` / `AUTH_INVALID_TOKEN` / `AUTH_TOKEN_EXPIRED` |
 | 422 | `VALIDATION_ERROR` |
 | 429 | `RATE_LIMITED` (5/minute per user) or `ANALYZE_QUOTA_EXCEEDED` (daily per-user quota, default 20) |
@@ -122,8 +123,22 @@ Requires a Bearer token. 200:
 | `TIMEOUT` | The investigation exceeded `INVESTIGATION_TIMEOUT_SECONDS` |
 | `PIPELINE_ERROR` | Unexpected processing error (details only in server logs) |
 | `INTERRUPTED` | The server restarted during the analysis |
+| `URL_BLOCKED` | The address (or a redirect or DNS answer) points to a private, local or otherwise forbidden network |
+
+| `error_code` on `needs_manual_input` | Meaning |
+|---|---|
+| `RETRIEVAL_BLOCKED` | Sign-in wall, 401/403/429 or bot protection |
+| `RETRIEVAL_NOT_FOUND` | 404/410: the advertisement may have been removed |
+| `RETRIEVAL_FAILED` | Unreachable, timed out, too large or not a web page |
+| `TOO_LITTLE_TEXT` | The page (or pasted text) didn't contain enough job content |
 
 Errors: 401 (auth), 404 `INVESTIGATION_NOT_FOUND` (also for other users' ids), 422 (id isn't a UUID), 429.
+
+### `POST /jobs/{investigation_id}/manual-input` — paste the description
+
+For an investigation in `needs_manual_input`. Body: `{ "job_description": "…" }` (1–30,000 characters). It's stored on **this investigation only** and the analysis resumes from extraction. 202 `{ "investigation_id": "…", "status": "queued" }`; then poll the status again.
+
+Errors: 404 `INVESTIGATION_NOT_FOUND`, 409 `MANUAL_INPUT_NOT_EXPECTED` (not waiting for input), 422 (empty or too long), 401, 429 (10/minute per user).
 
 ### `GET /reports/{investigation_id}` — report
 
@@ -189,6 +204,7 @@ Contract for PRD §11, stable from Phase 2. Each engine section has `availabilit
 | `AUTH_INVALID_EMAIL` | 400 | Email address is not valid |
 | `AUTH_WEAK_PASSWORD` | 400 | Password doesn't meet the rules |
 | `URL_INVALID` | 400 | Job URL is not an acceptable http(s) address |
+| `URL_BLOCKED` | 400 | Job URL points to a local/private network or a non-standard port |
 | `AUTH_REQUIRED` | 401 | No Bearer token sent |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Sign-in failed (any reason) |
 | `AUTH_INVALID_TOKEN` | 401 | Token invalid, or the account no longer exists |
@@ -199,6 +215,7 @@ Contract for PRD §11, stable from Phase 2. Each engine section has `availabilit
 | `METHOD_NOT_ALLOWED` | 405 | Wrong HTTP method |
 | `AUTH_EMAIL_TAKEN` | 409 | Email already registered |
 | `REPORT_NOT_READY` | 409 | Investigation not completed yet |
+| `MANUAL_INPUT_NOT_EXPECTED` | 409 | The investigation isn't waiting for a pasted description |
 | `VALIDATION_ERROR` | 422 | Body or parameters failed validation |
 | `RATE_LIMITED` | 429 | Too many requests |
 | `ANALYZE_QUOTA_EXCEEDED` | 429 | Daily analysis quota reached |
@@ -211,6 +228,5 @@ From PRD §16, added in later phases:
 
 | Phase | Endpoints |
 |---|---|
-| 3 | `POST /jobs/{id}/manual-input` |
 | 6 | `GET/PUT /profile`, `PUT /profile/preferences`, `GET /profile/questionnaire`, `POST/GET/DELETE /profile/cv` |
 | 9 | `GET /reports`, `DELETE /reports/{id}`, `POST /reports/{id}/feedback`, `GET /analytics/admin`, `POST /analytics/events`, `DELETE /users/me` |

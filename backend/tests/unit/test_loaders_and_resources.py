@@ -33,6 +33,7 @@ def test_config_has_only_worthjob_endpoints():
         "users_me",
         "jobs_analyze",
         "jobs_status",
+        "jobs_manual_input",
         "reports_get",
     }
 

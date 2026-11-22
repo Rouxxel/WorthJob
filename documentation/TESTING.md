@@ -10,7 +10,7 @@ Strategy and gates: plan §4.9. This guide explains how to run and write tests.
 | Backend integration | `backend/tests/integration/` | `pytest -m integration` | throwaway `supabase/postgres` container, migrated with the real Alembic revisions | local only | every push/PR (with unit tests, **coverage gate**) |
 | Extension unit | `extension/tests/*.test.mjs` | `npm test` (`node:test`) | — | mocked `fetch` | every push/PR |
 | Evaluation | `backend/tests/eval/` (Phase 5) | `pytest -m eval` | — | none (recorded outputs) | nightly / manual |
-| Live (optional) | `backend/tests/live/` | `pytest -m live` | your Supabase project | real Gemini/Tavily | **never** |
+| Live (optional) | `backend/tests/live/` | `pytest -m live` | none so far | real network (`example.com` fetch, private targets blocked); later Gemini/Tavily | **never** |
 | Manual QA | checklist below | — | — | — | before each release tag |
 
 The default `pytest` run is `not live and not eval`, i.e. unit plus integration. Integration tests are skipped automatically when `TEST_DATABASE_URL` is not set.
@@ -67,7 +67,9 @@ Phase 0 baseline: 71 unit tests, 94% coverage; 3 integration tests; 15 extension
 
 Phase 1: 97 unit + 17 integration tests, 96% combined coverage; 21 extension tests.
 
-Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests. Autouse fixtures set the stub stage delay to 0 and give each test a fresh runner; tests call `await get_runner().wait_idle()` before asserting results.
+Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension tests.
+
+Phase 3: 264 backend tests (unit + integration), 96.7% combined coverage, `url_guard.py` 100%; 3 live tests; 32 extension tests. Integration tests replace page retrieval with `FakeFetch` (autouse `fake_fetch` fixture; `fake_fetch.respond(outcome, fixture)`), so they never touch the network. Job-page fixtures are synthetic: `backend/tests/fixtures/jobs/`. Autouse fixtures set the stub stage delay to 0 and give each test a fresh runner; tests call `await get_runner().wait_idle()` before asserting results.
 
 ## 6. Manual QA checklist (before tagging a release)
 
@@ -80,5 +82,8 @@ Phase 2: 125 unit + 28 integration tests, 96.7% combined coverage; 32 extension 
 - [ ] Paste a job URL → **Analyze**: the progress bar moves through the stages, then **Open report** shows the placeholder report with its banner.
 - [ ] Close the panel during an analysis and reopen it: progress resumes.
 - [ ] An invalid URL (for example `ftp://…`) shows an inline error; **Settings** opens the options page.
+- [ ] A real job advertisement URL shows the extracted title and company in the report.
+- [ ] A page that needs sign-in (or `https://example.com/`) asks for the description; pasting it completes the analysis.
+- [ ] `http://localhost:5432/` is rejected immediately with a "private or local network" message.
 - [ ] No secrets appear in the browser console, API logs or `docker logs`.
 - Later phases add steps: login, analyze, report, onboarding, deletion.

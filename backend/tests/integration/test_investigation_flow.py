@@ -46,7 +46,12 @@ async def test_analyze_runs_to_completion_and_report_is_placeholder(api, clean_d
     assert report["trust"]["availability"] == "not_implemented"
     assert report["job"]["original_url"] == JOB_URL
     assert report["job"]["domain"] == "jobs.example.com"
-    assert report["engine_versions"] == {"pipeline": investigation_pipeline.PIPELINE_VERSION}
+    assert report["engine_versions"] == {
+        "pipeline": investigation_pipeline.PIPELINE_VERSION,
+        "extraction": investigation_pipeline.EXTRACTION_VERSION,
+    }
+    assert report["job"]["title"] == "Senior Backend Developer | Example Board"
+    assert report["job"]["work_mode"] == "hybrid"
 
     events = run_sql(
         clean_db, "SELECT event_name FROM worthjob.analytics_events ORDER BY occurred_at"
@@ -81,7 +86,7 @@ async def test_stage_transitions_are_recorded(api, clean_db, monkeypatch):
     monkeypatch.setattr(investigation_pipeline, "_stub_stage", observe)
     await analyze(api, headers)
     await get_runner().wait_idle()
-    assert seen == list(investigation_pipeline.STAGES)
+    assert seen == list(investigation_pipeline.LATER_STAGES)
 
 
 async def test_report_before_completion_is_409(api, clean_db, monkeypatch):
@@ -159,14 +164,16 @@ async def test_same_job_is_shared_and_snapshots_are_frozen(api, clean_db):
 
 async def test_manual_description_is_kept_per_investigation(api, clean_db):
     headers = await signed_in(api)
-    investigation_id = (
-        await analyze(api, headers, job_description="  We are hiring a data engineer.  ")
-    ).json()["investigation_id"]
+    pasted = "  Data Engineer\n\nWe are hiring a data engineer. " + "Details. " * 30
+    investigation_id = (await analyze(api, headers, job_description=pasted)).json()[
+        "investigation_id"
+    ]
     await get_runner().wait_idle()
     report = (await api.get(f"/reports/{investigation_id}", headers=headers)).json()
     assert report["job"]["retrieval_method"] == "manual"
+    assert report["job"]["title"] == "Data Engineer"
     assert run_sql(clean_db, "SELECT manual_job_description FROM worthjob.investigations") == [
-        ("We are hiring a data engineer.",)
+        (pasted.strip(),)
     ]
     assert run_sql(clean_db, "SELECT description_text FROM worthjob.jobs") == [(None,)]
 

@@ -1,6 +1,6 @@
 # WorthJob — Chrome extension
 
-**Version:** 1 (Phase 2). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
+**Version:** 1.1 (Phase 3). Updated in Phases 6, 8 and 9 (plan §5.1). Source: [`extension/`](../extension/README.md).
 
 ## 1. Pages
 
@@ -38,7 +38,8 @@ sequenceDiagram
 
 - **Resume:** if the panel is closed during an analysis, the stored `currentInvestigationId` resumes polling the next time it opens.
 - **Polling** (`lib/poller.js`): first request immediately, then 2 s growing ×1.5 up to 5 s. Network errors, timeouts, 429 and 5xx are retried (up to 5 in a row). 401 and 404 stop polling. Starting a new poll cancels the previous one.
-- **Failures:** `failed` shows the backend's `error_message_public` (for example "The analysis was interrupted because the server restarted"). `needs_manual_input` (Phase 3) asks for the pasted description.
+- **Failures:** `failed` shows the backend's `error_message_public` (for example "The analysis was interrupted because the server restarted" or "…points to a private or local network").
+- **Manual input (Phase 3):** on `needs_manual_input` the panel shows the reason and a textarea (30,000-character limit with a counter). **Continue analysis** posts to `/jobs/{id}/manual-input` and resumes polling. The investigation id stays stored, so reopening the panel shows this step again.
 - **401 anywhere:** local sign-out, polling stops, and the sign-in view is shown.
 
 ## 3. Modules (`extension/lib/`)
@@ -61,7 +62,7 @@ sequenceDiagram
 | `authToken` | Access token (JWT) | Sign-out, expiry, any 401 |
 | `authExpiresAt` | Token expiry, ms since epoch | With the token |
 | `authUser` | Cached `GET /users/me` | With the token |
-| `currentInvestigationId` | Investigation being polled | On a terminal status, sign-out, or 404 |
+| `currentInvestigationId` | Investigation being polled or waiting for a pasted description | On `completed` / `failed`, sign-out, or 404 |
 
 `chrome.storage.sync` is never used: tokens must not leave the device.
 

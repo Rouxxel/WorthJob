@@ -180,6 +180,7 @@ def _investigation(**overrides):
         "completed_at": now,
         "engine_versions": {"pipeline": "stub-0.1"},
         "manual_job_description": None,
+        "extracted_job": None,
         "candidate_profile_snapshot": None,
         "preferences_snapshot": None,
     }
@@ -217,6 +218,7 @@ def test_report_mentions_manual_description_and_snapshots():
     report = report_service.build_report(
         _investigation(
             manual_job_description="Pasted text",
+            extracted_job={"source": "manual", "title": "Pasted role"},
             candidate_profile_snapshot={"version": 1, "data": {}},
             preferences_snapshot={"version": 1, "data": {}},
             engine_versions={"pipeline": "v1"},
@@ -225,5 +227,6 @@ def test_report_mentions_manual_description_and_snapshots():
     )
     assert report.is_placeholder is False
     assert report.job.retrieval_method == "manual"
-    assert any("pasted job description" in text for text in report.disclosures)
+    assert report.job.title == "Pasted role"
+    assert any("description you pasted" in text for text in report.disclosures)
     assert not any("No CV profile" in text for text in report.disclosures)

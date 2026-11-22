@@ -209,6 +209,17 @@ body {
   font-size: 14px;
 }
 
+.field textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.field textarea:focus,
 .field input:focus {
   outline: 2px solid var(--primary);
   outline-offset: 0;

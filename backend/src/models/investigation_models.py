@@ -54,6 +54,17 @@ class InvestigationCreate(BaseModel):
     )
 
 
+class ManualInputRequest(BaseModel):
+    """Body of POST /jobs/{investigation_id}/manual-input."""
+
+    job_description: str = Field(
+        ...,
+        min_length=1,
+        max_length=_cfg["manual_description_max_chars"],
+        description="The full job advertisement text, pasted by the user.",
+    )
+
+
 class InvestigationCreated(BaseModel):
     """202 response of POST /jobs/analyze."""
 

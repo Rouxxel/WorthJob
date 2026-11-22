@@ -30,6 +30,41 @@ def alembic_config() -> Config:
     return cfg
 
 
+FIXTURES = BACKEND_DIR / "tests" / "fixtures" / "jobs"
+
+
+class FakeFetch:
+    """Stands in for the network: returns a fixture page (or a chosen outcome) and counts calls."""
+
+    def __init__(self):
+        self.calls = []
+        self.result = None
+
+    def respond(self, outcome="ok", fixture="plain_page.html", reason=""):
+        from src.services.retrieval.fetcher import FetchResult  # pylint: disable=import-outside-toplevel
+
+        text = (FIXTURES / fixture).read_text(encoding="utf-8") if outcome == "ok" else ""
+        self.result = FetchResult(
+            outcome, "https://jobs.example.com/final", 200, "text/html", text, "h" * 64, reason
+        )
+
+    async def __call__(self, url, transport=None):  # pylint: disable=unused-argument
+        self.calls.append(url)
+        if self.result is None:
+            self.respond()
+        return self.result
+
+
+@pytest.fixture(autouse=True)
+def fake_fetch(monkeypatch):
+    """Integration tests never touch the network: page retrieval is faked."""
+    from src.services import investigation_pipeline  # pylint: disable=import-outside-toplevel
+
+    fake = FakeFetch()
+    monkeypatch.setattr(investigation_pipeline, "fetch_job_page", fake)
+    return fake
+
+
 @pytest.fixture(scope="session")
 def migrated_database_url():
     """Upgrade the test database to head once per session."""

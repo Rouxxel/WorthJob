@@ -10,37 +10,39 @@
 Orchestrates one investigation through the PRD §14 stages (plan §4.2):
 
     queued -> fetching -> extracting -> researching -> analyzing -> scoring -> completed
+                 |             |
+                 +-------------+--> needs_manual_input (user pastes the description)
+                 +--> failed (URL_BLOCKED: address not allowed by the SSRF guard)
 
-Each stage records its status and progress in its own database session, so
-polling always sees the latest state. Phase 2 is a **walking skeleton**: the
-stage functions are stubs, and the result is a clearly labelled placeholder
-report (``engine_versions.pipeline = "stub-..."``). Phases 3–8 replace the
-stubs with retrieval, research and the three engines.
+Each stage records its status and progress in its own database session.
+
+* **Phase 3:** ``fetching`` (SSRF-safe retrieval, reusing a shared job fetched
+  within ``job_refresh_hours``) and ``extracting`` (JSON-LD / meta / text, or
+  the pasted description) are real. Results are stored on the shared job
+  (fetched pages only) and on the investigation (``extracted_job``).
+* ``researching``, ``analyzing`` and ``scoring`` are still stubs (Phases 4–8),
+  so reports remain clearly labelled placeholders.
 """
 
 # Native imports
 import asyncio
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from typing import Optional
 
 # Other files imports
 from src.core_specs.configuration.config_loader import config_loader
 from src.resources.db.engine import get_sessionmaker
-from src.resources.db.orm import UserOrm
+from src.resources.db.orm import InvestigationOrm, JobOrm, UserOrm
 from src.resources.db.repositories.investigation_repository import PipelineRepository
 from src.services import analytics_service
+from src.services.job_extraction_service import ExtractedJob, extract_from_html, extract_from_text
+from src.services.retrieval.fetcher import FetchResult, fetch_job_page
 from src.utils.custom_logger import log_handler
 
 """VARIABLES-----------------------------------------------------------"""
-PIPELINE_VERSION = "stub-0.1"
-# (status, progress when the stage starts)
-STAGES: tuple[tuple[str, int], ...] = (
-    ("fetching", 10),
-    ("extracting", 30),
-    ("researching", 50),
-    ("analyzing", 70),
-    ("scoring", 90),
-)
+PIPELINE_VERSION = "stub-0.2"
+EXTRACTION_VERSION = "deterministic-0.1"
 STAGE_LABELS = {
     "queued": "Queued",
     "fetching": "Retrieving advertisement",
@@ -52,58 +54,209 @@ STAGE_LABELS = {
     "needs_manual_input": "We couldn't read this page. Paste the job description.",
     "failed": "Analysis failed",
 }
+# (status, progress) of the stages after extraction (stubs until Phases 4–8)
+LATER_STAGES: tuple[tuple[str, int], ...] = (
+    ("researching", 50),
+    ("analyzing", 70),
+    ("scoring", 90),
+)
+STAGES: tuple[tuple[str, int], ...] = (("fetching", 10), ("extracting", 30), *LATER_STAGES)
+
+MANUAL_INPUT_REASONS = {
+    "blocked": (
+        "RETRIEVAL_BLOCKED",
+        "This site doesn't allow automatic reading (sign-in wall or bot protection). "
+        "Paste the job description to continue.",
+    ),
+    "not_found": (
+        "RETRIEVAL_NOT_FOUND",
+        "The advertisement page wasn't found (it may have been removed). "
+        "If you still have the text, paste it to continue.",
+    ),
+    "too_large": (
+        "RETRIEVAL_FAILED",
+        "This page is too large to read. Paste the job description to continue.",
+    ),
+    "unsupported": (
+        "RETRIEVAL_FAILED",
+        "This link isn't a web page we can read. Paste the job description to continue.",
+    ),
+    "unreachable": (
+        "RETRIEVAL_FAILED",
+        "We couldn't reach this page. Paste the job description to continue.",
+    ),
+    "too_little_text": (
+        "TOO_LITTLE_TEXT",
+        "We couldn't find the job details on this page. Paste the job description to continue.",
+    ),
+    "manual_too_short": (
+        "TOO_LITTLE_TEXT",
+        "The pasted description is too short to analyse. Paste the full job advertisement text.",
+    ),
+}
+URL_BLOCKED_MESSAGE = (
+    "This address can't be analysed because it points to a private or local network."
+)
+
+
+class _StopPipeline(Exception):
+    """Internal: the investigation moved to a terminal state; stop processing."""
 
 
 """METHODS-----------------------------------------------------------"""
 
 
 async def _stub_stage(_investigation_id: uuid.UUID, _stage: str) -> None:
-    """Placeholder for real stage work (Phases 3–8); only paces the progress display."""
+    """Placeholder for real stage work (Phases 4–8); only paces the progress display."""
     delay = float(config_loader["investigations"]["stub_stage_delay_seconds"])
     if delay > 0:
         await asyncio.sleep(delay)
 
 
+async def _set(investigation_id: uuid.UUID, status: str, progress: int, **values) -> None:
+    async with get_sessionmaker()() as session:
+        await PipelineRepository(session).set_progress(investigation_id, status, progress, **values)
+
+
+async def _needs_manual_input(investigation_id: uuid.UUID, reason: str) -> None:
+    code, message = MANUAL_INPUT_REASONS[reason]
+    await _set(
+        investigation_id,
+        "needs_manual_input",
+        30,
+        stage=None,
+        error_code=code,
+        error_message_public=message,
+    )
+    log_handler.info("Investigation %s needs manual input (%s)", investigation_id, code)
+    raise _StopPipeline
+
+
+def _is_fresh(job: JobOrm) -> bool:
+    if job.retrieved_at is None or not (job.structured or {}).get("extracted"):
+        return False
+    max_age = timedelta(hours=config_loader["investigations"]["job_refresh_hours"])
+    return datetime.now(UTC) - job.retrieved_at < max_age
+
+
+async def _store_fetched_job(
+    job_id: uuid.UUID, result: FetchResult, extracted: ExtractedJob
+) -> None:
+    """Save a successfully fetched page's details on the shared job row."""
+    async with get_sessionmaker()() as session:
+        job = await session.get(JobOrm, job_id)
+        job.title = extracted.title
+        job.company = extracted.company
+        job.location = extracted.location
+        job.employment_type = extracted.employment_type
+        job.work_mode = extracted.work_mode
+        job.salary = extracted.salary
+        job.description_text = extracted.description_text
+        job.structured = {
+            "extracted": extracted.to_dict(),
+            "final_url": result.final_url,
+            "redirects": result.redirects,
+            "extraction_version": EXTRACTION_VERSION,
+        }
+        job.retrieval_method = "fetch"
+        job.content_hash = result.content_hash
+        job.retrieved_at = datetime.now(UTC)
+        await session.commit()
+
+
+async def _fetch_and_extract(investigation: InvestigationOrm) -> ExtractedJob:
+    """Stages ``fetching`` and ``extracting`` for a URL (no pasted description)."""
+    async with get_sessionmaker()() as session:
+        job = await session.get(JobOrm, investigation.job_id)
+    if _is_fresh(job):
+        await _set(investigation.id, "extracting", 30)
+        return ExtractedJob(**job.structured["extracted"])
+
+    result = await fetch_job_page(job.source_url)
+    if result.outcome == "forbidden_address":
+        await _set(
+            investigation.id,
+            "failed",
+            10,
+            stage=None,
+            error_code="URL_BLOCKED",
+            error_message_public=URL_BLOCKED_MESSAGE,
+        )
+        log_handler.warning(
+            "Investigation %s blocked by SSRF guard (%s)", investigation.id, result.reason
+        )
+        raise _StopPipeline
+    if result.outcome != "ok":
+        log_handler.info(
+            "Retrieval for %s: %s (%s)", investigation.id, result.outcome, result.reason
+        )
+        await _needs_manual_input(investigation.id, result.outcome)
+
+    await _set(investigation.id, "extracting", 30)
+    extracted = extract_from_html(result.text)
+    if not extracted.has_enough_text:
+        await _needs_manual_input(investigation.id, "too_little_text")
+    await _store_fetched_job(job.id, result, extracted)
+    return extracted
+
+
 async def run(investigation_id: uuid.UUID) -> None:
     """
-    Run one investigation to completion.
+    Run one investigation until it completes, fails or needs manual input.
 
-    Only investigations in ``queued`` are started, so a duplicate schedule is a no-op.
-    Errors propagate to the runner, which marks the investigation as failed.
+    Only investigations in ``queued`` are started, so a duplicate schedule is a
+    no-op. Unexpected errors propagate to the runner (``PIPELINE_ERROR``).
 
     Parameters:
         investigation_id (uuid.UUID): Investigation to run.
     """
     sessionmaker = get_sessionmaker()
     async with sessionmaker() as session:
-        repo = PipelineRepository(session)
-        investigation = await repo.get(investigation_id)
+        investigation: Optional[InvestigationOrm] = await PipelineRepository(session).get(
+            investigation_id
+        )
         if investigation is None or investigation.status != "queued":
             return
         user = await session.get(UserOrm, investigation.user_id)
         is_test = bool(user and user.is_test_account)
-        user_id = investigation.user_id
-        await repo.set_progress(investigation_id, "fetching", 10, started_at=datetime.now(UTC))
+        session.expunge(investigation)
 
-    for index, (status, progress) in enumerate(STAGES):
-        if index > 0:
-            async with sessionmaker() as session:
-                await PipelineRepository(session).set_progress(investigation_id, status, progress)
-        await _stub_stage(investigation_id, status)
-
-    async with sessionmaker() as session:
-        await PipelineRepository(session).set_progress(
+    try:
+        await _set(
             investigation_id,
-            "completed",
-            100,
-            stage=None,
-            completed_at=datetime.now(UTC),
-            engine_versions={"pipeline": PIPELINE_VERSION},
+            "fetching",
+            10,
+            started_at=investigation.started_at or datetime.now(UTC),
+            error_code=None,
+            error_message_public=None,
         )
-    log_handler.info("Investigation %s completed (placeholder pipeline)", investigation_id)
+        if investigation.manual_job_description:
+            await _set(investigation_id, "extracting", 30)
+            extracted = extract_from_text(investigation.manual_job_description)
+            if not extracted.has_enough_text:
+                await _needs_manual_input(investigation_id, "manual_too_short")
+        else:
+            extracted = await _fetch_and_extract(investigation)
+        await _set(investigation_id, "extracting", 40, extracted_job=extracted.to_dict())
+
+        for status, progress in LATER_STAGES:
+            await _set(investigation_id, status, progress)
+            await _stub_stage(investigation_id, status)
+    except _StopPipeline:
+        return
+
+    await _set(
+        investigation_id,
+        "completed",
+        100,
+        stage=None,
+        completed_at=datetime.now(UTC),
+        engine_versions={"pipeline": PIPELINE_VERSION, "extraction": EXTRACTION_VERSION},
+    )
+    log_handler.info("Investigation %s completed (placeholder engines)", investigation_id)
     await analytics_service.track(
         "job_scan_completed",
-        user_id=user_id,
+        user_id=investigation.user_id,
         is_test=is_test,
-        properties={"pipeline": PIPELINE_VERSION},
+        properties={"pipeline": PIPELINE_VERSION, "source": extracted.source},
     )
