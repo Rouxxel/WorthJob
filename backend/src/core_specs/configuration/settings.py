@@ -121,6 +121,10 @@ class Settings(BaseSettings):
     public_base_url: Optional[str] = Field(default=None, pattern=r"^https?://[^/\s]+/?$")
     # Secret for HMAC-hashing API keys (ADR-0020); rotating it invalidates every key
     api_key_pepper: Optional[SecretStr] = None
+    # OAuth 2.1 for MCP with Supabase Auth as the authorization server (ADR-0026)
+    mcp_oauth_enabled: bool = False
+    # Override of the Supabase Auth issuer (default https://<SUPABASE_PROJECT_REF>.supabase.co/auth/v1)
+    supabase_auth_url: Optional[str] = Field(default=None, pattern=r"^https?://\S+$")
 
     # --- AI provider ---
     llm_provider: Literal["gemini", "fake"] = "fake"

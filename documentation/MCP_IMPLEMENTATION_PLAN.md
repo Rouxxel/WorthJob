@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0–M6 engineering done (2026-11-23). Launch items in M6 are with the owner (see the M6 launch checklist and G-133); M7 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0–M7 engineering done (2026-11-23). M6 launch items and M7's Supabase set-up are with the owner; M8 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -395,7 +395,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 | M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | **Done** (2026-11-23; real-host check pending, G-133) |
 | M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | **Done** (2026-11-23; shared rate limits deferred, G-134) |
 | M6 | Developer experience, hardening, launch | P1 | Docs, landing section, abuse controls, load test, terms, launch checklist | **Engineering done** (2026-11-23); launch checklist with the owner |
-| M7 | OAuth 2.1 authorization | P2 | Spec-compliant auth (Protected Resource Metadata, `WWW-Authenticate`) | Not started |
+| M7 | OAuth 2.1 authorization | P2 | Spec-compliant auth (Protected Resource Metadata, `WWW-Authenticate`) | **Engineering done** (2026-11-23); Supabase set-up with the owner |
 | M8 | Bring your own LLM key | P2 | Full Trust (LLM signals) + Fit/Alignment on the caller's key | Not started |
 
 Dependency graph:
@@ -998,6 +998,38 @@ graph LR
 
 - A host that requires OAuth completes the flow, calls the tools and respects scopes.
 - Revoking consent invalidates its tokens.
+
+
+### Completion notes (Phase M7)
+
+> **Status: Engineering done (2026-11-23), using Option B: Supabase Auth (ADR-0026).** The flow is tested with locally signed ES256 tokens. The real Supabase flow needs the owner's set-up below.
+
+**Delivered:**
+
+- **`oauth_service`:**
+  - Protected Resource Metadata (RFC 9728) at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp`, listing the Supabase issuer.
+  - A `WWW-Authenticate: Bearer realm="WorthJob", resource_metadata="..."` challenge.
+  - Supabase access-token verification: JWKS via `PyJWKClient`, cached; ES256/RS256 only; `iss` and `aud=authenticated`; `exp` required.
+  - Account mapping by email (case-insensitive), with MCP access required.
+- **Combined authentication:** `authenticate_bearer()` is used by the `/mcp` gate and every tool. API keys keep working, and failed attempts count toward the same throttle. OAuth calls get both scopes and record `api_key_id = NULL`.
+- **Settings:** `MCP_OAUTH_ENABLED` (default `false`) and `SUPABASE_AUTH_URL` (default derived from `SUPABASE_PROJECT_REF`). Documented in `.env.example`, `DEVELOPMENT.md` and `render.yaml`.
+- **Consent page:** `frontend/src/OAuthConsent.tsx` at `/oauth/consent`, lazy-loaded so the landing page stays small.
+  - Steps: Supabase email one-time code, then the requesting app and what it can and can't access, then **Allow** or **Deny**, then a redirect back.
+  - Uses `@supabase/supabase-js` 2.119.0 (at least 7 days old; `npm audit` clean), a Vercel rewrite, and the env vars `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- **Tests:** `tests/integration/test_mcp_oauth.py` (4 tests): the metadata and challenge; a token runs tools as the matching account; expired, wrong-issuer, wrong-audience, HS256, unknown-account and no-plan tokens are rejected; API keys still work.
+- **Docs:** ADR-0026, the OAuth section in [MCP.md](MCP.md), and the frontend README.
+
+**Owner set-up (Supabase dashboard and hosting):**
+
+1. **Authentication → OAuth Server:**
+   - Enable the OAuth 2.1 server and set the Authorization Path to `/oauth/consent`.
+   - Enable dynamic client registration.
+2. **Authentication → URL Configuration:** set the Site URL to `https://worth-job.vercel.app`.
+3. **JWT Signing Keys:** switch to an asymmetric key (ES256 or RS256).
+4. **Email sign-in:** check that it's enabled and that the email template sends a **6-digit code** (the `Token` variable), not only a magic link.
+5. **Vercel:** set `VITE_SUPABASE_URL=https://mqbjhjsicdgpirkrzued.supabase.co` and `VITE_SUPABASE_PUBLISHABLE_KEY` (public by design).
+6. **Render:** set `MCP_ENABLED=true` and `MCP_OAUTH_ENABLED=true`.
+7. **Test:** connect an OAuth-capable MCP host to `https://worthjob.onrender.com/mcp` and complete the sign-in (G-133).
 
 ---
 

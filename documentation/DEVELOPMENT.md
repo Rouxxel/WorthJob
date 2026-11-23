@@ -42,6 +42,8 @@ Or run `start.bat` / `start.sh`, which do the same and then start the server.
 | `MCP_ENABLED` | No (default `false`) | Serve the MCP server at `/mcp` ([MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md)) |
 | `INVESTIGATION_QUEUE` | No (default `memory`) | `postgres` uses the durable queue (`investigation_jobs`, migration 0012): investigations survive restarts and can run in separate workers |
 | `RUN_MODE` | No (default `all`) | With the Postgres queue: `all` runs investigations in the API process too; `api` only queues them; run `python worker.py` for the workers |
+| `MCP_OAUTH_ENABLED` | No (default `false`) | Accept Supabase OAuth tokens on `/mcp` and publish Protected Resource Metadata (ADR-0026) |
+| `SUPABASE_AUTH_URL` | No | Supabase Auth issuer; defaults to `https://<SUPABASE_PROJECT_REF>.supabase.co/auth/v1` |
 | `API_KEY_PEPPER` | For API keys; required when MCP is enabled in production | Random secret of at least 43 characters for hashing API keys. **Changing it invalidates every API key.** Generate with `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
 | `PUBLIC_BASE_URL` | When MCP is enabled in production | Public URL of the API, for example `https://worthjob.onrender.com`. Requests to `/mcp` with any other host get `421` |
 

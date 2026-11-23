@@ -6,6 +6,11 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M7:** OAuth 2.1 sign-in for MCP apps, with Supabase Auth as the authorization server (ADR-0026).
+  - **Resource server:** Protected Resource Metadata and a `WWW-Authenticate` challenge with `resource_metadata`.
+  - **Tokens:** Supabase JWTs are verified (JWKS, ES256/RS256) and mapped to the WorthJob account with the same email.
+  - **Consent page:** `/oauth/consent` on the landing site (email code, then approve or deny), lazy-loaded.
+  - **Default:** off (`MCP_OAUTH_ENABLED=false`); API keys keep working alongside.
 - **MCP layer, phase M6 (engineering):**
   - **Security:** failed API-key attempts are throttled per address (`API_KEY_ATTEMPTS`), and a gitleaks rule catches `wj_live_` keys.
   - **Cost:** research results are cached in Redis for 48 h.

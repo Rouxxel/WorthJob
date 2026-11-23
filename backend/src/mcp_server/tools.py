@@ -33,7 +33,7 @@ from src.models.public_models import (
     InvestigationRequestV1,
 )
 from src.resources.db.engine import get_sessionmaker
-from src.services import api_key_service, public_api_service
+from src.services import oauth_service, public_api_service
 from src.services.investigation_runner import get_runner
 from src.utils.custom_logger import log_handler
 from src.utils.errors import AppError
@@ -66,8 +66,8 @@ async def _call(ctx: Context, scope: str, action):
         raise ToolError("API_KEY_REQUIRED: Send your WorthJob API key as a Bearer token.")
     try:
         async with sessionmaker() as session:
-            key, user = await api_key_service.authenticate(session, token.strip())
-            if scope not in (key.scopes or []):
+            key, user, scopes = await oauth_service.authenticate_bearer(session, token.strip())
+            if scope not in scopes:
                 raise AppError(
                     403, "API_KEY_SCOPE", f"This API key doesn't have the '{scope}' scope."
                 )

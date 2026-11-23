@@ -10,8 +10,9 @@
 Builds WorthJob's MCP server (``MCPServer``, Streamable HTTP) and its ASGI app, mounted by
 ``main.py`` at ``/mcp`` when ``MCP_ENABLED=true`` (ADR-0017, ADR-0018).
 
-* Every request needs an API key (``Authorization: Bearer wj_live_…``); ``ApiKeyGate`` answers
-  ``401`` with ``WWW-Authenticate: Bearer`` otherwise (phase M4).
+* Every request needs an API key (``Authorization: Bearer wj_live_…``) or, with
+  ``MCP_OAUTH_ENABLED=true``, a Supabase OAuth access token (phase M7); ``ApiKeyGate`` answers
+  ``401`` with ``WWW-Authenticate: Bearer`` (plus ``resource_metadata`` with OAuth) otherwise.
 * Tools (``tools.py``) call the same services as the public REST API v1; resources and the
   ``screen_jobs`` prompt are in ``resources.py``.
 """
@@ -27,7 +28,7 @@ from starlette.responses import JSONResponse
 from src.core_specs.configuration.settings import get_settings
 from src.mcp_server import resources, tools
 from src.resources.db.engine import get_sessionmaker
-from src.services import api_key_service
+from src.services import oauth_service
 from src.utils.errors import AppError
 
 """VARIABLES-----------------------------------------------------------"""
@@ -95,14 +96,14 @@ class ApiKeyGate:  # pylint: disable=too-few-public-methods
                 try:
                     client = (scope.get("client") or (None,))[0]
                     async with sessionmaker() as session:
-                        await api_key_service.authenticate(session, token.strip(), client)
+                        await oauth_service.authenticate_bearer(session, token.strip(), client)
                 except AppError as exc:
                     error = exc
         if error is not None:
             response = JSONResponse(
                 {"error_code": error.error_code, "message": error.message},
                 status_code=error.status_code,
-                headers={"WWW-Authenticate": 'Bearer realm="WorthJob"'}
+                headers={"WWW-Authenticate": oauth_service.www_authenticate()}
                 if error.status_code == 401
                 else None,
             )

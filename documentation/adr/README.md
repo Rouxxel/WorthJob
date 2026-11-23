@@ -29,3 +29,4 @@ Format: **Status / Context / Decision / Consequences / Alternatives** (plan §5.
 | [ADR-0023](0023-postgres-job-queue.md) | A durable Postgres-backed job queue and worker process |
 | [ADR-0024](0024-stateless-api-investigations.md) | API investigations carry no personal data and expire |
 | [ADR-0025](0025-api-policy-parity.md) | The API and MCP follow the extension's retrieval policy |
+| [ADR-0026](0026-supabase-auth-oauth-for-mcp.md) | Supabase Auth is the OAuth 2.1 authorization server for MCP |

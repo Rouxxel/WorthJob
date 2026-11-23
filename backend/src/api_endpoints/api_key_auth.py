@@ -15,6 +15,7 @@ credential types never overlap.
 
 # Native imports
 from dataclasses import dataclass
+from typing import Optional
 
 # Third-party imports
 from fastapi import Depends, Request
@@ -37,7 +38,7 @@ _api_key_bearer = HTTPBearer(
 class ApiCaller:
     """The authenticated API key and its owner."""
 
-    key: ApiKeyOrm
+    key: Optional[ApiKeyOrm]
     user: UserOrm
 
 

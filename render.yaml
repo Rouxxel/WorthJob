@@ -36,6 +36,8 @@ services:
       # RUN_MODE=api also add the worker service at the end of this file
       - key: INVESTIGATION_QUEUE
         value: memory
+      - key: MCP_OAUTH_ENABLED
+        value: "false"
       - key: MCP_ENABLED
         value: "false"
       - key: PUBLIC_BASE_URL

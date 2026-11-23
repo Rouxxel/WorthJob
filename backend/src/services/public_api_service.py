@@ -84,7 +84,7 @@ async def create(
         caller.user,
         url=body.url,
         description_text=body.description_text,
-        api_key_id=caller.key.id,
+        api_key_id=caller.key.id if caller.key else None,
         runner=runner,
     )
     if reused:
