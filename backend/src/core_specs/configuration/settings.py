@@ -119,6 +119,8 @@ class Settings(BaseSettings):
     # Public URL the API is served at (e.g. https://worthjob.onrender.com); its host is allowed by
     # the MCP transport's DNS-rebinding protection. Localhost is always allowed.
     public_base_url: Optional[str] = Field(default=None, pattern=r"^https?://[^/\s]+/?$")
+    # Secret for HMAC-hashing API keys (ADR-0020); rotating it invalidates every key
+    api_key_pepper: Optional[SecretStr] = None
 
     # --- AI provider ---
     llm_provider: Literal["gemini", "fake"] = "fake"
@@ -200,6 +202,14 @@ class Settings(BaseSettings):
                 problems.append(f"{name.upper()} still contains a <placeholder>")
         if self.mcp_enabled and self.app_env == "production" and not self.public_base_url:
             problems.append("PUBLIC_BASE_URL is required when MCP_ENABLED=true in production")
+        pepper = self.api_key_pepper.get_secret_value() if self.api_key_pepper else ""
+        if pepper and len(pepper) < MIN_JWT_SECRET_LENGTH:
+            problems.append(
+                "API_KEY_PEPPER must be a random secret of at least "
+                f"{MIN_JWT_SECRET_LENGTH} characters"
+            )
+        if self.mcp_enabled and self.app_env == "production" and not pepper:
+            problems.append("API_KEY_PEPPER is required when MCP_ENABLED=true in production")
         if problems:
             raise ValueError("; ".join(problems))
         return self

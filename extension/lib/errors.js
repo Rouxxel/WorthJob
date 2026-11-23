@@ -42,6 +42,12 @@ export const FRIENDLY_CODES = new Set([
   'PAGE_CAPTURE_NOT_ALLOWED',
   'STORAGE_UNAVAILABLE',
   'REPORT_NOT_READY',
+  'MCP_PLAN_REQUIRED',
+  'API_KEY_LIMIT',
+  'API_KEY_NOT_FOUND',
+  'API_KEYS_UNAVAILABLE',
+  'MCP_QUOTA_EXCEEDED',
+  'MCP_CONCURRENCY_LIMIT',
 ]);
 
 /** Plain-language replacements for technical or unexpected failures. */

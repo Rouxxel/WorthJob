@@ -151,6 +151,15 @@ graph LR
 - **Erasure:** report, CV and account deletion (self-service).
 - **Objection, restriction or other requests:** handled by email to the controller within one month (address in the privacy notice).
 
+## 2f. API keys (MCP plan, phase M1, ADR-0020)
+
+- **Format:** `wj_live_` plus 32 random bytes (URL-safe base64), generated with `secrets`.
+- **Storage:** only the first 12 characters (`prefix`, for recognising a key) and `HMAC-SHA256(API_KEY_PEPPER, key)`. A database leak doesn't expose usable keys; **rotating `API_KEY_PEPPER` invalidates every key.**
+- **Shown once:** the secret is returned only by `POST /api-keys`. It isn't listed, logged or stored; the log audit test checks this.
+- **Who can create keys:** plans with MCP access (and admins). Anyone can list and revoke their own keys; another user's key looks like a missing one (`404`).
+- **Limits:** at most `plans.mcp.mcp.max_api_keys` active keys per user. Keys are scoped (`investigations:read` / `investigations:write`) and revocable; `last_used_at` is updated at most once a minute.
+- **Downgrades:** if the owner loses MCP access, their keys stop authenticating (`403 MCP_PLAN_REQUIRED`) but stay revocable.
+
 ## 3. Supabase posture (ADR-015)
 
 - The backend is the only client. The extension holds no Supabase URL or key; the anon/publishable and service_role keys aren't used at all.

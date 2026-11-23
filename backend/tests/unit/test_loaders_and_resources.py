@@ -48,6 +48,10 @@ def test_config_has_only_worthjob_endpoints():
         "analytics_events",
         "analytics_admin",
         "users_delete_me",
+        "api_keys_create",
+        "api_keys_list",
+        "api_keys_revoke",
+        "api_keys_usage",
     }
 
 

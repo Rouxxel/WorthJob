@@ -70,6 +70,10 @@ from src.api_endpoints.routers.profile.upload_cv import router as profile_upload
 from src.api_endpoints.routers.profile.get_cv import router as profile_get_cv_router
 from src.api_endpoints.routers.profile.delete_cv import router as profile_delete_cv_router
 from src.api_endpoints.routers.users.get_me import router as users_me_router
+from src.api_endpoints.routers.api_keys.api_usage import router as api_keys_usage_router
+from src.api_endpoints.routers.api_keys.create_api_key import router as api_keys_create_router
+from src.api_endpoints.routers.api_keys.list_api_keys import router as api_keys_list_router
+from src.api_endpoints.routers.api_keys.revoke_api_key import router as api_keys_revoke_router
 from src.mcp_server.server import ExactPathApp, build_mcp_app, build_mcp_server
 
 # psycopg's async mode cannot run on Windows' default ProactorEventLoop
@@ -167,6 +171,10 @@ def create_app() -> FastAPI:
     application.include_router(profile_upload_cv_router)
     application.include_router(profile_get_cv_router)
     application.include_router(profile_delete_cv_router)
+    application.include_router(api_keys_usage_router)
+    application.include_router(api_keys_create_router)
+    application.include_router(api_keys_list_router)
+    application.include_router(api_keys_revoke_router)
 
     # MCP server (Streamable HTTP) at /mcp, only when enabled (MCP_IMPLEMENTATION_PLAN.md)
     if settings.mcp_enabled:

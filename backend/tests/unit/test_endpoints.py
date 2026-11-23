@@ -69,6 +69,9 @@ def test_openapi_has_no_template_leftovers(client):
         "/reports/{investigation_id}/feedback",
         "/analytics/events",
         "/analytics/admin",
+        "/api-keys",
+        "/api-keys/usage",
+        "/api-keys/{key_id}",
     }
 
 

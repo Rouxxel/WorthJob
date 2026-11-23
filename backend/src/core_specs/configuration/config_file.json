@@ -220,6 +220,34 @@
             "endpoint_prefix": "/users",
             "endpoint_tag": "users",
             "endpoint_route": "/me"
+        },
+        "api_keys_create": {
+            "request_limit": 10,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/api-keys",
+            "endpoint_tag": "api-keys",
+            "endpoint_route": ""
+        },
+        "api_keys_list": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/api-keys",
+            "endpoint_tag": "api-keys",
+            "endpoint_route": ""
+        },
+        "api_keys_revoke": {
+            "request_limit": 10,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/api-keys",
+            "endpoint_tag": "api-keys",
+            "endpoint_route": "/{key_id}"
+        },
+        "api_keys_usage": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/api-keys",
+            "endpoint_tag": "api-keys",
+            "endpoint_route": "/usage"
         }
     },
     "retention": {
@@ -274,7 +302,25 @@
                 "fit",
                 "alignment"
             ],
-            "upgrade_to": null
+            "upgrade_to": "mcp"
+        },
+        "mcp": {
+            "label": "MCP",
+            "daily_analyses": null,
+            "price_eur_month": 14.99,
+            "features": [
+                "trust",
+                "fit",
+                "alignment",
+                "mcp"
+            ],
+            "upgrade_to": null,
+            "mcp": {
+                "daily_units": 100,
+                "monthly_units": 2000,
+                "max_concurrent": 3,
+                "max_api_keys": 5
+            }
         }
     }
 }

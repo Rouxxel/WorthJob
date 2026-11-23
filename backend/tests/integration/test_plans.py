@@ -40,8 +40,13 @@ def test_tier_configuration():
         plans["pro"]["daily_analyses"],
         plans["pro"]["price_eur_month"],
         plans["pro"]["upgrade_to"],
-    ) == (None, 3.99, None)
+    ) == (None, 3.99, "mcp")
     assert plans["plus"]["features"] == plans["pro"]["features"] == ["trust", "fit", "alignment"]
+    # MCP: everything in Pro plus MCP access, the highest tier; Pro has no MCP
+    mcp = plans["mcp"]
+    assert (mcp["daily_analyses"], mcp["price_eur_month"], mcp["upgrade_to"]) == (None, 14.99, None)
+    assert mcp["features"] == ["trust", "fit", "alignment", "mcp"]
+    assert set(mcp["mcp"]) == {"daily_units", "monthly_units", "max_concurrent", "max_api_keys"}
 
 
 async def test_free_plan_is_trust_only(api, fake_fetch, monkeypatch):
@@ -107,6 +112,12 @@ async def test_daily_limits_per_tier(api, fake_fetch, monkeypatch, clean_db):
         "pro",
         None,
         None,
+        True,
+    )
+    # Pro is unlimited but has no MCP access; its upgrade is the MCP plan
+    assert (me["upgrade_label"], me["upgrade_price_eur_month"], me["mcp_access"]) == (
+        "MCP",
+        14.99,
         False,
     )
 
@@ -124,7 +135,8 @@ async def test_admins_always_get_the_highest_tier(
         me["plan"]["daily_limit"],
         me["plan"]["features"],
         me["plan"]["upgrade_available"],
-    ) == ("pro", None, ["trust", "fit", "alignment"], False)
+    ) == ("mcp", None, ["trust", "fit", "alignment", "mcp"], False)
+    assert me["plan"]["mcp_access"] is True
     # stored plan is untouched (still free); the admin tier is computed from ADMIN_EMAILS
     assert run_sql(
         clean_db, "SELECT plan FROM worthjob.users WHERE email = 'owner@company.co.uk'"
@@ -134,5 +146,5 @@ async def test_admins_always_get_the_highest_tier(
     report = (
         await api.get(f"/reports/{created.json()['investigation_id']}", headers=headers)
     ).json()
-    assert report["engine_versions"]["plan"] == "pro"
+    assert report["engine_versions"]["plan"] == "mcp"
     assert report["fit"]["availability"] != "locked"

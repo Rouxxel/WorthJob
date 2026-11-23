@@ -8,7 +8,7 @@ import { createAuth } from './lib/auth.js';
 import { DEFAULT_BACKEND_BASE_URL, getBackendBaseUrl, STORAGE_KEYS } from './lib/config.js';
 import { backendPresets, presetFor, validateBackendChoice } from './lib/devmode.js';
 import { completenessHint } from './lib/profile.js';
-import { isUpgrade, planSummary, UPGRADE_COMING_SOON } from './lib/plan.js';
+import { isUpgrade, keyActivity, mcpClientConfig, mcpUsageText, planSummary, UPGRADE_COMING_SOON } from './lib/plan.js';
 import { el, labelText } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
 import { friendlyMessage, setAdminMode } from './lib/errors.js';
@@ -121,10 +121,89 @@ async function loadPlan() {
     for (const card of document.querySelectorAll('.plan-option')) card.classList.toggle('current', card.dataset.plan === plan.id);
     for (const button of document.querySelectorAll('.upgrade-btn')) button.hidden = !isUpgrade(plan.id, button.dataset.target);
     if (window.location.hash === '#plan') $('planCard').scrollIntoView({ block: 'start' });
+    await loadMcp(plan);
   } catch {
     $('planCard').hidden = true;
   }
 }
+
+// ---- API & MCP access (plans with MCP; admins) --------------------------------------------
+function setMcpStatus(text, kind = '') {
+  $('mcpStatus').textContent = text;
+  $('mcpStatus').className = `status${kind ? ' ' + kind : ''}`;
+}
+
+async function loadMcp(plan) {
+  $('mcpCard').hidden = !plan.mcp_access;
+  if (!plan.mcp_access) return;
+  const base = await getBackendBaseUrl(storage);
+  $('mcpSnippet').textContent = mcpClientConfig(base);
+  try {
+    const [usage, keys] = await Promise.all([api.get('/api-keys/usage'), api.get('/api-keys')]);
+    $('mcpUsage').textContent = mcpUsageText(usage);
+    renderMcpKeys(keys);
+  } catch (error) {
+    setMcpStatus(friendlyMessage(error, 'Could not load your API keys.'), 'error');
+  }
+}
+
+function renderMcpKeys(keys) {
+  const active = keys.filter((key) => key.active);
+  if (!active.length) {
+    $('mcpKeys').replaceChildren(el(document, 'li', { className: 'muted small', text: 'No active keys yet.' }));
+    return;
+  }
+  $('mcpKeys').replaceChildren(
+    ...active.map((key) => {
+      const revoke = el(document, 'button', { className: 'btn btn-secondary btn-small', text: 'Revoke', attrs: { type: 'button' } });
+      revoke.addEventListener('click', async () => {
+        if (!window.confirm(`Revoke “${key.name}”? Anything using this key will stop working immediately.`)) return;
+        try {
+          await api.delete(`/api-keys/${key.id}`);
+          setMcpStatus('Key revoked.', 'success');
+          renderMcpKeys(await api.get('/api-keys'));
+        } catch (error) {
+          setMcpStatus(friendlyMessage(error, 'Could not revoke the key.'), 'error');
+        }
+      });
+      return el(document, 'li', { className: 'mcp-key' }, [
+        el(document, 'div', {}, [
+          el(document, 'strong', { text: key.name }),
+          el(document, 'span', { className: 'muted small', text: ` ${key.prefix}… · ${keyActivity(key)}` }),
+        ]),
+        revoke,
+      ]);
+    }),
+  );
+}
+
+$('mcpKeyForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const name = $('mcpKeyName').value.trim();
+  if (!name) return;
+  $('mcpCreate').disabled = true;
+  try {
+    const created = await api.post('/api-keys', { name });
+    $('mcpSecret').textContent = created.secret;
+    $('mcpNewKey').hidden = false;
+    $('mcpKeyName').value = '';
+    setMcpStatus('Key created. Copy it now: it won\u2019t be shown again.', 'success');
+    renderMcpKeys(await api.get('/api-keys'));
+  } catch (error) {
+    setMcpStatus(friendlyMessage(error, 'Could not create the key.'), 'error');
+  } finally {
+    $('mcpCreate').disabled = false;
+  }
+});
+
+$('mcpCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('mcpSecret').textContent);
+    setMcpStatus('Key copied to the clipboard.', 'success');
+  } catch {
+    setMcpStatus('Select the key and copy it manually.', 'error');
+  }
+});
 
 for (const button of document.querySelectorAll('.upgrade-btn')) {
   button.addEventListener('click', () => {

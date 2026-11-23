@@ -1,0 +1,186 @@
+"""
+#############################################################################
+### API key service file
+###
+### @file api_key_service.py
+### @author WorthJob team
+### @date 2026
+#############################################################################
+
+API keys for the public API and MCP server (ADR-0020).
+
+* Secret: ``wj_live_`` + 32 random bytes (URL-safe base64), shown once.
+* Stored: ``prefix`` (first 12 characters) and ``HMAC-SHA256(API_KEY_PEPPER, secret)``; a database
+  leak exposes no usable key. Rotating the pepper invalidates every key.
+* Only users whose plan includes MCP (or admins) can create keys; anyone can list and revoke
+  their own keys, so access can always be withdrawn.
+* Secrets are never logged.
+"""
+
+# Native imports
+import hashlib
+import hmac
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Optional
+
+# Third-party imports
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# Other files imports
+from src.core_specs.configuration.settings import get_settings
+from src.resources.db.orm import ApiKeyOrm, UserOrm
+from src.services import plan_service
+from src.utils.errors import AppError
+
+"""VARIABLES-----------------------------------------------------------"""
+KEY_PREFIX = "wj_live_"
+PREFIX_LENGTH = 12
+ALL_SCOPES = ("investigations:read", "investigations:write")
+TOUCH_INTERVAL = timedelta(minutes=1)
+
+"""METHODS-----------------------------------------------------------"""
+
+
+def mcp_plan_required() -> AppError:
+    """403 for accounts whose plan doesn't include MCP / public API access."""
+    return AppError(403, "MCP_PLAN_REQUIRED", "API and MCP access is included in the MCP plan.")
+
+
+def _pepper() -> bytes:
+    secret = get_settings().api_key_pepper
+    if secret is None or not secret.get_secret_value():
+        raise AppError(
+            503,
+            "API_KEYS_UNAVAILABLE",
+            "API keys aren't available right now. Please try again later.",
+        )
+    return secret.get_secret_value().encode()
+
+
+def hash_secret(secret: str) -> bytes:
+    """
+    HMAC-SHA256 of an API key with the server pepper.
+
+    Parameters:
+        secret (str): The full API key.
+
+    Returns:
+        bytes: 32-byte digest stored in ``api_keys.key_hash``.
+    """
+    return hmac.new(_pepper(), secret.encode(), hashlib.sha256).digest()
+
+
+def generate_secret() -> str:
+    """A new API key: ``wj_live_`` followed by 43 URL-safe characters (32 random bytes)."""
+    return KEY_PREFIX + secrets.token_urlsafe(32)
+
+
+def is_active(key: ApiKeyOrm, now: Optional[datetime] = None) -> bool:
+    """Not revoked and not expired."""
+    now = now or datetime.now(UTC)
+    return key.revoked_at is None and (key.expires_at is None or key.expires_at > now)
+
+
+def _active_clause(now: datetime):
+    return (ApiKeyOrm.revoked_at.is_(None)) & or_(
+        ApiKeyOrm.expires_at.is_(None), ApiKeyOrm.expires_at > now
+    )
+
+
+async def create_key(
+    session: AsyncSession, user: UserOrm, name: str, scopes: Optional[list[str]] = None
+) -> tuple[ApiKeyOrm, str]:
+    """
+    Create an API key for the user.
+
+    Parameters:
+        session (AsyncSession): Open session.
+        user (UserOrm): The owner (must have MCP access).
+        name (str): Label.
+        scopes (list[str] | None): Granted scopes (default: all).
+
+    Returns:
+        tuple[ApiKeyOrm, str]: The stored key and its secret (return it once, never store it).
+    """
+    if not plan_service.mcp_access(user):
+        raise mcp_plan_required()
+    now = datetime.now(UTC)
+    limit = int(plan_service.mcp_limits(user).get("max_api_keys", 5))
+    active = await session.scalar(
+        select(func.count()).where(ApiKeyOrm.user_id == user.id, _active_clause(now))
+    )
+    if int(active or 0) >= limit:
+        raise AppError(
+            409, "API_KEY_LIMIT", f"You can have up to {limit} active API keys. Revoke one first."
+        )
+    secret = generate_secret()
+    key = ApiKeyOrm(
+        user_id=user.id,
+        name=name.strip(),
+        prefix=secret[:PREFIX_LENGTH],
+        key_hash=hash_secret(secret),
+        scopes=list(dict.fromkeys(scopes or ALL_SCOPES)),
+    )
+    session.add(key)
+    await session.commit()
+    await session.refresh(key)
+    return key, secret
+
+
+async def list_keys(session: AsyncSession, user: UserOrm) -> list[ApiKeyOrm]:
+    """The user's keys, newest first (revoked ones included, flagged inactive)."""
+    result = await session.scalars(
+        select(ApiKeyOrm).where(ApiKeyOrm.user_id == user.id).order_by(ApiKeyOrm.created_at.desc())
+    )
+    return list(result)
+
+
+async def revoke_key(session: AsyncSession, user: UserOrm, key_id: uuid.UUID) -> None:
+    """Revoke one of the user's keys; another user's or a missing key is a 404."""
+    key = await session.scalar(
+        select(ApiKeyOrm).where(ApiKeyOrm.id == key_id, ApiKeyOrm.user_id == user.id)
+    )
+    if key is None:
+        raise AppError(404, "API_KEY_NOT_FOUND", "This API key doesn't exist.")
+    if key.revoked_at is None:
+        key.revoked_at = datetime.now(UTC)
+        await session.commit()
+
+
+async def authenticate(session: AsyncSession, secret: str) -> tuple[ApiKeyOrm, UserOrm]:
+    """
+    Resolve an API key to its key row and owner (used by the public API and MCP, phases M3–M4).
+
+    Parameters:
+        session (AsyncSession): Open session.
+        secret (str): The presented API key.
+
+    Returns:
+        tuple[ApiKeyOrm, UserOrm]: The active key and its owner.
+    """
+    invalid = AppError(
+        401, "API_KEY_INVALID", "This API key isn't valid. Check it or create a new one."
+    )
+    if not secret.startswith(KEY_PREFIX) or len(secret) > 100:
+        raise invalid
+    now = datetime.now(UTC)
+    row = (
+        await session.execute(
+            select(ApiKeyOrm, UserOrm)
+            .join(UserOrm, UserOrm.id == ApiKeyOrm.user_id)
+            .where(ApiKeyOrm.key_hash == hash_secret(secret), _active_clause(now))
+            .where(UserOrm.deleted_at.is_(None))
+        )
+    ).first()
+    if row is None:
+        raise invalid
+    key, user = row
+    if not plan_service.mcp_access(user):
+        raise mcp_plan_required()
+    if key.last_used_at is None or now - key.last_used_at > TOUCH_INTERVAL:
+        key.last_used_at = now
+        await session.commit()
+    return key, user

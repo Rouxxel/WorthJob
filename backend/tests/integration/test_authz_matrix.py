@@ -37,6 +37,7 @@ BODIES = {
     ("PUT", "/profile"): {"career_goals": "x"},
     ("PUT", "/profile/preferences"): {"work_modes": ["remote"]},
     ("DELETE", "/users/me"): {"confirm": "DELETE"},
+    ("POST", "/api-keys"): {"name": "matrix"},
 }
 
 
@@ -48,6 +49,7 @@ def routes(app):
 
 async def call(api, method, path, headers=None, investigation_id=None):
     url = path.replace("{investigation_id}", str(investigation_id or uuid.uuid4()))
+    url = url.replace("{key_id}", str(uuid.uuid4()))
     return await api.request(method, url, json=BODIES.get((method, path)), headers=headers or {})
 
 
@@ -55,7 +57,7 @@ def test_every_route_is_classified(api):
     app = api._transport.app  # pylint: disable=protected-access
     all_routes = set(routes(app))
     assert PUBLIC | ADMIN_ONLY | OWNED <= all_routes
-    assert len(all_routes) == 22, "new endpoint: classify it in this test"
+    assert len(all_routes) == 26, "new endpoint: classify it in this test"
 
 
 async def test_protected_routes_reject_missing_and_invalid_tokens(api):

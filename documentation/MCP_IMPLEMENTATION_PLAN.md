@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0 done (2026-11-23); M1 next. Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0 and M1 done (2026-11-23); M2 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -389,7 +389,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 | Phase | Name | Priority | Outcome | Status |
 |---|---|---|---|---|
 | M0 | Spike, compatibility and decisions | P1 | SDK v2 mounted in FastAPI on a branch, deps resolve, ADRs written, open questions answered | **Done** (2026-11-23) |
-| M1 | MCP plan, API keys, separate quota | P1 | `mcp` plan, key create/list/revoke in Settings, quota service | Not started |
+| M1 | MCP plan, API keys, separate quota | P1 | `mcp` plan, key create/list/revoke in Settings, quota service | **Done** (2026-11-23) |
 | M2 | Evidence-mode investigations | P1 | `analysis_mode = evidence` with 0 LLM calls, `EvidenceReportV1` contract | Not started |
 | M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | Not started |
 | M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | Not started |
@@ -554,6 +554,43 @@ graph LR
 - An MCP-plan user creates a key in Settings, sees it once, and can revoke it.
 - Usage shows zero.
 - The authorization matrix covers every new endpoint.
+
+### Completion notes (Phase M1)
+
+> **Status: Done (2026-11-23).** Exit criteria met by integration tests (key lifecycle, MCP-plan gating, usage, authorization matrix with 26 classified routes). **Before deploying, migration 0011 must be applied to Supabase** (the API reads the new columns).
+
+**Delivered:**
+
+- **Migration 0011** (`mcp_plan_and_api_keys`):
+  - `users.plan` accepts `mcp`.
+  - New `api_keys` table (RLS on, unique `key_hash`).
+  - `investigations.source` (`extension`/`api`), `api_key_id` (`SET NULL`), `analysis_mode` (`full`/`evidence`) and an index on `(user_id, source, created_at)`.
+  - **These investigation columns were planned for 0012 (M2). They're folded into 0011** because the separate quota can't be counted without them, so M2 needs no migration.
+  - Round-tripped and exported to SQL.
+- **Plans:** `plans.mcp` (€14.99/month, unlimited extension analyses, features `trust`/`fit`/`alignment`/`mcp`, separate `mcp` quota; placeholder numbers). Pro gets `upgrade_to: mcp`. MCP is now the highest tier, so admins get it.
+  - `plan_service.mcp_access()` and `mcp_limits()`; `/users/me → plan` gains `mcp_access` and `mcp_limits`.
+  - Extension analyses now count only `source = 'extension'`, so API usage never eats the daily extension quota.
+- **`api_key_service`:**
+  - `wj_live_` secrets, HMAC-SHA256 with `API_KEY_PEPPER` (at least 43 characters; required in production when MCP is enabled).
+  - Create (MCP access required, max active keys), list, revoke (idempotent, owner-only).
+  - `authenticate()` for M3–M4: active key, live owner, MCP access, `last_used_at` at most once a minute.
+- **`mcp_quota_service`:** units today and this month, running count, limits and reset times; `check_can_investigate()` returns `429 MCP_QUOTA_EXCEEDED` / `MCP_CONCURRENCY_LIMIT`, for M3–M4.
+- **Endpoints:** `POST /api-keys`, `GET /api-keys`, `DELETE /api-keys/{key_id}`, `GET /api-keys/usage` (JWT owner, config-driven, rate-limited).
+- **Extension:**
+  - Settings "API & MCP access" card (usage, create, copy once, list, revoke, MCP client snippet).
+  - MCP plan card; Pro shows "Upgrade to MCP".
+  - Plain-language messages for the new error codes.
+- **Tests:**
+  - Backend: 548 pass, including `test_api_keys.py` (lifecycle, gating, limit, scopes, ownership 404, authenticate, missing pepper, quota separation and limits) and `test_api_key_service.py`.
+  - Updated inventories: authorization matrix, OpenAPI paths, config endpoints, RLS table count.
+  - Extension: 61 pass.
+- **Docs:** API (endpoints, error codes), DATA_MODEL, SECURITY_PRIVACY §2f, EXTENSION, DEVELOPMENT, `.env.example`, `render.yaml` (Render generates `API_KEY_PEPPER`), CHANGELOG.
+
+**Findings:**
+
+1. **Shown once really means once:** the secret appears only in the `POST` response. It isn't in list responses, the logs (checked with captured logs) or the database (only the prefix and a 32-byte HMAC).
+2. **Pro → MCP changes the Pro upgrade text** to "AI agent access (MCP) with MCP · €14.99/month", since Pro is already unlimited.
+3. **Quota numbers are still placeholders** (Open Question 1).
 
 ---
 

@@ -97,6 +97,16 @@ npm run package    # dist/worthjob-extension-<version>.zip
 
 Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.
 
+## API & MCP access (Settings, MCP plan)
+
+Shown when `plan.mcp_access` is true (the MCP plan; admins).
+- **Usage:** today's and this month's MCP investigations against the plan's limits (`GET /api-keys/usage`).
+- **Create key:** a name field. The secret is shown once in a highlighted box with **Copy key**.
+- **Your keys:** active keys with name, prefix and last use, each with **Revoke** (after a confirmation).
+- **Connect an MCP client:** a configuration snippet with the server URL (`<backend>/mcp`) and an `Authorization: Bearer <your WorthJob API key>` header.
+
+The plan cards now include **MCP** (€14.99/month, everything in Pro plus MCP access). Pro users see "Upgrade to MCP".
+
 ## Side-panel results
 
 When an analysis completes, the side panel's result card shows:

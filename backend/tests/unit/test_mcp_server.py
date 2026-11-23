@@ -76,7 +76,10 @@ def test_production_requires_public_base_url(settings_env):
     with pytest.raises(Exception, match="PUBLIC_BASE_URL is required"):
         settings_env(MCP_ENABLED="true", APP_ENV="production")
     assert settings_env(
-        MCP_ENABLED="true", APP_ENV="production", PUBLIC_BASE_URL="https://worthjob.onrender.com/"
+        MCP_ENABLED="true",
+        APP_ENV="production",
+        PUBLIC_BASE_URL="https://worthjob.onrender.com/",
+        API_KEY_PEPPER="p" * 64,
     ).mcp_allowed_hosts == [
         "localhost",
         "localhost:*",

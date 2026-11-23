@@ -44,8 +44,37 @@
           <ul class="small"><li><strong>Unlimited</strong> job analyses</li><li>Everything in Plus</li></ul>
           <div class="actions"><button type="button" class="btn btn-primary upgrade-btn" data-target="pro">Upgrade to Pro</button></div>
         </div>
+        <div class="plan-option" id="planMcp" data-plan="mcp">
+          <h3>MCP</h3>
+          <p class="plan-price">€14.99<span class="small">/month</span></p>
+          <ul class="small"><li>Everything in Pro</li><li><strong>MCP and API access</strong> for your AI agents and automations</li><li>Its own investigation quota</li></ul>
+          <div class="actions"><button type="button" class="btn btn-primary upgrade-btn" data-target="mcp">Upgrade to MCP</button></div>
+        </div>
       </div>
       <p class="status" id="planStatus" aria-live="polite"></p>
+    </section>
+
+    <section class="card" id="mcpCard" hidden>
+      <h2 class="card-title">API &amp; MCP access</h2>
+      <p class="muted small">Connect WorthJob to your own AI agents and automations with an API key. Each key is shown once, so store it somewhere safe. The investigation tools are being rolled out; keys you create now will work with them.</p>
+      <p class="small" id="mcpUsage"></p>
+      <form id="mcpKeyForm" class="mcp-key-form">
+        <label class="field"><span>New key name</span><input type="text" id="mcpKeyName" maxlength="60" placeholder="My job agent" autocomplete="off" required></label>
+        <button type="submit" class="btn btn-primary" id="mcpCreate">Create key</button>
+      </form>
+      <div id="mcpNewKey" class="mcp-new-key" hidden>
+        <p class="small"><strong>Your new key.</strong> Copy it now: it won't be shown again.</p>
+        <code id="mcpSecret"></code>
+        <div class="actions"><button type="button" class="btn btn-secondary" id="mcpCopy">Copy key</button></div>
+      </div>
+      <h3>Your keys</h3>
+      <ul class="mcp-keys" id="mcpKeys"></ul>
+      <details class="collapsible">
+        <summary class="small">Connect an MCP client</summary>
+        <p class="muted small">Add WorthJob to your MCP client's configuration, replacing the placeholder with one of your keys:</p>
+        <pre class="mcp-snippet" id="mcpSnippet"></pre>
+      </details>
+      <p class="status" id="mcpStatus" aria-live="polite"></p>
     </section>
 
     <section class="card" id="profileCard" hidden>

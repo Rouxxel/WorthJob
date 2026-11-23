@@ -187,7 +187,7 @@ def test_every_table_has_rls_and_nothing_is_public(migrated_database_url):
         migrated_database_url, "SELECT count(*) FROM pg_tables WHERE schemaname = 'worthjob'"
     )
     assert no_rls == []
-    assert tables == [(14,)]
+    assert tables == [(15,)]
 
 
 async def test_admin_status_follows_admin_emails_on_sign_in(api, settings_env, clean_db):

@@ -12,6 +12,8 @@ Plans and daily analysis limits (``config_file.json`` → ``plans``).
 * **Free:** 5 analyses per UTC day, Trust only.
 * **Plus** (€1.99/month): 25 per day, Trust + Candidate Fit + Personal Alignment.
 * **Pro** (€3.99/month): unlimited, everything in Plus.
+* **MCP** (€14.99/month): everything in Pro plus MCP / public API access (feature ``mcp``) with
+  its own quota (``plans.mcp.mcp``, see ``mcp_quota_service``). The highest tier.
 
 Each plan lists its ``features`` (engines) and the plan it ``upgrade_to``.
 
@@ -50,6 +52,8 @@ class PlanUsage:
     upgrade_price_eur_month: Optional[float]
     features: list[str]
     upgrade_daily_limit: Optional[int] = None
+    mcp_access: bool = False
+    mcp_limits: Optional[dict[str, int]] = None
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-ready dict."""
@@ -63,7 +67,7 @@ def plan_config(plan_id: str) -> dict[str, Any]:
 
 
 def highest_plan_id() -> str:
-    """The top tier: unlimited analyses, then the highest price (Pro)."""
+    """The top tier: unlimited analyses, then the highest price (MCP)."""
     plans = config_loader["plans"]
     return max(
         plans,
@@ -123,6 +127,8 @@ async def usage(session: AsyncSession, user: UserOrm, now: Optional[datetime] = 
         upgrade_price_eur_month=upgrade.get("price_eur_month") if upgrade else None,
         features=list(cfg.get("features") or ["trust"]),
         upgrade_daily_limit=upgrade.get("daily_analyses") if upgrade else None,
+        mcp_access="mcp" in (cfg.get("features") or []),
+        mcp_limits=dict(cfg["mcp"]) if "mcp" in (cfg.get("features") or []) else None,
     )
 
 
@@ -158,3 +164,13 @@ def features_for(user: UserOrm) -> list[str]:
     """Engines included in the user's plan (stored on each investigation at creation)."""
     plan_id = effective_plan_id(user)
     return list(plan_config(plan_id).get("features") or ["trust"])
+
+
+def mcp_access(user: UserOrm) -> bool:
+    """True when the user's effective plan includes MCP / public API access (feature ``mcp``)."""
+    return "mcp" in features_for(user)
+
+
+def mcp_limits(user: UserOrm) -> dict[str, int]:
+    """MCP quota of the user's effective plan (``plans.<id>.mcp``); empty without MCP access."""
+    return dict(plan_config(effective_plan_id(user)).get("mcp") or {})

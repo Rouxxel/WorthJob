@@ -63,7 +63,7 @@ class OnboardingState(BaseModel):
 class PlanState(BaseModel):
     """The user's plan and today's analysis usage."""
 
-    id: str = Field(..., description="Plan id: 'free' or 'plus'.")
+    id: str = Field(..., description="Plan id: 'free', 'plus', 'pro' or 'mcp'.")
     label: str = Field(..., description="Plan name shown to the user.")
     daily_limit: Optional[int] = Field(
         default=None, description="Analyses per UTC day; null = unlimited."
@@ -85,6 +85,13 @@ class PlanState(BaseModel):
     )
     upgrade_daily_limit: Optional[int] = Field(
         default=None, description="Daily limit of the upgrade plan (null = unlimited)."
+    )
+    mcp_access: bool = Field(
+        default=False, description="True when the plan includes MCP / public API access."
+    )
+    mcp_limits: Optional[dict[str, int]] = Field(
+        default=None,
+        description="MCP quota (daily_units, monthly_units, max_concurrent, max_api_keys).",
     )
 
 

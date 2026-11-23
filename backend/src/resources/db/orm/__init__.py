@@ -14,6 +14,7 @@ from src.resources.db.orm.investigation_orm import (
     RiskReportOrm,
 )
 from src.resources.db.orm.user_orm import (
+    ApiKeyOrm,
     CandidateProfileOrm,
     CvDocumentOrm,
     UserOrm,
@@ -23,6 +24,7 @@ from src.resources.db.orm.user_orm import (
 
 __all__ = [
     "AlignmentAssessmentOrm",
+    "ApiKeyOrm",
     "AnalyticsEventOrm",
     "CandidateProfileOrm",
     "CvDocumentOrm",

@@ -26,12 +26,13 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     false,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 # Other files imports
@@ -54,14 +55,14 @@ class UserOrm(IdMixin, TimestampMixin, Base):
     __tablename__ = "users"
     __table_args__ = (
         Index("uq_users_email", "email", unique=True),
-        CheckConstraint("plan IN ('free', 'plus', 'pro')", name="plan"),
+        CheckConstraint("plan IN ('free', 'plus', 'pro', 'mcp')", name="plan"),
     )
 
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
     is_test_account: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
-    # Subscription plan: free, plus or pro (config_file.json "plans"); set manually for now
+    # Subscription plan: free, plus, pro or mcp (config_file.json "plans"); set manually for now
     plan: Mapped[str] = mapped_column(String(10), nullable=False, server_default="free")
     failed_login_count: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("0")
@@ -136,3 +137,25 @@ class UserPreferencesOrm(IdMixin, TimestampMixin, Base):
     )
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+
+
+class ApiKeyOrm(IdMixin, TimestampMixin, Base):
+    """
+    API key for the public API and MCP server (ADR-0020). Only an HMAC of the secret is stored;
+    ``prefix`` (for example ``wj_live_Ab3x``) identifies the key in the UI.
+    """
+
+    __tablename__ = "api_keys"
+    __table_args__ = (
+        Index("uq_api_keys_key_hash", "key_hash", unique=True),
+        Index("ix_api_keys_user_id", "user_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    key_hash: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False)
+    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

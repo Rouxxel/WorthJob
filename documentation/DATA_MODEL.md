@@ -49,6 +49,8 @@ erDiagram
 | `candidate_profiles` | `user_id`, `cv_document_id` (`SET NULL` on CV deletion), `data` JSONB, `user_reviewed_at`, `version` | Extracted, user-reviewed profile (Phase 6) |
 | `user_preferences` | `user_id` (unique), `data` JSONB, `completed_at`, `version` | Questionnaire answers (Phase 6); `completed_at` drives `onboarding.preferences_completed` |
 
+**`api_keys`** (migration 0011, MCP plan phase M1): `user_id` (cascade delete), `name`, `prefix` (first 12 characters, shown in the UI), `key_hash` (32-byte HMAC-SHA256 with `API_KEY_PEPPER`; the secret itself is never stored), `scopes text[]`, `last_used_at`, `expires_at`, `revoked_at`. Unique index on `key_hash`; RLS enabled. `users.plan` also accepts `mcp`.
+
 ### 3.2 Jobs and investigations
 
 | Table | Columns | Notes |
@@ -71,6 +73,8 @@ Allowed values (CHECK constraints): `investigations.status` is one of `queued`, 
 | `investigation_feedback` | `investigation_id` (cascade), `user_id` (cascade), `useful`, `changed_decision`, `inaccurate_finding`, `finding_id`, `comment` (≤ 500); unique per investigation and user | PRD §18 feedback (Phase 9) |
 
 Deferred tables: `community_sources` / `community_evidence` (Phase 12).
+
+**Investigation source and mode** (migration 0011): `investigations.source` is `extension` (default) or `api`; `investigations.api_key_id` (nullable, `SET NULL` when the key is deleted) records which key created an API investigation; `investigations.analysis_mode` is `full` (default) or `evidence` (no WorthJob LLM calls, ADR-0019). Index `(user_id, source, created_at)` serves both quotas: extension analyses count `source = 'extension'`, MCP units count `source = 'api'`.
 
 ## 4. JSONB shapes
 

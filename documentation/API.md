@@ -220,6 +220,21 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 
 `POST /jobs/analyze` returns `429 ANALYZE_QUOTA_EXCEEDED` once today's analyses are used up; deleted reports still count. There's no payment endpoint yet. `users.plan` is set by an admin: `UPDATE worthjob.users SET plan = 'plus' WHERE email = '…';`.
 
+### API keys and MCP usage (MCP plan, phase M1)
+
+Owner endpoints, authenticated with the user's JWT (`Authorization: Bearer <access_token>`). The API keys they create are for the public API and the MCP server (phases M3–M4), not for these endpoints.
+
+| Method and path | Purpose | Notes |
+|---|---|---|
+| `POST /api-keys` | Create a key: body `{name, scopes?}` | `201` with `{id, name, prefix, scopes, created_at, last_used_at, expires_at, revoked_at, active, secret}`. **`secret` is returned only here.** Requires a plan with MCP access (`403 MCP_PLAN_REQUIRED`); up to `plans.mcp.mcp.max_api_keys` active keys (`409 API_KEY_LIMIT`); `503 API_KEYS_UNAVAILABLE` when `API_KEY_PEPPER` isn't set |
+| `GET /api-keys` | List keys, newest first | Never includes secrets or hashes. Revoked keys are listed with `active: false`. Works without MCP access, so keys can always be revoked |
+| `DELETE /api-keys/{key_id}` | Revoke a key | `204`; revoking twice is harmless; another user's or a missing key is `404 API_KEY_NOT_FOUND` |
+| `GET /api-keys/usage` | MCP usage | `{mcp_access, units_today, units_month, running, daily_units, monthly_units, max_concurrent, max_api_keys, resets_daily_at, resets_monthly_at}`. One unit per API/MCP investigation (`source = 'api'`), counted separately from extension analyses |
+
+Scopes: `investigations:read`, `investigations:write` (default: both). Keys look like `wj_live_` followed by 43 URL-safe characters.
+
+`GET /users/me → plan` also returns `mcp_access` (true only for the MCP plan; admins get it as the highest tier) and `mcp_limits` (`daily_units`, `monthly_units`, `max_concurrent`, `max_api_keys`). Pro's upgrade offer is now the **MCP** plan (€14.99/month: everything in Pro plus MCP access).
+
 ### "Analyze this page" (Phase 10)
 
 `POST /jobs/analyze` accepts `{url, job_description, description_source}`:
@@ -307,6 +322,13 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 | `ANALYZE_QUOTA_EXCEEDED` | 429 | Daily analysis quota reached |
 | `INTERNAL_ERROR` | 500 | Unexpected error (details only in server logs) |
 | `DB_UNAVAILABLE` | 503 | Database not configured or unreachable |
+| `MCP_PLAN_REQUIRED` | 403 | API and MCP access needs the MCP plan |
+| `API_KEY_LIMIT` | 409 | Too many active API keys |
+| `API_KEY_NOT_FOUND` | 404 | The key doesn't exist (or belongs to someone else) |
+| `API_KEYS_UNAVAILABLE` | 503 | `API_KEY_PEPPER` isn't configured |
+| `API_KEY_INVALID` | 401 | Public API / MCP: the presented key is unknown, revoked or expired (phases M3–M4) |
+| `MCP_QUOTA_EXCEEDED` | 429 | Daily or monthly MCP units used up (phases M3–M4) |
+| `MCP_CONCURRENCY_LIMIT` | 429 | Too many API investigations running at once (phases M3–M4) |
 
 ## 5. Planned endpoints
 

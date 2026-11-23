@@ -74,6 +74,10 @@ _JSONB_OBJECT = text("'{}'::jsonb")
 _JSONB_ARRAY = text("'[]'::jsonb")
 
 
+INVESTIGATION_SOURCES = ("extension", "api")
+ANALYSIS_MODES = ("full", "evidence")
+
+
 def _investigation_fk() -> Mapped[uuid.UUID]:
     return mapped_column(
         UUID(as_uuid=True), ForeignKey("investigations.id", ondelete="CASCADE"), nullable=False
@@ -132,6 +136,9 @@ class InvestigationOrm(IdMixin, TimestampMixin, Base):
         Index("ix_investigations_user_id_created_at", "user_id", "created_at"),
         Index("ix_investigations_job_id", "job_id"),
         Index("ix_investigations_status", "status"),
+        CheckConstraint(check_in("source", INVESTIGATION_SOURCES), name="source"),
+        CheckConstraint(check_in("analysis_mode", ANALYSIS_MODES), name="analysis_mode"),
+        Index("ix_investigations_user_id_source_created_at", "user_id", "source", "created_at"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -141,6 +148,13 @@ class InvestigationOrm(IdMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="RESTRICT"), nullable=False
     )
     status: Mapped[str] = mapped_column(String(30), nullable=False, server_default="queued")
+    # Where the investigation came from (extension, or the public API / MCP) and how it runs:
+    # "full" (LLM engines) or "evidence" (no WorthJob LLM calls, ADR-0019)
+    source: Mapped[str] = mapped_column(String(12), nullable=False, server_default="extension")
+    api_key_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("api_keys.id", ondelete="SET NULL")
+    )
+    analysis_mode: Mapped[str] = mapped_column(String(12), nullable=False, server_default="full")
     stage: Mapped[Optional[str]] = mapped_column(String(30))
     progress_pct: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default=text("0")

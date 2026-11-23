@@ -77,10 +77,21 @@ class InvestigationRepository(UserScopedRepository[InvestigationOrm]):
     def _scoped(self):
         return super()._scoped().where(InvestigationOrm.deleted_at.is_(None))
 
-    async def count_created_since(self, since: datetime) -> int:
-        """Number of investigations the user started since ``since`` (daily quota)."""
+    async def count_created_since(self, since: datetime, source: str = "extension") -> int:
+        """Investigations the user started since ``since`` from ``source`` (per-source quotas)."""
         statement = select(func.count()).where(
-            InvestigationOrm.user_id == self.user_id, InvestigationOrm.created_at >= since
+            InvestigationOrm.user_id == self.user_id,
+            InvestigationOrm.created_at >= since,
+            InvestigationOrm.source == source,
+        )
+        return int((await self.session.execute(statement)).scalar_one())
+
+    async def count_running(self, source: str) -> int:
+        """Investigations from ``source`` that haven't reached a terminal status (concurrency)."""
+        statement = select(func.count()).where(
+            InvestigationOrm.user_id == self.user_id,
+            InvestigationOrm.source == source,
+            InvestigationOrm.status.not_in(TERMINAL_STATUSES),
         )
         return int((await self.session.execute(statement)).scalar_one())
 

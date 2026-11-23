@@ -6,6 +6,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M1** ([MCP_IMPLEMENTATION_PLAN.md](documentation/MCP_IMPLEMENTATION_PLAN.md)):
+  - **MCP plan:** everything in Pro plus MCP access, €14.99/month, the highest tier. `config_file.json → plans.mcp` holds its separate quota (100 units a day, 2,000 a month, 3 at once and 5 keys; placeholders). Pro now upgrades to MCP, and admins get MCP as the highest tier.
+  - **API keys:** `POST/GET /api-keys`, `DELETE /api-keys/{key_id}`. Keys are HMAC-hashed with `API_KEY_PEPPER`, shown once, scoped and revocable.
+  - **Usage:** `GET /api-keys/usage`, plus `plan.mcp_access` and `plan.mcp_limits` on `/users/me`.
+  - **Migration 0011:** `users.plan` accepts `mcp`; new `api_keys` table; `investigations.source`, `api_key_id` and `analysis_mode`. Extension analyses now count only `source = 'extension'`.
+  - **Extension Settings:** an "API & MCP access" card (usage, create, copy once, revoke, MCP client snippet) and an MCP plan card.
 - **MCP layer, phase M0** ([MCP_IMPLEMENTATION_PLAN.md](documentation/MCP_IMPLEMENTATION_PLAN.md)):
   - **Server:** the official MCP Python SDK v2 (`mcp==2.3.0`), with pinned transitive packages that are each at least 7 days old, is mounted in the API at `/mcp`. It uses Streamable HTTP and protocol 2026-07-28, and is off unless `MCP_ENABLED=true`.
   - **Preview tool:** `worthjob_status`.
