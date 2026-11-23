@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { detectBrowser, installAction } from '../lib/install';
+import { wakeBackend } from '../lib/wake';
 
 const LABELS = {
   store: 'Add to Chrome — it’s free',
@@ -16,6 +17,8 @@ export default function InstallButton({ size = 'lg' }: { size?: 'lg' | 'md' }) {
   const [showSteps, setShowSteps] = useState(false);
 
   const onClick = () => {
+    // Installing leads to sign-up: start waking the sleeping API now (silent, no UI)
+    if (action.kind === 'store' || action.kind === 'download') wakeBackend();
     if (action.kind === 'store' || action.kind === 'get-chrome') {
       if (action.kind === 'get-chrome') setMessage('WorthJob is a Chrome extension. Opening the Chrome download page…');
       window.setTimeout(() => window.location.assign(action.url), action.kind === 'get-chrome' ? 1200 : 0);

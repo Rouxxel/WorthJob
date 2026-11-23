@@ -19,6 +19,7 @@ All are optional and public by design: they're compiled into the page. The full 
 |---|---|
 | `VITE_CHROME_WEB_STORE_URL` | "Add to Chrome" opens the Chrome Web Store listing |
 | `VITE_DONATION_URL` | The Donate button appears |
+| `VITE_API_BASE_URL` | Address of the API that "Add to Chrome" pings to wake it (default `https://worthjob.onrender.com`; empty turns it off) |
 | `VITE_EARLY_ACCESS_URL` | The "Request early access" button appears in the developers section |
 
 - **Locally:** copy `.env.example` to `.env.local`.
