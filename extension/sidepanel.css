@@ -568,3 +568,50 @@ h1, h2, h3, .card-title, summary.card-title, .score-title, .recommendation .labe
   -webkit-user-drag: none;
   cursor: default;
 }
+
+/* ---- Side-panel result: Trust / Candidate Fit / Personal Alignment ---- */
+.mini-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+.mini-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-soft);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.mini-result.warning {
+  border-color: var(--error);
+}
+.mini-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mini-title {
+  font-weight: 600;
+  color: var(--accent);
+}
+.mini-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.mini-result.warning .mini-note {
+  color: var(--error);
+}
+.mini-score {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--accent-strong);
+  flex-shrink: 0;
+}
+#resultHint {
+  margin: 0 0 10px;
+}

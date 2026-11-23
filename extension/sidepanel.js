@@ -15,7 +15,7 @@ import { createPoller } from './lib/poller.js';
 import { captureActiveTab } from './lib/page_capture.js';
 import { planSummary } from './lib/plan.js';
 import { completenessHint } from './lib/profile.js';
-import { el, labelText, reportSummary } from './lib/render.js';
+import { el, labelText, renderSidePanelResults, reportSummary, sidePanelResults } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
 import { friendlyMessage, friendlyStatusMessage, setAdminMode } from './lib/errors.js';
 import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
@@ -84,6 +84,8 @@ const els = {
   recentCard: $('recentCard'),
   recentList: $('recentList'),
   backendUrl: $('backendUrl'),
+  resultScores: $('resultScores'),
+  resultHint: $('resultHint'),
   diagnostics: $('diagnostics'),
   checkBtn: $('checkBtn'),
   checkStatus: $('checkStatus'),
@@ -222,10 +224,17 @@ async function finish(status) {
     reportId = status.report_id;
     els.resultTitle.textContent = 'Report ready';
     els.resultText.textContent = 'Open the report to see what WorthJob found.';
+    els.resultText.hidden = false;
+    els.resultScores.replaceChildren();
+    els.resultHint.hidden = true;
     try {
-      const summary = reportSummary(await api.get(`/reports/${reportId}`));
+      const report = await api.get(`/reports/${reportId}`);
+      const summary = reportSummary(report);
       els.resultTitle.textContent = summary.confidence ? `${summary.label} (confidence: ${summary.confidence})` : summary.label;
-      els.resultText.textContent = summary.topConcern ? `${summary.scores}. Top concern: ${summary.topConcern}` : summary.scores;
+      els.resultScores.replaceChildren(renderSidePanelResults(document, sidePanelResults(report)));
+      els.resultText.textContent = summary.topConcern ? `Top concern: ${summary.topConcern}` : '';
+      els.resultText.hidden = !summary.topConcern;
+      els.resultHint.hidden = false;
     } catch {
       // The full report is still one click away
     }
@@ -235,6 +244,9 @@ async function finish(status) {
     reportId = null;
     els.resultTitle.textContent = status.status === 'failed' ? 'Analysis failed' : 'More information needed';
     els.resultText.textContent = friendlyStatusMessage(status, status.stage_label || '');
+    els.resultText.hidden = false;
+    els.resultScores.replaceChildren();
+    els.resultHint.hidden = true;
     els.openReportBtn.hidden = true;
     els.resultCard.hidden = false;
   }

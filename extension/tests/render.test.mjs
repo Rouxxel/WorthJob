@@ -253,3 +253,36 @@ test('source labels are readable for non-technical users', async () => {
   assert.equal(reliabilityText('official'), 'official company source');
   assert.equal(reliabilityText('???'), 'source');
 });
+
+test('side-panel results: Trust, Candidate Fit and Personal Alignment with one-line notes', async () => {
+  const { sidePanelResults } = await import('../lib/render.js');
+  const rows = sidePanelResults({
+    trust: { availability: 'available', trust_score: 82, scam_risk: 10, ghost_job_risk: 50, critical_flags: [] },
+    fit: { availability: 'available', fit_score: 71, matching_skills: ['Python', 'SQL'], missing_or_unverified: ['Kafka'] },
+    alignment: { availability: 'available', alignment_score: 64, matches: ['Remote'], conflicts: ['Salary', 'Hours'], dealbreakers: [] },
+  });
+  assert.deepEqual(rows.map((r) => [r.title, r.value, r.note, r.warning]), [
+    ['Trust', '82', 'Scam: low risk · Ghost job: moderate risk', false],
+    ['Candidate Fit', '71', '2 matching skills · 1 unverified', false],
+    ['Personal Alignment', '64', '1 match · 2 conflicts', false],
+  ]);
+});
+
+test('side-panel results: warnings, locked and unavailable engines', async () => {
+  const { sidePanelResults, renderSidePanelResults } = await import('../lib/render.js');
+  const rows = sidePanelResults({
+    trust: { availability: 'available', trust_score: 12, scam_risk: 95, ghost_job_risk: 20, critical_flags: ['Fee request'] },
+    fit: { availability: 'locked' },
+    alignment: { availability: 'unavailable' },
+  });
+  assert.deepEqual(rows.map((r) => [r.value, r.note, r.warning]), [
+    ['12', '1 critical warning — see the full report', true],
+    ['—', 'Included in Plus and Pro', false],
+    ['—', 'Answer the preferences questionnaire to see this', false],
+  ]);
+  const dealbreaker = sidePanelResults({ alignment: { availability: 'available', alignment_score: 20, dealbreakers: [{}, {}] } })[2];
+  assert.equal(dealbreaker.note, '2 dealbreakers triggered');
+  assert.equal(dealbreaker.warning, true);
+  assert.equal(sidePanelResults({ fit: { availability: 'unavailable' } })[1].note, 'Upload your CV to see this');
+  assert.equal(typeof renderSidePanelResults, 'function');
+});

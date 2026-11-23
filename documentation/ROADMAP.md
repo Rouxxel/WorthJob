@@ -12,7 +12,7 @@
 
 Accounts in `ADMIN_EMAILS` always get the highest tier (Pro), computed at request time.
 
-## 2. MCP tier (planned): €9.99/month
+## 2. MCP tier (planned): €11.99/month
 
 The detailed, phase-by-phase plan is in [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md) (phases M0–M8). It notes that MCP **sampling is deprecated** in protocol revision 2026-07-28, so "caller brings the LLM" is delivered as evidence mode and, later, bring your own key.
 
@@ -23,7 +23,7 @@ The detailed, phase-by-phase plan is in [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEME
 - **For employers:** they don't receive applications for unsuitable or fake listings.
 
 **What the plan includes:**
-- **Everything in Free:** 5 extension analyses per day and the Trust score.
+- **Everything in Pro:** unlimited extension analyses and all three scores (Trust, Candidate Fit, Personal Alignment). MCP is the **highest tier**; Pro itself doesn't include MCP access.
 - **MCP / API access** with its **own quota**, counted separately from extension analyses. These flows are expected to be intensive (many jobs per run), so they're metered independently.
 
 **Planned design:**
@@ -31,10 +31,10 @@ The detailed, phase-by-phase plan is in [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEME
 | Topic | Plan |
 |---|---|
 | Plan id | `mcp`, a new value for `users.plan`. The migration extends `ck_users_plan`. |
-| Configuration | `config_file.json` → `plans.mcp`: `{label: "MCP", price_eur_month: 9.99, daily_analyses: 5, features: ["trust"], mcp: {daily_calls: <tbd>, monthly_calls: <tbd>}}` |
+| Configuration | `config_file.json` → `plans.mcp`: `{label: "MCP", price_eur_month: 11.99, daily_analyses: null, features: ["trust", "fit", "alignment"], mcp: {daily_units: <tbd>, monthly_units: <tbd>}}`; Pro gets `upgrade_to: "mcp"` |
 | Authentication | Per-user **API keys** (hashed at rest, shown once, revocable), separate from the extension's sign-in tokens |
 | MCP tools | `investigate_job(url \| text)` starts an investigation and returns an id. `get_investigation(id)` returns status and results. `get_evidence(id)` returns sources with summaries. Optional: `check_url(url)` for a fast safety check |
-| LLM usage | **Evidence mode by default:** retrieval, research, deterministic warning signs and a partial Trust score, with **no WorthJob LLM calls**; the caller's own LLM does the reasoning. Later options: the caller supplies their own LLM key per request, or MCP *sampling*, where the agent's LLM performs the AI steps |
+| LLM usage | **Evidence mode by default:** retrieval, research, deterministic warning signs, and the Trust score with its risk bands (scam, ghost job, transparency), with **no WorthJob LLM calls**; the caller's own LLM does the reasoning. Later options: the caller supplies their own LLM key per request, or MCP *sampling*, where the agent's LLM performs the AI steps |
 | Personal data | Stateless: no CV or account data is stored for API calls. A candidate profile, if sent, is used only for that request and discarded |
 | Long-running work | Investigations take 30–60 s: start-and-poll, optional webhooks, and MCP tools that wait with a timeout |
 | Quota and metering | MCP calls counted in their own table (calls per day and month, per API key), `429 MCP_QUOTA_EXCEEDED` when exhausted, usage shown in Settings |

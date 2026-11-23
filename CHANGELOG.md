@@ -6,6 +6,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Side-panel results:** after an analysis, the side panel shows the recommendation plus **Trust, Candidate Fit and Personal Alignment**, each with its score and a one-line takeaway.
+  - Trust shows scam and ghost-job risk, or the number of critical warnings.
+  - Candidate Fit shows matching and unverified skills; Personal Alignment shows matches and conflicts, or triggered dealbreakers.
+  - Locked or unavailable engines say why.
+  - A short note invites the user to open the full report for the evidence and next steps.
+- **MCP plan redefined (planned):** everything in **Pro** plus MCP access, **€11.99/month**, the highest tier; Pro doesn't include MCP. Evidence-mode results return the Trust score **and** risk bands. Updated in ROADMAP, the MCP implementation plan and the landing page.
 - `documentation/MCP_IMPLEMENTATION_PLAN.md`: a phase-by-phase plan (M0–M8) for the MCP plan and public API.
   - **Design:** API keys and a separate quota; an LLM-free evidence mode with the stable `EvidenceReportV1` contract; REST v1; an MCP server (Streamable HTTP, SDK v2); a durable job queue; then OAuth 2.1 and bring your own LLM key.
   - **Protocol basis:** MCP revision 2026-07-28, where sampling is deprecated, so the plan doesn't rely on it.

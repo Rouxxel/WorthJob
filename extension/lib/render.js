@@ -448,6 +448,77 @@ export function reportSummary(report) {
   };
 }
 
+const NOT_SHOWN = {
+  fit: { unavailable: 'Upload your CV to see this', locked: 'Included in Plus and Pro' },
+  alignment: { unavailable: 'Answer the preferences questionnaire to see this', locked: 'Included in Plus and Pro' },
+};
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+
+/**
+ * Side-panel results: Trust, Candidate Fit and Personal Alignment, each with a one-line takeaway.
+ * @returns {{ key: string, title: string, value: string, note: string, warning: boolean }[]}
+ */
+export function sidePanelResults(report) {
+  const trust = report.trust || {};
+  const fit = report.fit || {};
+  const alignment = report.alignment || {};
+  const has = (v) => v !== null && v !== undefined;
+  const missing = (key, section) => NOT_SHOWN[key]?.[section.availability] || AVAILABILITY_SHORT[section.availability] || 'Not available';
+  const flags = (trust.critical_flags || []).length;
+  const dealbreakers = (alignment.dealbreakers || []).length;
+  return [
+    {
+      key: 'trust',
+      title: 'Trust',
+      value: has(trust.trust_score) ? String(trust.trust_score) : '—',
+      note: !has(trust.trust_score)
+        ? missing('trust', trust)
+        : flags
+          ? `${plural(flags, 'critical warning')} — see the full report`
+          : `Scam: ${bandText(trust.scam_risk).toLowerCase()} · Ghost job: ${bandText(trust.ghost_job_risk).toLowerCase()}`,
+      warning: flags > 0,
+    },
+    {
+      key: 'fit',
+      title: 'Candidate Fit',
+      value: has(fit.fit_score) ? String(fit.fit_score) : '—',
+      note: has(fit.fit_score)
+        ? `${plural((fit.matching_skills || []).length, 'matching skill')} · ${(fit.missing_or_unverified || []).length} unverified`
+        : missing('fit', fit),
+      warning: false,
+    },
+    {
+      key: 'alignment',
+      title: 'Personal Alignment',
+      value: has(alignment.alignment_score) ? String(alignment.alignment_score) : '—',
+      note: !has(alignment.alignment_score)
+        ? missing('alignment', alignment)
+        : dealbreakers
+          ? `${plural(dealbreakers, 'dealbreaker')} triggered`
+          : `${plural((alignment.matches || []).length, 'match', 'matches')} · ${plural((alignment.conflicts || []).length, 'conflict')}`,
+      warning: dealbreakers > 0,
+    },
+  ];
+}
+
+/** DOM for sidePanelResults(): one row per engine (score on the right). */
+export function renderSidePanelResults(doc, rows) {
+  return el(
+    doc,
+    'div',
+    { className: 'mini-results' },
+    rows.map((row) =>
+      el(doc, 'div', { className: `mini-result${row.warning ? ' warning' : ''}`, attrs: { 'data-engine': row.key } }, [
+        el(doc, 'div', { className: 'mini-text' }, [
+          el(doc, 'span', { className: 'mini-title', text: row.title }),
+          el(doc, 'span', { className: 'mini-note', text: row.note }),
+        ]),
+        el(doc, 'span', { className: 'score-value mini-score', text: row.value }),
+      ]),
+    ),
+  );
+}
+
 const EXPLAIN_GROUPS = [
   ['attractive', 'What looks good'],
   ['unsuitable', 'What may not suit you'],

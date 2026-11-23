@@ -97,6 +97,17 @@ npm run package    # dist/worthjob-extension-<version>.zip
 
 Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.
 
+## Side-panel results
+
+When an analysis completes, the side panel's result card shows:
+- the recommendation label and confidence;
+- **Trust, Candidate Fit and Personal Alignment** (`lib/render.js → sidePanelResults` / `renderSidePanelResults`), each with its score and a one-line note:
+  - **Trust:** scam and ghost-job risk bands, or the number of critical warnings (red outline).
+  - **Candidate Fit:** matching skills and unverified requirements, or why it isn't shown ("Upload your CV…", "Included in Plus and Pro").
+  - **Personal Alignment:** matches and conflicts, or triggered dealbreakers (red outline), or why it isn't shown.
+- the top concern, if any;
+- a short note and the **Open full report** button. The full report keeps the evidence, every finding and next steps.
+
 ## Error messages
 
 `lib/errors.js` decides what users see when something fails.

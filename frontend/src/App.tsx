@@ -151,10 +151,10 @@ export default function App() {
               <article className="rounded-2xl border border-ivory/40 bg-ivory/[0.06] p-6">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-ivory">MCP plan</h3>
-                  <span className="font-display text-2xl text-ivory-strong">€9.99<span className="font-sans text-sm text-muted">/month</span></span>
+                  <span className="font-display text-2xl text-ivory-strong">€11.99<span className="font-sans text-sm text-muted">/month</span></span>
                 </div>
                 <p className="mt-3 leading-relaxed text-text/85">
-                  Plug WorthJob's job investigation into your own AI agents and automated job-search flows through MCP. Everything in Free, plus API access with its own quota. Your agents skip the jobs that aren't worth applying to.
+                  Our highest plan: everything in Pro, plus WorthJob's job investigation inside your own AI agents and automated job-search flows through MCP, with its own quota. Your agents skip the jobs that aren't worth applying to.
                 </p>
               </article>
               <article className="rounded-2xl border border-line bg-surface p-6">
