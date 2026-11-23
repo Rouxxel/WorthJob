@@ -68,7 +68,7 @@ Run every CI check locally: `scripts/ci_local.ps1` (Windows) or `scripts/ci_loca
 | [Privacy notice (draft)](documentation/user/PRIVACY_NOTICE.md) | User-facing data processing notice, pending legal review |
 | [User guide](documentation/user/USER_GUIDE.md) | How to read a report |
 | [Analytics](documentation/ANALYTICS.md) | Event dictionary, metrics, privacy guarantees |
-| [Roadmap](documentation/ROADMAP.md) | Planned: MCP tier (Pro + MCP, €11.99), Stripe payments, donations |
+| [Roadmap](documentation/ROADMAP.md) | Planned: MCP tier (Pro + MCP, €14.99), Stripe payments, donations |
 | [MCP implementation plan](documentation/MCP_IMPLEMENTATION_PLAN.md) | Phases M0–M8 for the MCP layer and public API |
 | [Data model](documentation/DATA_MODEL.md) | Tables, constraints, migration history |
 | [Security & privacy](documentation/SECURITY_PRIVACY.md) | Auth design, Supabase posture, logging and secrets rules |

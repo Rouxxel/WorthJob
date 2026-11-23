@@ -1,6 +1,6 @@
 # WorthJob — MCP Layer Implementation Plan
 
-**Version:** 1.1 (2026-11-22: MCP plan = Pro + MCP at €11.99, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
+**Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
 **Status:** Not started. Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
@@ -57,7 +57,7 @@
 
 | Requirement | Source |
 |---|---|
-| A dedicated **MCP plan at €11.99/month**, the **highest tier** | Owner decision, ROADMAP §2 |
+| A dedicated **MCP plan at €14.99/month**, the **highest tier** | Owner decision, ROADMAP §2 |
 | The MCP plan includes **everything in Pro** (unlimited extension analyses, Trust, Candidate Fit and Personal Alignment) **plus MCP access**. **Pro doesn't include MCP** | Owner decision |
 | Results show the **Trust score and the risk bands** (scam, ghost job, transparency) | Owner decision |
 | MCP usage has its **own quota, separate** from extension analyses, because agent flows are expected to be intensive | Owner decision |
@@ -117,7 +117,7 @@ These continue the main plan's ADR series (ADR-001 to ADR-016). Each becomes a f
 |---|---|---|---|
 | ADR-017 | **The MCP server is a thin adapter over a public REST API v1**, both served by the existing FastAPI app. MCP tools call the same service functions as `/v1/*`, not HTTP. | One implementation of business rules, quota and auth. REST serves non-MCP automation (n8n, Zapier, scripts); MCP serves agents. | MCP only (locks out plain HTTP workflows); a separate MCP microservice (more to host and secure). |
 | ADR-018 | **Mount the MCP server inside the FastAPI app** at `/mcp` (Streamable HTTP, official SDK v2 `MCPServer`), behind the same CORS, logging and error handling. | Single deployable on Render; reuses DB sessions and settings. The 2026-07-28 protocol is stateless, so it scales with the API (M5). | A separate process or port; stdio-only (not usable remotely). |
-| ADR-019 | **"Caller brings the LLM" = evidence mode** (`analysis_mode = "evidence"`): retrieval, research, deterministic extraction and normalisation, deterministic Trust signals and evidence. **No WorthJob LLM calls.** Full LLM analysis for API callers only via **bring your own key** (M8). **MCP sampling isn't used** (deprecated in 2026-07-28). | Zero Gemini cost per API call, deterministic and auditable output, and the caller's LLM reasons over clean evidence. Avoids building on a deprecated feature. | Sampling (deprecated); WorthJob paying Gemini for API traffic (unbounded cost at €11.99). |
+| ADR-019 | **"Caller brings the LLM" = evidence mode** (`analysis_mode = "evidence"`): retrieval, research, deterministic extraction and normalisation, deterministic Trust signals and evidence. **No WorthJob LLM calls.** Full LLM analysis for API callers only via **bring your own key** (M8). **MCP sampling isn't used** (deprecated in 2026-07-28). | Zero Gemini cost per API call, deterministic and auditable output, and the caller's LLM reasons over clean evidence. Avoids building on a deprecated feature. | Sampling (deprecated); WorthJob paying Gemini for API traffic (unbounded cost at €14.99). |
 | ADR-020 | **API keys** for M1–M6: random 32-byte secrets with prefix `wj_live_`, shown once, stored as **HMAC-SHA256 with a server-side pepper** (`API_KEY_PEPPER`), sent as `Authorization: Bearer`. Scoped (`investigations:write`, `investigations:read`), revocable, last-used tracking. | Simplest auth that every MCP client and HTTP tool supports. Hashing means a database leak doesn't expose usable keys. | OAuth 2.1 from day one (much larger scope, M7); JWT-signed keys (can't revoke without a denylist). |
 | ADR-021 | **A separate MCP quota**, metered by **investigation units** per API key owner: per-day and per-month limits plus a concurrency cap, configured in `config_file.json → plans.mcp.mcp`. Extension analyses follow the plan as before; the MCP plan has Pro's unlimited extension analyses, and MCP units never count against them. Lightweight calls (`check_job_url`, reads) are rate-limited but not metered. | Matches the owner's "separate quota". Units map to cost (Tavily plus compute). | One shared quota (rejected by the owner); per-request billing (needs Stripe metering). |
 | ADR-022 | **A versioned output contract** (`schema_version: "1"`): a JSON Schema published at `/v1/schema/investigation.json` and as the MCP tool output schema. Additive changes only within v1; breaking changes mean `v2` and a deprecation window. | Agents and workflows parse the output; stability is the product. | An unversioned report dump (breaks callers on every engine change). |
@@ -263,7 +263,7 @@ Rules:
 
 ```jsonc
 "mcp": {
-  "label": "MCP", "price_eur_month": 11.99,
+  "label": "MCP", "price_eur_month": 14.99,
   "daily_analyses": null, "features": ["trust", "fit", "alignment", "mcp"], "upgrade_to": null,
   "mcp": { "enabled": true, "daily_units": 100, "monthly_units": 2000, "max_concurrent": 3,
            "unit_costs": { "investigate_job": 1, "investigate_job_cached": 0, "check_job_url": 0 } }
@@ -480,7 +480,7 @@ graph LR
   - List keys (name, prefix, created, last used) with Revoke.
   - Show today's and this month's usage against the limits.
   - Offer a copyable MCP client configuration snippet using `PUBLIC_BASE_URL`.
-- **Plan card:** add the **MCP** plan (€11.99/month: "Everything in Pro + MCP access", the highest tier) with a "coming soon" upgrade, as with Plus and Pro. Pro users see "Upgrade to MCP".
+- **Plan card:** add the **MCP** plan (€14.99/month: "Everything in Pro + MCP access", the highest tier) with a "coming soon" upgrade, as with Plus and Pro. Pro users see "Upgrade to MCP".
 
 ### Frontend tasks
 
@@ -771,7 +771,7 @@ graph LR
 
 | Requirement (§1.1) | Phases | Verified by |
 |---|---|---|
-| MCP plan €11.99/month, highest tier | M1 (plan), M6 (sales readiness), Stripe (ROADMAP §3) | Plan config tests (highest tier, Pro → MCP upgrade); Settings card |
+| MCP plan €14.99/month, highest tier | M1 (plan), M6 (sales readiness), Stripe (ROADMAP §3) | Plan config tests (highest tier, Pro → MCP upgrade); Settings card |
 | Includes everything in Pro; Pro has no MCP | M1 | `plan_service` tests: MCP plan is unlimited with all three engines; `mcp_access` is false for Pro |
 | Trust score and risk bands in results | M2 | Contract tests: every score has a number and a band |
 | MCP access | M3, M4 | Public v1 and MCP integration tests |
@@ -788,7 +788,7 @@ graph LR
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Tavily cost per unit exceeds €11.99 ÷ monthly units at the chosen quota (plus the Gemini cost of the included unlimited Pro usage) | Medium | High | Measure in M0; research cache by domain (M6); per-investigation query budget; set quota from data |
+| Tavily cost per unit exceeds €14.99 ÷ monthly units at the chosen quota (plus the Gemini cost of the included unlimited Pro usage) | Medium | High | Measure in M0; research cache by domain (M6); per-investigation query budget; set quota from data |
 | MCP spec or SDK changes (2026-07-28 is recent; v2 is a major release) | Medium | Medium | Pin `mcp`; contract tests; follow the deprecation registry; keep REST v1 as a stable fallback |
 | Hosts don't support Tasks or static bearer keys | Medium | Medium | Start-and-poll baseline; config snippets verified per host in M0/M6; OAuth in M7 |
 | Agents used for mass auto-apply | Medium | Medium (reputation) | Terms (filter, not mass-apply); per-key rate limits and anomaly alerts; suspension tool |
@@ -802,11 +802,11 @@ graph LR
 
 ## 18. Open Questions
 
-1. **Quota numbers:** daily and monthly units and concurrency for €11.99 (placeholders: 100/day, 2,000/month, 3 concurrent). Decide after M0's cost measurement; remember the plan also includes Pro's unlimited extension analyses, which use WorthJob's Gemini.
+1. **Quota numbers:** daily and monthly units and concurrency for €14.99 (placeholders: 100/day, 2,000/month, 3 concurrent). Decide after M0's cost measurement; remember the plan also includes Pro's unlimited extension analyses, which use WorthJob's Gemini.
 2. **Cached results:** do they cost 0 units (proposed), or a fraction?
 3. **Batches:** should `investigate_jobs` (up to N URLs in one call) be offered at launch, or later?
 4. ~~**Evidence-mode Trust score:** numeric score or only bands?~~ **Decided:** both, the Trust score and the risk bands (§4.3).
-5. ~~**Plan combinations:** MCP as an add-on, or a separate plan?~~ **Decided:** the MCP plan is the highest tier (Pro + MCP, €11.99/month); Pro doesn't include MCP.
+5. ~~**Plan combinations:** MCP as an add-on, or a separate plan?~~ **Decided:** the MCP plan is the highest tier (Pro + MCP, €14.99/month); Pro doesn't include MCP.
 6. **Key notifications:** email on key creation? There's no email service yet.
 7. **OAuth server choice for M7:** built in, or an external identity provider (affects ADR-015)?
 8. **Region and data residency:** API results live in Supabase EU (eu-west-1). Is that acceptable for non-EU customers?

@@ -12,7 +12,7 @@
 
 Accounts in `ADMIN_EMAILS` always get the highest tier (Pro), computed at request time.
 
-## 2. MCP tier (planned): €11.99/month
+## 2. MCP tier (planned): €14.99/month
 
 The detailed, phase-by-phase plan is in [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md) (phases M0–M8). It notes that MCP **sampling is deprecated** in protocol revision 2026-07-28, so "caller brings the LLM" is delivered as evidence mode and, later, bring your own key.
 
@@ -31,7 +31,7 @@ The detailed, phase-by-phase plan is in [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEME
 | Topic | Plan |
 |---|---|
 | Plan id | `mcp`, a new value for `users.plan`. The migration extends `ck_users_plan`. |
-| Configuration | `config_file.json` → `plans.mcp`: `{label: "MCP", price_eur_month: 11.99, daily_analyses: null, features: ["trust", "fit", "alignment"], mcp: {daily_units: <tbd>, monthly_units: <tbd>}}`; Pro gets `upgrade_to: "mcp"` |
+| Configuration | `config_file.json` → `plans.mcp`: `{label: "MCP", price_eur_month: 14.99, daily_analyses: null, features: ["trust", "fit", "alignment"], mcp: {daily_units: <tbd>, monthly_units: <tbd>}}`; Pro gets `upgrade_to: "mcp"` |
 | Authentication | Per-user **API keys** (hashed at rest, shown once, revocable), separate from the extension's sign-in tokens |
 | MCP tools | `investigate_job(url \| text)` starts an investigation and returns an id. `get_investigation(id)` returns status and results. `get_evidence(id)` returns sources with summaries. Optional: `check_url(url)` for a fast safety check |
 | LLM usage | **Evidence mode by default:** retrieval, research, deterministic warning signs, and the Trust score with its risk bands (scam, ghost job, transparency), with **no WorthJob LLM calls**; the caller's own LLM does the reasoning. Later options: the caller supplies their own LLM key per request, or MCP *sampling*, where the agent's LLM performs the AI steps |

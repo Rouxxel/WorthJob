@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP plan price:** €14.99/month (was €11.99), still everything in Pro plus MCP access, the highest tier.
 - **Side-panel results:** after an analysis, the side panel shows the recommendation plus **Trust, Candidate Fit and Personal Alignment**, each with its score and a one-line takeaway.
   - Trust shows scam and ghost-job risk, or the number of critical warnings.
   - Candidate Fit shows matching and unverified skills; Personal Alignment shows matches and conflicts, or triggered dealbreakers.
