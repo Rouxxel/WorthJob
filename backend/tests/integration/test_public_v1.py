@@ -236,3 +236,22 @@ async def test_api_keys_never_reach_the_logs(api, clean_db, fake_fetch, caplog):
             headers={"Authorization": "Bearer wj_live_wrong"},
         )
     assert secret not in caplog.text and secret[8:24] not in caplog.text
+
+
+async def test_guessing_keys_is_throttled(api, clean_db):
+    jwt = await account(api, clean_db)
+    key, _ = await api_key(api, jwt)
+    statuses = []
+    for n in range(21):
+        response = await api.post(
+            "/v1/check-url",
+            json={"url": "https://jobs.example.com/x"},
+            headers={"Authorization": f"Bearer wj_live_guess{n:040d}"},
+        )
+        statuses.append(response.json()["error_code"])
+    assert statuses[:20] == ["API_KEY_INVALID"] * 20 and statuses[20] == "API_KEY_ATTEMPTS"
+    # The throttle is per client address: even a valid key from this address waits
+    blocked = await api.post(
+        "/v1/check-url", json={"url": "https://jobs.example.com/x"}, headers=key
+    )
+    assert blocked.status_code == 429

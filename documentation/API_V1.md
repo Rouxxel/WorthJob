@@ -85,6 +85,7 @@ All errors are `{"error_code", "message"}`, with plain-language messages:
 | `MCP_QUOTA_EXCEEDED` | 429 | Daily or monthly units used up |
 | `MCP_CONCURRENCY_LIMIT` | 429 | Too many investigations running at once |
 | `RATE_LIMITED` | 429 | Too many requests per minute |
+| `API_KEY_ATTEMPTS` | 429 | Too many invalid keys from your address; wait a few minutes |
 | `VALIDATION_ERROR` | 422 | Malformed body (unknown fields are rejected) |
 
 ## 7. Policy

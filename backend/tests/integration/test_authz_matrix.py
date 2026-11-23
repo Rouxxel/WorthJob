@@ -21,7 +21,7 @@ PUBLIC = {
     ("POST", "/auth/register"),
     ("POST", "/analytics/events"),
 }
-ADMIN_ONLY = {("GET", "/analytics/admin")}
+ADMIN_ONLY = {("GET", "/analytics/admin"), ("POST", "/analytics/admin/revoke-api-keys")}
 # Routes acting on another user's resource by id: must look exactly like a missing resource (404)
 OWNED = {
     ("GET", "/jobs/{investigation_id}/status"),
@@ -38,6 +38,7 @@ BODIES = {
     ("PUT", "/profile/preferences"): {"work_modes": ["remote"]},
     ("DELETE", "/users/me"): {"confirm": "DELETE"},
     ("POST", "/api-keys"): {"name": "matrix"},
+    ("POST", "/analytics/admin/revoke-api-keys"): {"email": "someone@company.co.uk"},
 }
 
 
@@ -57,7 +58,7 @@ def test_every_route_is_classified(api):
     app = api._transport.app  # pylint: disable=protected-access
     all_routes = set(routes(app))
     assert PUBLIC | ADMIN_ONLY | OWNED <= all_routes
-    assert len(all_routes) == 26, "new endpoint: classify it in this test"
+    assert len(all_routes) == 27, "new endpoint: classify it in this test"
 
 
 async def test_protected_routes_reject_missing_and_invalid_tokens(api):

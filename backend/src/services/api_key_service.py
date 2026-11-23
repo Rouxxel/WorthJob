@@ -15,10 +15,14 @@ API keys for the public API and MCP server (ADR-0020).
 * Only users whose plan includes MCP (or admins) can create keys; anyone can list and revoke
   their own keys, so access can always be withdrawn.
 * Secrets are never logged.
+* Failed authentications are throttled per client address (``api.auth_failures``), so keys
+  can't be guessed; the counter is per process (G-134).
 """
 
 # Native imports
 import hashlib
+import time
+from collections import defaultdict, deque
 import hmac
 import secrets
 import uuid
@@ -30,6 +34,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Other files imports
+from src.core_specs.configuration.config_loader import config_loader
 from src.core_specs.configuration.settings import get_settings
 from src.resources.db.orm import ApiKeyOrm, UserOrm
 from src.services import plan_service
@@ -40,6 +45,7 @@ KEY_PREFIX = "wj_live_"
 PREFIX_LENGTH = 12
 ALL_SCOPES = ("investigations:read", "investigations:write")
 TOUCH_INTERVAL = timedelta(minutes=1)
+_failures: dict[str, deque] = defaultdict(deque)
 
 """METHODS-----------------------------------------------------------"""
 
@@ -150,7 +156,23 @@ async def revoke_key(session: AsyncSession, user: UserOrm, key_id: uuid.UUID) ->
         await session.commit()
 
 
-async def authenticate(session: AsyncSession, secret: str) -> tuple[ApiKeyOrm, UserOrm]:
+def _failure_window(client: str) -> deque:
+    cfg = config_loader["api"]["auth_failures"]
+    window = _failures[client]
+    cutoff = time.monotonic() - float(cfg["window_seconds"])
+    while window and window[0] < cutoff:
+        window.popleft()
+    return window
+
+
+def reset_auth_failures() -> None:
+    """Forget failed-attempt counters (tests)."""
+    _failures.clear()
+
+
+async def authenticate(
+    session: AsyncSession, secret: str, client: Optional[str] = None
+) -> tuple[ApiKeyOrm, UserOrm]:
     """
     Resolve an API key to its key row and owner (used by the public API and MCP, phases M3–M4).
 
@@ -164,7 +186,18 @@ async def authenticate(session: AsyncSession, secret: str) -> tuple[ApiKeyOrm, U
     invalid = AppError(
         401, "API_KEY_INVALID", "This API key isn't valid. Check it or create a new one."
     )
+    window = _failure_window(client) if client else None
+    if window is not None and len(window) >= int(
+        config_loader["api"]["auth_failures"]["max_attempts"]
+    ):
+        raise AppError(
+            429,
+            "API_KEY_ATTEMPTS",
+            "Too many invalid API key attempts. Please wait a few minutes and try again.",
+        )
     if not secret.startswith(KEY_PREFIX) or len(secret) > 100:
+        if window is not None:
+            window.append(time.monotonic())
         raise invalid
     now = datetime.now(UTC)
     row = (
@@ -176,6 +209,8 @@ async def authenticate(session: AsyncSession, secret: str) -> tuple[ApiKeyOrm, U
         )
     ).first()
     if row is None:
+        if window is not None:
+            window.append(time.monotonic())
         raise invalid
     key, user = row
     if not plan_service.mcp_access(user):
@@ -184,3 +219,25 @@ async def authenticate(session: AsyncSession, secret: str) -> tuple[ApiKeyOrm, U
         key.last_used_at = now
         await session.commit()
     return key, user
+
+
+async def revoke_all_for_email(session: AsyncSession, email: str) -> int:
+    """
+    Revoke every active API key of an account (admin abuse control).
+
+    Returns:
+        int: Number of keys revoked (0 for an unknown email).
+    """
+    now = datetime.now(UTC)
+    user = await session.scalar(select(UserOrm).where(UserOrm.email == email.strip().lower()))
+    if user is None:
+        return 0
+    keys = list(
+        await session.scalars(
+            select(ApiKeyOrm).where(ApiKeyOrm.user_id == user.id, _active_clause(now))
+        )
+    )
+    for key in keys:
+        key.revoked_at = now
+    await session.commit()
+    return len(keys)

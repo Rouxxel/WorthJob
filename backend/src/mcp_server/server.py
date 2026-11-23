@@ -93,8 +93,9 @@ class ApiKeyGate:  # pylint: disable=too-few-public-methods
                 error = AppError(503, "DB_UNAVAILABLE", "WorthJob is unavailable. Try again later.")
             else:
                 try:
+                    client = (scope.get("client") or (None,))[0]
                     async with sessionmaker() as session:
-                        await api_key_service.authenticate(session, token.strip())
+                        await api_key_service.authenticate(session, token.strip(), client)
                 except AppError as exc:
                     error = exc
         if error is not None:

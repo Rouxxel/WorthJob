@@ -1,0 +1,11 @@
+# Gitleaks configuration: the default rules plus WorthJob API keys (MCP plan, ADR-0020)
+title = "WorthJob gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "worthjob-api-key"
+description = "WorthJob API key (wj_live_ followed by 43 URL-safe characters)"
+regex = '''wj_live_[A-Za-z0-9_-]{43}'''
+keywords = ["wj_live_"]

@@ -66,7 +66,10 @@ def require_api_key(scope: str):
                 "API_KEY_REQUIRED",
                 "Send your WorthJob API key as 'Authorization: Bearer wj_live_…'.",
             )
-        key, user = await api_key_service.authenticate(session, credentials.credentials.strip())
+        client = request.client.host if request.client else None
+        key, user = await api_key_service.authenticate(
+            session, credentials.credentials.strip(), client
+        )
         if scope not in (key.scopes or []):
             raise AppError(403, "API_KEY_SCOPE", f"This API key doesn't have the '{scope}' scope.")
         request.state.api_key_id = str(key.id)

@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0–M5 done (2026-11-23; M4's real-host check is with the owner, G-133); M6 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0–M6 engineering done (2026-11-23). Launch items in M6 are with the owner (see the M6 launch checklist and G-133); M7 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -394,7 +394,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 | M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | **Done** (2026-11-23) |
 | M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | **Done** (2026-11-23; real-host check pending, G-133) |
 | M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | **Done** (2026-11-23; shared rate limits deferred, G-134) |
-| M6 | Developer experience, hardening, launch | P1 | Docs, landing section, abuse controls, load test, terms, launch checklist | Not started |
+| M6 | Developer experience, hardening, launch | P1 | Docs, landing section, abuse controls, load test, terms, launch checklist | **Engineering done** (2026-11-23); launch checklist with the owner |
 | M7 | OAuth 2.1 authorization | P2 | Spec-compliant auth (Protected Resource Metadata, `WWW-Authenticate`) | Not started |
 | M8 | Bring your own LLM key | P2 | Full Trust (LLM signals) + Fit/Alignment on the caller's key | Not started |
 
@@ -945,6 +945,37 @@ graph LR
 - 50 real URLs run with no unhandled errors.
 - Costs per unit are measured and within budget at the chosen quota.
 - G-132 is closed in GAPS.
+
+
+### Completion notes (Phase M6)
+
+> **Status: Engineering done (2026-11-23).** The launch checklist below needs the owner.
+
+**Delivered:**
+
+- **Security:**
+  - Failed API-key authentications are **throttled per client address**: 20 in 10 minutes, then `429 API_KEY_ATTEMPTS`. This applies on `/v1` and `/mcp`. Previously a key-guessing client got its own rate-limit bucket per guessed key. The counter is per process (G-134).
+  - `.gitleaks.toml` extends the default rules with `worthjob-api-key` (`wj_live_` plus 43 characters). It's checked against a sample repository: real-format keys are flagged, short test placeholders aren't.
+- **Cost control:** research queries are cached in Redis for 48 h (`api.research_cache_hours`), so repeated employers don't spend Tavily credits again. The key is a hash of the query, so neither the key nor the value holds personal data. Without Redis, behaviour is unchanged.
+- **Abuse controls:**
+  - A usage alert in the log when an account starts 50 or more MCP investigations in an hour (`api.alert_units_per_hour`); it logs the account id only.
+  - Admin endpoint `POST /analytics/admin/revoke-api-keys {email}` revokes all of an account's keys.
+  - Admin metrics gain `mcp` (MCP-plan users, active keys, API investigations in the window).
+- **Developer experience:**
+  - Landing page: a "For developers" section with an example tool result and an early-access note.
+  - [API terms](user/API_TERMS.md) (draft: a filter, not a mass-apply tool) and a privacy notice §5b on API and MCP data.
+- **Tests:** key guessing throttled, admin revoke and metrics, research cache. Inventories updated (27 routes). Backend: 597 pass.
+
+**Launch checklist (owner):**
+
+1. **Migrations:** apply 0011 and 0012 to Supabase (`scripts/deploy_local.ps1`), then push M1–M6.
+2. **Hosting:** use always-on Render (paid plan) and set `MCP_ENABLED=true`, `INVESTIGATION_QUEUE=postgres` and `REDIS_ENABLED=true` with a Redis instance for the research cache. `API_KEY_PEPPER` and `PUBLIC_BASE_URL` come from `render.yaml`.
+3. **Real host (G-133):** connect MCP Inspector and at least one real MCP host using a key.
+4. **Real jobs:** run 50 or more real job URLs through MCP across boards and countries, then review results and costs per unit.
+5. **Quota:** set the final numbers (Open Question 1) from the measured cost.
+6. **Legal:** review the API terms and the privacy notice §5b.
+7. **Testers:** have at least 3 external testers complete the quick start in [MCP.md](MCP.md) unaided.
+8. **Selling:** sell the plan once Stripe exists (ROADMAP §3). Until then, assign `plan = 'mcp'` manually.
 
 ---
 

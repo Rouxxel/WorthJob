@@ -72,6 +72,7 @@ def test_openapi_has_no_template_leftovers(client):
         "/api-keys",
         "/api-keys/usage",
         "/api-keys/{key_id}",
+        "/analytics/admin/revoke-api-keys",
     }
 
 

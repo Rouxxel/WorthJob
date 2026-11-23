@@ -6,6 +6,12 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M6 (engineering):**
+  - **Security:** failed API-key attempts are throttled per address (`API_KEY_ATTEMPTS`), and a gitleaks rule catches `wj_live_` keys.
+  - **Cost:** research results are cached in Redis for 48 h.
+  - **Abuse controls:** an MCP usage-burst alert, an admin endpoint to revoke an account's keys, and MCP numbers in admin metrics.
+  - **Developer experience:** a "For developers" section on the landing page, draft API terms, and a privacy notice section on API and MCP data.
+  - **Launch checklist:** recorded for the owner.
 - **MCP layer, phase M5:** a durable Postgres job queue.
   - **Queue:** migration 0012 adds `investigation_jobs`; work is claimed with `FOR UPDATE SKIP LOCKED` and stale jobs are re-queued (after 3 attempts the investigation fails as `INTERRUPTED`).
   - **Modes:** the `INVESTIGATION_QUEUE=postgres` setting, `RUN_MODE=all|api`, and a separate `python worker.py`.

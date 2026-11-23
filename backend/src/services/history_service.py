@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core_specs.configuration.config_loader import config_loader
 from src.resources.db.engine import get_sessionmaker
 from src.resources.db.orm import (
+    ApiKeyOrm,
     AlignmentAssessmentOrm,
     AnalyticsEventOrm,
     CvDocumentOrm,
@@ -332,6 +333,23 @@ async def admin_metrics(
         "extension_installs": await scalar(events("extension_installed")),
         "feedback_count": feedback_total,
         "usefulness_rate": round(feedback_useful / feedback_total, 3) if feedback_total else None,
+        "mcp": {
+            "mcp_plan_users": await scalar(
+                select(func.count()).select_from(UserOrm).where(UserOrm.plan == "mcp")
+            ),
+            "active_api_keys": await scalar(
+                select(func.count()).select_from(ApiKeyOrm).where(ApiKeyOrm.revoked_at.is_(None))
+            ),
+            "api_investigations": await scalar(
+                select(func.count())
+                .select_from(InvestigationOrm)
+                .where(
+                    InvestigationOrm.source == "api",
+                    InvestigationOrm.created_at >= since,
+                    InvestigationOrm.user_id.in_(select(user_ids.c.id)),
+                )
+            ),
+        },
     }
 
 

@@ -81,6 +81,7 @@ from src.api_endpoints.routers.public_v1.create_investigation import (
 from src.api_endpoints.routers.public_v1.get_evidence import router as v1_evidence_router
 from src.api_endpoints.routers.public_v1.get_investigation import router as v1_get_router
 from src.api_endpoints.routers.public_v1.get_schema import router as v1_schema_router
+from src.api_endpoints.routers.analytics.revoke_api_keys import router as admin_revoke_keys_router
 from src.mcp_server.server import ExactPathApp, build_mcp_app, build_mcp_server
 
 # psycopg's async mode cannot run on Windows' default ProactorEventLoop
@@ -186,6 +187,7 @@ def create_app() -> FastAPI:
     application.include_router(api_keys_create_router)
     application.include_router(api_keys_list_router)
     application.include_router(api_keys_revoke_router)
+    application.include_router(admin_revoke_keys_router)
 
     # Public API v1 and MCP server (Streamable HTTP) at /mcp, only when enabled
     # (MCP_IMPLEMENTATION_PLAN.md)

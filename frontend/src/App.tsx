@@ -54,6 +54,7 @@ export default function App() {
           <a href="#why" className="hover:text-ivory">Why WorthJob</a>
           <a href="#pricing" className="hover:text-ivory">Pricing</a>
           <a href="#soon" className="hover:text-ivory">Coming soon</a>
+          <a href="#developers" className="hover:text-ivory">Developers</a>
           <a href="#donate" className="hover:text-ivory">Donate</a>
         </nav>
       </header>
@@ -166,6 +167,35 @@ export default function App() {
                 <p className="mt-3 leading-relaxed text-text/85">WorthJob on the Chrome Web Store, so you can add it straight from your browser.</p>
               </article>
             </div>
+          </div>
+        </section>
+
+        {/* For developers */}
+        <section id="developers" className="border-t border-line/60 py-20">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 md:grid-cols-2">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-success">For developers · MCP plan</p>
+              <h2 className="mt-2 text-3xl font-semibold text-ivory sm:text-4xl">Give your AI agents a job filter</h2>
+              <p className="mt-4 text-lg leading-relaxed text-text/85">
+                Connect WorthJob to your own agents over MCP, or to automations like n8n and Zapier with the REST API. Your agent sends a job link; WorthJob reads the ad, researches the employer and returns trust scores with evidence, so your agent skips scams and ghost jobs before it spends a single token on them.
+              </p>
+              <ul className="mt-6 space-y-2 text-text/90">
+                <li className="flex gap-2"><span className="text-success">✓</span>Tools: check a link, investigate a job, read the evidence</li>
+                <li className="flex gap-2"><span className="text-success">✓</span>Structured results: scores, risk bands, critical flags, next steps</li>
+                <li className="flex gap-2"><span className="text-success">✓</span>Your own LLM decides: WorthJob adds no AI cost of its own</li>
+                <li className="flex gap-2"><span className="text-success">✓</span>A filter, never a mass-apply tool</li>
+              </ul>
+              <p className="mt-6 text-sm text-muted">Early access: included in the MCP plan (€14.99/month, coming soon).</p>
+            </div>
+            <pre aria-label="Example MCP tool call" className="overflow-x-auto rounded-2xl border border-ivory/15 bg-ink p-6 text-sm leading-relaxed text-ivory/90">
+{`investigate_job(url="https://careers.acme.com/jobs/123")
+
+→ trust_score   82  (good)
+  scam_risk     12  (low)
+  ghost_job     41  (moderate)
+  critical_flags  none
+  next: confirm the role on careers.acme.com`}
+            </pre>
           </div>
         </section>
 

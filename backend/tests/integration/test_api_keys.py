@@ -199,3 +199,33 @@ def test_quota_reset_times():
     now = datetime(2026, 12, 31, 15, 0, tzinfo=UTC)
     assert mcp_quota_service._next_month(now) == datetime(2027, 1, 1, tzinfo=UTC)  # pylint: disable=protected-access
     assert mcp_quota_service._month(now) == datetime(2026, 12, 1, tzinfo=UTC)  # pylint: disable=protected-access
+
+
+async def test_admin_can_revoke_an_accounts_keys_and_sees_mcp_metrics(api, clean_db, pepper):
+    owner = await mcp_user(api, clean_db)
+    for n in range(2):
+        await api.post("/api-keys", json={"name": f"k{n}"}, headers=owner)
+    plain = await signed_in(api, "plain.user@company.co.uk")
+    denied = await api.post(
+        "/analytics/admin/revoke-api-keys",
+        json={"email": "agent.owner@company.co.uk"},
+        headers=plain,
+    )
+    assert denied.status_code == 403
+    admin = await signed_in(api, "boss@company.co.uk")
+    metrics = (await api.get("/analytics/admin", headers=admin)).json()["mcp"]
+    assert (metrics["mcp_plan_users"], metrics["active_api_keys"]) == (1, 2)
+    revoked = await api.post(
+        "/analytics/admin/revoke-api-keys",
+        json={"email": "Agent.Owner@company.co.uk"},
+        headers=admin,
+    )
+    assert revoked.json() == {"revoked": 2}
+    assert all(not k["active"] for k in (await api.get("/api-keys", headers=owner)).json())
+    assert (
+        await api.post(
+            "/analytics/admin/revoke-api-keys",
+            json={"email": "nobody@company.co.uk"},
+            headers=admin,
+        )
+    ).json() == {"revoked": 0}

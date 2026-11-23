@@ -23,13 +23,16 @@ Independent research for an investigation (PRD §14 steps 6–7, §13.2).
 
 # Native imports
 import asyncio
+import hashlib
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
 # Other files imports
+from src.core_specs.configuration.config_loader import config_loader
+from src.resources.cache.redis_service import cache_get, cache_set
 from src.core_specs.configuration.settings import get_settings
 from src.models.llm.analysis_schemas import JobNormalization
 from src.resources.db.engine import get_sessionmaker
@@ -109,11 +112,30 @@ def classify(result: SearchResult, official_domain: str, job_domain: str) -> tup
     return "search_result", "independent"
 
 
+def _cache_key(provider: ResearchProvider, query: str, max_results: int) -> str:
+    digest = hashlib.sha256(f"{query}|{max_results}".encode()).hexdigest()[:32]
+    return f"research:v1:{getattr(provider, 'name', 'provider')}:{digest}"
+
+
 async def _safe_search(
     provider: ResearchProvider, query: str, max_results: int
 ) -> Optional[list[SearchResult]]:
+    """
+    One research query. Public web results are cached (Redis, ``api.research_cache_hours``) so
+    repeated employers don't spend research credits again; no personal data is in the key or value.
+    """
+    key = _cache_key(provider, query, max_results)
+    cached = cache_get(key)
+    if isinstance(cached, list):
+        return [SearchResult(**item) for item in cached]
     try:
-        return await provider.search(query, max_results=max_results)
+        results = await provider.search(query, max_results=max_results)
+        cache_set(
+            key,
+            [asdict(item) for item in results],
+            int(config_loader["api"]["research_cache_hours"]) * 3600,
+        )
+        return results
     except ProviderError as exc:
         log_handler.warning("Research query failed (%s %s)", exc.provider, exc.code)
         return None

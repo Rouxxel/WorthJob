@@ -283,6 +283,13 @@
             "endpoint_prefix": "/v1",
             "endpoint_tag": "public-v1",
             "endpoint_route": "/schema/investigation.json"
+        },
+        "analytics_admin_revoke_keys": {
+            "request_limit": 10,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/analytics",
+            "endpoint_tag": "analytics",
+            "endpoint_route": "/admin/revoke-api-keys"
         }
     },
     "retention": {
@@ -360,7 +367,13 @@
     },
     "api": {
         "cache_hours": 24,
-        "retention_days": 30
+        "retention_days": 30,
+        "auth_failures": {
+            "max_attempts": 20,
+            "window_seconds": 600
+        },
+        "alert_units_per_hour": 50,
+        "research_cache_hours": 48
     },
     "queue": {
         "poll_interval_seconds": 2,

@@ -22,11 +22,13 @@ from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Other files imports
+from src.core_specs.configuration.config_loader import config_loader
 from src.models.api_key_models import McpUsageResponse
 from src.resources.db.orm import UserOrm
 from src.resources.db.repositories.investigation_repository import InvestigationRepository
 from src.services import plan_service
 from src.services.api_key_service import mcp_plan_required
+from src.utils.custom_logger import log_handler
 from src.utils.errors import AppError
 
 """VARIABLES-----------------------------------------------------------"""
@@ -79,6 +81,20 @@ async def usage(
     )
 
 
+async def _alert_on_bursts(session: AsyncSession, user: UserOrm, now: datetime) -> None:
+    """Log (no personal data) when an account's MCP usage in the last hour looks abusive."""
+    threshold = int(config_loader["api"]["alert_units_per_hour"])
+    last_hour = await InvestigationRepository(session, user.id).count_created_since(
+        now - timedelta(hours=1), source=API_SOURCE
+    )
+    if last_hour >= threshold:
+        log_handler.warning(
+            "MCP usage alert: account %s started %d investigations in the last hour",
+            user.id,
+            last_hour,
+        )
+
+
 async def check_can_investigate(
     session: AsyncSession, user: UserOrm, now: Optional[datetime] = None
 ) -> McpUsageResponse:
@@ -91,6 +107,7 @@ async def check_can_investigate(
     if not plan_service.mcp_access(user):
         raise mcp_plan_required()
     current = await usage(session, user, now)
+    await _alert_on_bursts(session, user, now or datetime.now(UTC))
     if current.daily_units is not None and current.units_today >= current.daily_units:
         raise AppError(
             429,

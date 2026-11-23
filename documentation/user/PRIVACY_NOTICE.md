@@ -51,6 +51,16 @@ WorthJob helps you decide whether a job advertisement deserves your time. It che
 
 Report and account deletion controls arrive in a later update.
 
+## 5b. API and MCP access (MCP plan)
+
+If you use the public API or the MCP server:
+- **What's stored:** each investigation stores the job URL, the advertisement text, research evidence and the results. It's linked to your account and to the API key that created it.
+- **Not used:** your CV and preferences are **never** used or included.
+- **Deletion:** results are deleted after **30 days**.
+- **API keys:** WorthJob stores only a fingerprint (HMAC) of each key and its first characters, never the key itself.
+- **Logs:** they record which account used the service, never your keys.
+- See the [API and MCP terms](API_TERMS.md).
+
 ## 6. Security
 
 Data is encrypted in transit (HTTPS/TLS). Passwords are hashed with Argon2id. The CV storage bucket is private. Only the WorthJob server can access the database, and logs never contain CV text, passwords or tokens.
