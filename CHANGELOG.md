@@ -6,6 +6,11 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M4:** the MCP server tools at `/mcp` ([MCP.md](documentation/MCP.md)).
+  - **Tools:** `check_job_url`, `investigate_job` (waits for the result), `get_investigation`, `get_evidence`.
+  - **Resources and prompt:** the Trust methodology and the result schema as resources, plus the `screen_jobs` workflow prompt.
+  - **Access:** an API-key gate (`401` with `WWW-Authenticate: Bearer`), scopes, and the same quota and services as REST v1.
+  - **Verified:** with the official SDK client over Streamable HTTP. A check in a real MCP host is pending (G-133).
 - **MCP layer, phase M3:** the public REST API v1 ([API_V1.md](documentation/API_V1.md)), served when `MCP_ENABLED=true`.
   - **Endpoints:** `POST /v1/investigations` (evidence mode; reuse at 0 units), `GET /v1/investigations/{id}` (long-poll), `.../evidence`, `POST /v1/check-url` and the public `GET /v1/schema/investigation.json`.
   - **Access:** scoped API keys, rate limits per key, and the separate MCP quota. Only investigations created through the API are visible.

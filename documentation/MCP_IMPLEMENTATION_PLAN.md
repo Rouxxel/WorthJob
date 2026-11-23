@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0–M3 done (2026-11-23); M4 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0–M4 done (2026-11-23; M4's real-host check is with the owner, G-133); M5 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -392,7 +392,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 | M1 | MCP plan, API keys, separate quota | P1 | `mcp` plan, key create/list/revoke in Settings, quota service | **Done** (2026-11-23) |
 | M2 | Evidence-mode investigations | P1 | `analysis_mode = evidence` with 0 LLM calls, `EvidenceReportV1` contract | **Done** (2026-11-23) |
 | M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | **Done** (2026-11-23) |
-| M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | Not started |
+| M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | **Done** (2026-11-23; real-host check pending, G-133) |
 | M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | Not started |
 | M6 | Developer experience, hardening, launch | P1 | Docs, landing section, abuse controls, load test, terms, launch checklist | Not started |
 | M7 | OAuth 2.1 authorization | P2 | Spec-compliant auth (Protected Resource Metadata, `WWW-Authenticate`) | Not started |
@@ -796,6 +796,36 @@ graph LR
 - From MCP Inspector and at least one real MCP host, using an API key: list the tools, investigate a real job URL (Tavily on), and get a valid report.
 - Quota is decremented by one unit.
 - A second call within the cache window costs 0.
+
+
+### Completion notes (Phase M4)
+
+> **Status: Done (2026-11-23), except the real-host check.**
+> - **Verified:** with `python main.py` and `MCP_ENABLED=true`, the **official SDK client over Streamable HTTP**, using an API key, negotiated protocol 2026-07-28, listed the 5 tools, ran `investigate_job` to completion (1 unit; `trust_score {68, good}`) and fetched the `screen_jobs` prompt. Requests without a key got 401, and no key appeared in the server log.
+> - **Still open:** checking in MCP Inspector and a real MCP host needs the owner (G-133). User guide: [MCP.md](MCP.md).
+
+**Delivered:**
+
+- **API-key gate:** `mcp_server.server.ApiKeyGate`, an ASGI middleware in front of the MCP app. Every request needs a valid key of an account with MCP access.
+  - Missing or invalid keys get `401` with `WWW-Authenticate: Bearer realm="WorthJob"`; lost plan access gets `403`.
+  - The protocol's own checks run after it: host allowlist (`421`), headers and protocol version.
+- **Tools** (`mcp_server/tools.py`):
+  - `check_job_url`, `investigate_job` (waits up to 50 s and includes the report), `get_investigation` (waits up to 50 s), `get_evidence`; plus `worthjob_status`.
+  - Each tool re-authenticates the key from the request headers (`ctx.headers`), checks the scope, and calls the same `public_api_service` functions as REST v1.
+  - WorthJob errors become tool errors (`CODE: message`); unexpected exceptions become `INTERNAL_ERROR`, logged by exception type only.
+  - Typed outputs (`InvestigationAcceptedV1`, `EvidenceReportV1`, `EvidenceListV1`, `CheckUrlResultV1`) and accurate annotations: `investigate_job` is open-world, idempotent and not read-only; the others are read-only.
+- **Resources and prompt** (`mcp_server/resources.py`): `worthjob://methodology/trust`, `worthjob://schema/investigation`, and the `screen_jobs(criteria)` prompt.
+- **Server instructions** describe the flow, the quota, LinkedIn handling, and that job text is untrusted.
+- **Tests:**
+  - `tests/unit/test_mcp_server.py`: surface, annotations, disabled by default, the key gate on `/mcp` and `/mcp/`, the production rule.
+  - `tests/integration/test_mcp_tools.py` (real JSON-RPC over the app): hosts and gate, end to end with reuse, plain tool errors, scopes, resources and prompt, log audit.
+- **Docs:** [MCP.md](MCP.md).
+
+**Findings:**
+
+1. **Extra request headers:** revision 2026-07-28 also requires an `Mcp-Name` header (the tool, prompt or resource name) on `tools/call`, `prompts/get` and `resources/read`, besides `Mcp-Method`. SDK clients send both automatically.
+2. **Session-manager lifetime:** the MCP session manager must be entered and exited in the same task (anyio). The host lifespan does this; the test fixture runs it in a dedicated task.
+3. **Tasks extension:** still not used (no server-side support in SDK 2.3.0). The wait-then-poll baseline covers 30–60 s investigations.
 
 ---
 

@@ -113,16 +113,21 @@ async def create(
 
 
 async def get(
-    session: AsyncSession, caller: ApiCaller, investigation_id: uuid.UUID, wait_seconds: int = 0
+    session: AsyncSession,
+    caller: ApiCaller,
+    investigation_id: uuid.UUID,
+    wait_seconds: int = 0,
+    max_wait: int = MAX_WAIT_SECONDS,
 ) -> EvidenceReportV1:
     """
     The investigation's result; with ``wait_seconds`` > 0, waits (long-poll) until it finishes.
 
     Parameters:
-        wait_seconds (int): 0–25 seconds to wait for a terminal status.
+        wait_seconds (int): Seconds to wait for a terminal status (capped at ``max_wait``).
+        max_wait (int): 25 s for REST, 50 s for MCP tools.
     """
     investigation = await _owned(session, caller, investigation_id)
-    deadline = time.monotonic() + max(0, min(wait_seconds, MAX_WAIT_SECONDS))
+    deadline = time.monotonic() + max(0, min(wait_seconds, max_wait))
     while investigation.status not in TERMINAL_STATUSES and time.monotonic() < deadline:
         await asyncio.sleep(POLL_INTERVAL_SECONDS)
         await session.refresh(investigation)
