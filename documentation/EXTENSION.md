@@ -141,10 +141,10 @@ Each page calls `setAdminMode(user.is_admin)` once it knows who is signed in. Fo
 
 ## Silent health check
 
-Clicking the header logo or the WorthJob name and slogan, on the side panel, Settings or onboarding, sends `GET {backend}/health`.
+Each page (side panel, Settings, onboarding) sends `GET {backend}/health` **as soon as it opens**, so a sleeping free-tier host starts waking up before the user analyses anything. Clicking the header logo or the WorthJob name and slogan sends it again.
 - **No visual feedback:** no cursor change, no text selection, no focus ring, no message, and errors are swallowed.
 - **Purpose:** wakes a sleeping host, such as Render's free tier, before the user starts an analysis.
-- **Throttling:** at most once every 5 s (`lib/health_ping.js`).
+- **Throttling:** at most once every 5 s, shared by the opening ping and clicks (`startSilentHealthPing` in `lib/health_ping.js`).
 
 ## Developer mode (Phase 10, admins only)
 

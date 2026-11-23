@@ -19,11 +19,12 @@ import { el, labelText, renderSidePanelResults, reportSummary, sidePanelResults 
 import { createStorage } from './lib/storage.js';
 import { initBetaNotice } from './lib/beta_notice.js';
 import { friendlyMessage, friendlyStatusMessage, setAdminMode } from './lib/errors.js';
-import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
+import { startSilentHealthPing } from './lib/health_ping.js';
 import { checkJobUrl } from './lib/url.js';
 
 const storage = createStorage();
-attachSilentHealthPing(document, createSilentHealthPing({ getBaseUrl: () => getBackendBaseUrl(storage) }));
+// Wakes the backend when the page opens; the logo click pings too (no visible feedback)
+startSilentHealthPing(document, { getBaseUrl: () => getBackendBaseUrl(storage) });
 initBetaNotice(document, storage);
 let auth;
 const api = createApiClient({

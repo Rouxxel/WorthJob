@@ -34,3 +34,16 @@ export function attachSilentHealthPing(doc, ping) {
     });
   }
 }
+
+/**
+ * Wake the backend as soon as a WorthJob page opens (a sleeping free-tier host needs up to a
+ * minute), and keep the silent logo-click ping. Shares one throttle, so a click right after
+ * opening doesn't send a second request.
+ * @returns {() => Promise<boolean>} The page's ping function.
+ */
+export function startSilentHealthPing(doc, options) {
+  const ping = createSilentHealthPing(options);
+  attachSilentHealthPing(doc, ping);
+  void ping();
+  return ping;
+}

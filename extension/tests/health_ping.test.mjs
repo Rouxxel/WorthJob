@@ -43,3 +43,25 @@ test('attaches click listeners to the header logo and name only', () => {
   });
   assert.equal(pinged, 2);
 });
+
+test('startSilentHealthPing pings once on open and shares the throttle with the logo click', async () => {
+  const { startSilentHealthPing } = await import('../lib/health_ping.js');
+  const calls = [];
+  const listeners = [];
+  const target = { addEventListener: (type, fn) => listeners.push(fn) };
+  const doc = { querySelectorAll: () => [target] };
+  let clock = 1000;
+  const ping = startSilentHealthPing(doc, {
+    getBaseUrl: async () => 'https://api.test',
+    fetchImpl: async (url) => calls.push(url),
+    now: () => clock,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(calls, ['https://api.test/health']);
+  listeners[0]();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(calls.length, 1, 'a click within 5 s of opening is throttled');
+  clock += 6000;
+  assert.equal(await ping(), true);
+  assert.equal(calls.length, 2);
+});

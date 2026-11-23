@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Wake on open:** the extension's side panel, Settings and onboarding send a silent `GET /health` as soon as they open, so Render's free tier starts waking up straight away. The logo-click ping stays, and both share the 5-second throttle. Errors are never shown.
 - **Dismissible beta notice:** the Beta banner in the extension (side panel, Settings, onboarding) and on the landing page has a × button that hides it for good on that device. The **Beta** badge always stays. The choice is stored locally (extension storage / `localStorage`) and documented in COOKIES.md.
 - **MCP plan audit follow-ups:**
   - **Suspension covers OAuth:** the admin suspension endpoint also revokes OAuth tokens (`oauth_tokens_revoked`).
