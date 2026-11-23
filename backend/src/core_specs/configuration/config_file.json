@@ -361,5 +361,11 @@
     "api": {
         "cache_hours": 24,
         "retention_days": 30
+    },
+    "queue": {
+        "poll_interval_seconds": 2,
+        "reclaim_interval_seconds": 30,
+        "stale_grace_seconds": 60,
+        "max_attempts": 3
     }
 }

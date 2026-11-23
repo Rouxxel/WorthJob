@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0–M4 done (2026-11-23; M4's real-host check is with the owner, G-133); M5 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0–M5 done (2026-11-23; M4's real-host check is with the owner, G-133); M6 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -393,7 +393,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 | M2 | Evidence-mode investigations | P1 | `analysis_mode = evidence` with 0 LLM calls, `EvidenceReportV1` contract | **Done** (2026-11-23) |
 | M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | **Done** (2026-11-23) |
 | M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | **Done** (2026-11-23; real-host check pending, G-133) |
-| M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | Not started |
+| M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | **Done** (2026-11-23; shared rate limits deferred, G-134) |
 | M6 | Developer experience, hardening, launch | P1 | Docs, landing section, abuse controls, load test, terms, launch checklist | Not started |
 | M7 | OAuth 2.1 authorization | P2 | Spec-compliant auth (Protected Resource Metadata, `WWW-Authenticate`) | Not started |
 | M8 | Bring your own LLM key | P2 | Full Trust (LLM signals) + Fit/Alignment on the caller's key | Not started |
@@ -868,6 +868,41 @@ graph LR
 
 - With the API and worker as separate processes (locally and on Render), restarting the API mid-investigation doesn't lose the investigation.
 - Two API instances behind the load balancer serve MCP correctly.
+
+
+### Completion notes (Phase M5)
+
+> **Status: Done (2026-11-23), except Redis-shared rate limits (G-134).**
+> - **Verified locally:** the API with `INVESTIGATION_QUEUE=postgres` and `RUN_MODE=api` only queued an investigation, and a separate `python worker.py` completed it in about 4 s.
+> - **Tested:** two concurrent workers never claim the same job; jobs created while no worker runs complete once one starts; a dead worker's job is re-queued and finished.
+
+**Delivered:**
+
+- **Migration 0012 (`investigation_jobs`):** `investigation_id` (PK, FK cascade), `status` (`queued`/`running`/`done`/`failed`), `attempts`, `run_after`, `locked_by`, `locked_at`, `last_error_code`; index `(status, run_after)`; RLS on. The plan called it 0013; it's 0012 because the M2 columns were folded into 0011.
+- **`job_queue`:**
+  - `enqueue()` runs in the caller's transaction (an upsert, so manual input re-queues).
+  - `claim()` uses `SELECT … FOR UPDATE SKIP LOCKED`.
+  - `finish()`.
+  - `reclaim_stale()`: jobs locked longer than the timeout plus a 60 s grace are re-queued, their partial evidence and engine rows deleted and the investigation reset. After 3 attempts the investigation fails as `INTERRUPTED`.
+  - `pending_count()`.
+- **`QueueRunner`:** same interface as the in-process runner. `prepare()` enqueues before the caller commits, `schedule()` wakes the local worker, and `start_worker()` loops: reclaim every 30 s, claim up to the free slots, run with the same timeout and failure handling, poll every 2 s.
+- **Settings:**
+  - `INVESTIGATION_QUEUE=memory|postgres` (default `memory`, unchanged behaviour).
+  - `RUN_MODE=all|api`: `all` starts the worker inside the API.
+  - With the Postgres queue, the startup "fail interrupted investigations" step is skipped; reclaim re-queues them instead.
+- **Entry point:** `worker.py` (`python worker.py`; SIGINT/SIGTERM stop it, and running jobs are re-queued by the next worker).
+- **Call sites:** `investigation_service.start`, `start_evidence` and `submit_manual_input` call `runner.prepare()` before `commit()`.
+- **Deployment:** `render.yaml` keeps `INVESTIGATION_QUEUE=memory` and documents the optional worker service (background workers need a paid Render plan). `.env.example` and `DEVELOPMENT.md` are updated.
+- **Tests:** `tests/integration/test_job_queue.py` (5 tests). The RLS table count is now 16. Backend: 589 pass.
+
+**Findings and follow-ups:**
+
+1. **Rate limits are still per process** (slowapi in memory), so with two API instances each enforces its own per-minute limits. The **MCP quota, daily analyses and concurrency are in the database and stay exact.** Sharing slowapi limits through Redis needs the limiter's storage configured at start-up; this is recorded as G-134, to do before running several API instances.
+2. **Durability:** with the Postgres queue, Render's free-tier sleep or a redeploy no longer loses investigations. They are re-queued once a worker runs again.
+3. **To switch on in production:**
+   1. Apply migration 0012.
+   2. Set `INVESTIGATION_QUEUE=postgres`.
+   3. Keep `RUN_MODE=all` on a single instance, or use `RUN_MODE=api` plus the worker service.
 
 ---
 

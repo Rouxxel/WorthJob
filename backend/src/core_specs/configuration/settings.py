@@ -158,6 +158,12 @@ class Settings(BaseSettings):
 
     # --- Investigation runner ---
     max_concurrent_investigations: int = Field(default=3, ge=1)
+    # Where investigations wait to run (ADR-0023): "memory" (in-process, the default) or
+    # "postgres" (durable queue; survives restarts, supports separate workers)
+    investigation_queue: Literal["memory", "postgres"] = "memory"
+    # With the postgres queue: "all" = this API process also runs investigations, "api" = it only
+    # enqueues them (run `python worker.py` separately)
+    run_mode: Literal["all", "api"] = "all"
     investigation_timeout_seconds: int = Field(default=180, ge=10)
 
     # --- Analytics / admin ---

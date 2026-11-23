@@ -40,6 +40,8 @@ Or run `start.bat` / `start.sh`, which do the same and then start the server.
 | `SUPABASE_STORAGE_S3_*` | From Phase 6 | Supabase → Storage → S3 configuration |
 | `ALLOWED_ORIGINS` | Yes | Add `chrome-extension://<your extension id>` (from `chrome://extensions`) |
 | `MCP_ENABLED` | No (default `false`) | Serve the MCP server at `/mcp` ([MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md)) |
+| `INVESTIGATION_QUEUE` | No (default `memory`) | `postgres` uses the durable queue (`investigation_jobs`, migration 0012): investigations survive restarts and can run in separate workers |
+| `RUN_MODE` | No (default `all`) | With the Postgres queue: `all` runs investigations in the API process too; `api` only queues them; run `python worker.py` for the workers |
 | `API_KEY_PEPPER` | For API keys; required when MCP is enabled in production | Random secret of at least 43 characters for hashing API keys. **Changing it invalidates every API key.** Generate with `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
 | `PUBLIC_BASE_URL` | When MCP is enabled in production | Public URL of the API, for example `https://worthjob.onrender.com`. Requests to `/mcp` with any other host get `421` |
 

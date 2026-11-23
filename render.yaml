@@ -32,6 +32,10 @@ services:
         value: gemini-2.5-flash
       - key: RESEARCH_PROVIDER
         value: tavily
+      # Durable queue (migration 0012). Switch to postgres before selling the MCP plan; with
+      # RUN_MODE=api also add the worker service at the end of this file
+      - key: INVESTIGATION_QUEUE
+        value: memory
       - key: MCP_ENABLED
         value: "false"
       - key: PUBLIC_BASE_URL
@@ -62,3 +66,14 @@ services:
         sync: false
       - key: TAVILY_API_KEY
         sync: false
+
+# Optional background worker (paid Render plans; MCP_IMPLEMENTATION_PLAN.md M5). Uncomment, set
+# INVESTIGATION_QUEUE=postgres and RUN_MODE=api on the web service, and copy its environment:
+#  - type: worker
+#    name: worthjob-worker
+#    runtime: docker
+#    dockerfilePath: ./backend/DOCKERFILE
+#    dockerContext: .
+#    dockerCommand: python worker.py
+#    envVars:
+#      - fromGroup: worthjob-env   # or repeat the web service's variables

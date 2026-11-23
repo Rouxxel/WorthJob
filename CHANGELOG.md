@@ -6,6 +6,11 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M5:** a durable Postgres job queue.
+  - **Queue:** migration 0012 adds `investigation_jobs`; work is claimed with `FOR UPDATE SKIP LOCKED` and stale jobs are re-queued (after 3 attempts the investigation fails as `INTERRUPTED`).
+  - **Modes:** the `INVESTIGATION_QUEUE=postgres` setting, `RUN_MODE=all|api`, and a separate `python worker.py`.
+  - **Durability:** investigations survive restarts and sleeping hosts. Enqueueing happens in the same transaction as creation.
+  - **Default:** unchanged (`memory`). Shared rate limits across instances are deferred (G-134).
 - **MCP layer, phase M4:** the MCP server tools at `/mcp` ([MCP.md](documentation/MCP.md)).
   - **Tools:** `check_job_url`, `investigate_job` (waits for the result), `get_investigation`, `get_evidence`.
   - **Resources and prompt:** the Trust methodology and the result schema as resources, plus the `screen_jobs` workflow prompt.

@@ -127,6 +127,7 @@ async def start(
             "features": plan_service.features_for(user),
         },
     )
+    await runner.prepare(session, investigation.id)
     await session.commit()
 
     runner.schedule(investigation.id)
@@ -210,6 +211,7 @@ async def start_evidence(  # pylint: disable=too-many-arguments
             "mode": "evidence",
         },
     )
+    await runner.prepare(session, investigation.id)
     await session.commit()
     runner.schedule(investigation.id)
     await analytics_service.track(
@@ -249,6 +251,7 @@ async def submit_manual_input(
     investigation.progress_pct = 0
     investigation.error_code = None
     investigation.error_message_public = None
+    await runner.prepare(session, investigation.id)
     await session.commit()
     runner.schedule(investigation.id)
     return InvestigationCreated(investigation_id=investigation.id, status="queued")

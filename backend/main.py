@@ -38,7 +38,7 @@ from src.utils.request_limiter import rate_limit_handler
 
 # Resources imports
 from src.resources.cache.redis_client import close_redis
-from src.resources.db.engine import dispose_engine
+from src.resources.db.engine import dispose_engine, get_sessionmaker
 from src.services.cv_service import check_storage_on_startup
 from src.services.history_service import purge_loop
 from src.services.investigation_runner import get_runner, recover_interrupted_investigations
@@ -103,13 +103,17 @@ async def lifespan(_app: FastAPI):
         settings.research_provider,
         settings.storage_backend,
     )
-    if config_loader["investigations"]["recover_stale_on_startup"]:
+    durable_queue = settings.investigation_queue == "postgres"
+    # With the durable queue, interrupted jobs are re-queued by the worker instead of failed
+    if config_loader["investigations"]["recover_stale_on_startup"] and not durable_queue:
         try:
             await recover_interrupted_investigations()
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log_handler.warning("Startup recovery skipped: %s", type(exc).__name__)
     await check_storage_on_startup()
     purge_task = asyncio.create_task(purge_loop(), name="retention-purge")
+    if durable_queue and settings.run_mode == "all" and get_sessionmaker() is not None:
+        get_runner().start_worker()
     async with AsyncExitStack() as stack:
         mcp_server = getattr(_app.state, "mcp_server", None)
         if mcp_server is not None:

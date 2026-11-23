@@ -125,6 +125,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 
 | G-130 | "Analyze this page" is covered by unit tests (fake DOM, mock `chrome`) and backend integration tests, but not yet checked in a real Chrome on InfoJobs, StepStone and Indeed pages. | Medium | Owner + Dev | Next manual test |
 
+| G-134 | **Rate limits aren't shared across API instances** (slowapi keeps counters in each process). Database quotas (MCP units, daily analyses, concurrency) are exact; per-minute limits are per instance. Configure slowapi's Redis storage before running more than one API instance. | Low | Dev | Before scaling out |
 | G-133 | **MCP host compatibility not checked by a person:** the MCP endpoint is verified with the official SDK client (in memory and over Streamable HTTP), but not yet in MCP Inspector or a real MCP host (static bearer headers, revision 2026-07-28 support). | Medium | Owner | MCP M4 |
 | G-132 | **MCP tier** (€9.99/month, Free plus MCP/API access with a separate quota) and **donations** are planned, not built; see [ROADMAP.md](ROADMAP.md) and [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md). | Medium | Owner + Dev | MCP M0–M6 |
 | G-131 | **Plus is display-only:** there's no payment provider (Stripe or similar), no subscription lifecycle (renewal, cancellation, failed payment) and no invoices or VAT handling; `users.plan` is set manually. The €1.99/month price is shown in the UI. | Medium | Owner + Dev | Phase 11 |

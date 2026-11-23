@@ -329,3 +329,33 @@ class InvestigationFeedbackOrm(IdMixin, TimestampMixin, Base):
     )
     finding_id: Mapped[Optional[str]] = mapped_column(String(80))
     comment: Mapped[Optional[str]] = mapped_column(String(500))
+
+
+JOB_STATUSES = ("queued", "running", "done", "failed")
+
+
+class InvestigationJobOrm(TimestampMixin, Base):
+    """
+    Durable work queue entry for one investigation (ADR-0023). Workers claim rows with
+    ``SELECT … FOR UPDATE SKIP LOCKED``; stale ``running`` rows are re-queued.
+    """
+
+    __tablename__ = "investigation_jobs"
+    __table_args__ = (
+        CheckConstraint(check_in("status", JOB_STATUSES), name="status"),
+        Index("ix_investigation_jobs_status_run_after", "status", "run_after"),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    run_after: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    locked_by: Mapped[Optional[str]] = mapped_column(String(120))
+    locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_error_code: Mapped[Optional[str]] = mapped_column(String(60))
