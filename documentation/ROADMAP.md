@@ -12,7 +12,9 @@
 
 Accounts in `ADMIN_EMAILS` always get the highest tier (Pro), computed at request time.
 
-## 2. MCP tier (planned): €14.99/month
+## 2. MCP tier (built, not yet sold): €14.99/month
+
+> **Status (2026-11-23):** M0–M8 are implemented and deployed behind feature flags (`MCP_ENABLED`, `MCP_OAUTH_ENABLED`). What's left before selling it is in [GAPS.md](GAPS.md) G-132; user guides are [MCP.md](MCP.md) and [API_V1.md](API_V1.md). The design notes below are the original plan; where they differ, the implementation plan's completion notes are authoritative.
 
 The detailed, phase-by-phase plan is in [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md) (phases M0–M8). It notes that MCP **sampling is deprecated** in protocol revision 2026-07-28, so "caller brings the LLM" is delivered as evidence mode and, later, bring your own key.
 

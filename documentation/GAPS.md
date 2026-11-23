@@ -128,7 +128,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 | G-135 | **Full mode (BYO key) covers Trust and the recommendation only:** Fit and Alignment from a candidate profile and preferences sent in the request aren't implemented yet (MCP plan M8 task 3). | Low | Dev | When an MCP customer asks for it |
 | G-134 | **Rate limits aren't shared across API instances** (slowapi keeps counters in each process). Database quotas (MCP units, daily analyses, concurrency) are exact; per-minute limits are per instance. Configure slowapi's Redis storage before running more than one API instance. | Low | Dev | Before scaling out |
 | G-133 | **MCP host compatibility not checked by a person:** the MCP endpoint is verified with the official SDK client (in memory and over Streamable HTTP), but not yet in MCP Inspector or a real MCP host (static bearer headers, revision 2026-07-28 support). | Medium | Owner | MCP M4 |
-| G-132 | **MCP tier** (€9.99/month, Free plus MCP/API access with a separate quota) and **donations** are planned, not built; see [ROADMAP.md](ROADMAP.md) and [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md). | Medium | Owner + Dev | MCP M0–M6 |
+| G-132 | **MCP tier** (€14.99/month: everything in Pro plus MCP/API access with its own quota) is **built** (MCP plan M0–M8, off by default) but **not yet sold**. Still needed: payments (Stripe), the M6 launch checklist (testers, 50 or more real URLs, measured cost, final quota, legal review) and the real-host check (G-133). **Donations** are planned, not built. See [ROADMAP.md](ROADMAP.md) and [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md). | Medium | Owner + Dev | MCP launch |
 | G-131 | **Plus is display-only:** there's no payment provider (Stripe or similar), no subscription lifecycle (renewal, cancellation, failed payment) and no invoices or VAT handling; `users.plan` is set manually. The €1.99/month price is shown in the UI. | Medium | Owner + Dev | Phase 11 |
 
 ### Extension
@@ -142,7 +142,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 
 | ID | Gap | Severity | Owner | Target |
 |---|---|---|---|---|
-| G-030 | `user/PRIVACY_NOTICE.md` is drafted and onboarding shows the AI-processing disclosure (Phase 6), but **legal/GDPR review** and the vendor DPA review are pending. | High (before real users) | Owner | Phase 10 |
+| G-030 | **Legal documents drafted** (2026-11-23, [legal/README.md](legal/README.md)): privacy policy, terms of service, sub-processors, cookies, imprint template, Chrome Web Store disclosures and API terms, written from the code. **Pending:** controller identity, DPAs and transfer mechanisms, the Render region decision, IP addresses in access logs, consent at sign-up, and **legal review** before real users. See the owner checklist in legal/README.md. | High (before real users) | Owner | Before public launch |
 | G-031 | Open questions in plan §23 (authorship headers, Supabase plan and production project, report sharing, account model, distribution, scoring thresholds, admin access, languages, GHCR, Supabase Auth) are unanswered. | Medium | Owner | Before the phase that needs each answer |
 
 ## Closed

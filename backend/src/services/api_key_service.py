@@ -227,17 +227,20 @@ async def authenticate(
     return key, user
 
 
-async def revoke_all_for_email(session: AsyncSession, email: str) -> int:
+async def revoke_all_for_email(session: AsyncSession, email: str) -> tuple[int, int]:
     """
-    Revoke every active API key of an account (admin abuse control).
+    Suspend an account's MCP / API access (admin abuse control): revoke every active API key and
+    every OAuth token pair (MCP apps connected through sign-in, phase M7).
 
     Returns:
-        int: Number of keys revoked (0 for an unknown email).
+        tuple[int, int]: (API keys revoked, OAuth token pairs revoked); (0, 0) for an unknown email.
     """
+    from src.resources.db.orm import OAuthTokenOrm  # pylint: disable=import-outside-toplevel
+
     now = datetime.now(UTC)
     user = await session.scalar(select(UserOrm).where(UserOrm.email == email.strip().lower()))
     if user is None:
-        return 0
+        return 0, 0
     keys = list(
         await session.scalars(
             select(ApiKeyOrm).where(ApiKeyOrm.user_id == user.id, _active_clause(now))
@@ -245,5 +248,14 @@ async def revoke_all_for_email(session: AsyncSession, email: str) -> int:
     )
     for key in keys:
         key.revoked_at = now
+    tokens = list(
+        await session.scalars(
+            select(OAuthTokenOrm).where(
+                OAuthTokenOrm.user_id == user.id, OAuthTokenOrm.revoked_at.is_(None)
+            )
+        )
+    )
+    for token in tokens:
+        token.revoked_at = now
     await session.commit()
-    return len(keys)
+    return len(keys), len(tokens)

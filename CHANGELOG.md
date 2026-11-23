@@ -6,6 +6,15 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP plan audit follow-ups:**
+  - **Suspension covers OAuth:** the admin suspension endpoint also revokes OAuth tokens (`oauth_tokens_revoked`).
+  - **Admin metrics:** MCP figures gain units per day, anonymised top keys and the result-cache hit rate.
+  - **Worker health:** `/health` reports `queue` (`ok`/`stalled`/`unavailable`) with the durable queue.
+  - **Landing page:** an MCP guide link and an optional "Request early access" button (`VITE_EARLY_ACCESS_URL`).
+  - **Docs:** a troubleshooting section in `MCP.md`; G-132, ROADMAP and the plan header updated.
+- **Legal drafts** (`documentation/legal/`, gap G-030):
+  - **Documents:** privacy policy v2, terms of service, sub-processors, cookies, imprint template and Chrome Web Store disclosures, written from what the code does, with an owner checklist.
+  - **Website:** the footer links to them.
 - **MCP layer, phase M8:** full mode on the caller's own LLM key (`mode=full`, key in the `X-LLM-Api-Key` header, REST and MCP).
   - **Providers:** Gemini, or any OpenAI-compatible API (a new provider; custom `base_url` must be public `https` and goes through the SSRF guard).
   - **Key handling:** held in memory only, never stored or logged.

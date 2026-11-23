@@ -7,7 +7,8 @@
 ### @date 2026
 #############################################################################
 
-POST /analytics/admin/revoke-api-keys: revoke every API key of an account (abuse control).
+POST /analytics/admin/revoke-api-keys: suspend an account's MCP / API access (abuse control) by
+revoking every API key and every OAuth token of connected MCP apps.
 """
 
 # Third-party imports
@@ -40,7 +41,10 @@ class RevokeKeysRequest(BaseModel):
 class RevokeKeysResponse(BaseModel):
     """How many keys were revoked."""
 
-    revoked: int = Field(..., description="Active keys revoked (0 for an unknown account).")
+    revoked: int = Field(..., description="Active API keys revoked (0 for an unknown account).")
+    oauth_tokens_revoked: int = Field(
+        ..., description="OAuth token pairs of connected MCP apps revoked."
+    )
 
 
 """API ROUTER-----------------------------------------------------------"""
@@ -53,8 +57,11 @@ router = APIRouter(prefix=_cfg["endpoint_prefix"], tags=[_cfg["endpoint_tag"]])
 @router.post(
     _cfg["endpoint_route"],
     response_model=RevokeKeysResponse,
-    summary="Revoke an account's API keys (admin)",
-    description="Stops all public API / MCP access of an account immediately. Admins only.",
+    summary="Suspend an account's API / MCP access (admin)",
+    description=(
+        "Revokes all API keys and OAuth tokens of an account, stopping its public API / MCP "
+        "access immediately. Admins only."
+    ),
     responses={401: {"description": "`AUTH_REQUIRED`"}, 403: {"description": "`FORBIDDEN`"}},
 )
 @SlowLimiter.limit(_LIMIT, key_func=user_or_ip_key)
@@ -65,6 +72,11 @@ async def revoke_api_keys(
     session: AsyncSession = Depends(get_db),
 ) -> RevokeKeysResponse:
     """Revoke all of an account's active keys."""
-    revoked = await api_key_service.revoke_all_for_email(session, body.email)
-    log_handler.warning("Admin %s revoked %d API key(s) of an account", admin.id, revoked)
-    return RevokeKeysResponse(revoked=revoked)
+    revoked, tokens = await api_key_service.revoke_all_for_email(session, body.email)
+    log_handler.warning(
+        "Admin %s suspended an account's API access (%d key(s), %d OAuth token(s))",
+        admin.id,
+        revoked,
+        tokens,
+    )
+    return RevokeKeysResponse(revoked=revoked, oauth_tokens_revoked=tokens)

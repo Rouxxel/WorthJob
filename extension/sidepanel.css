@@ -22,6 +22,7 @@
   --border: #404040;
   --success: #7fb08a;
   --error: #d98471;
+  --warning: #d9a441; /* beta notice */
   /* Ivory accent: headings, titles, scores, links, focus rings. Gray stays the surface, green the action. */
   --accent: #e2cf9a;
   --accent-strong: #ecdcb0;
@@ -667,3 +668,30 @@ h1, h2, h3, .card-title, summary.card-title, .score-title, .recommendation .labe
   padding: 4px 10px;
   font-size: 12px;
 }
+
+/* ---- Beta notice (early test version) ---- */
+.beta-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--warning);
+  border-radius: 999px;
+  color: var(--warning);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.beta-banner {
+  margin: 0 12px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+  background: rgba(217, 164, 65, 0.08);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+

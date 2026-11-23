@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** All phases M0–M8 engineering done (2026-11-23). M6 launch items and the real-host check (G-133) are with the owner. Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** All phases M0–M8 engineering done (2026-11-23). M6 launch items and the real-host check (G-133) are with the owner. Built and deployed behind feature flags (`MCP_ENABLED`, `MCP_OAUTH_ENABLED`), off by default. See [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132 for what's left before selling it.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -966,6 +966,15 @@ graph LR
   - [API terms](user/API_TERMS.md) (draft: a filter, not a mass-apply tool) and a privacy notice §5b on API and MCP data.
 - **Tests:** key guessing throttled, admin revoke and metrics, research cache. Inventories updated (27 routes). Backend: 597 pass.
 
+**Follow-up (2026-11-23, plan audit):**
+
+- **Suspension covers OAuth:** `POST /analytics/admin/revoke-api-keys` now also revokes OAuth tokens of connected MCP apps (M7). The response gains `oauth_tokens_revoked`.
+- **Admin metrics:** `mcp` adds `units_per_day`, `top_keys` (anonymised: a short hash of the key id, never the key or its owner), `reused_results` and `cache_hit_rate` (results served from the 24-hour cache, counted through the `api_investigation_reused` event).
+- **Worker health:** with `INVESTIGATION_QUEUE=postgres`, `/health` adds `queue`: `ok`, `stalled` (a job has waited more than `queue.stall_alert_seconds`, 300 s, so no worker is taking jobs; overall status becomes `degraded`) or `unavailable`. Render's health check on `/health` therefore also watches the workers. The field is omitted with the in-memory queue.
+- **Landing page:** "Read the MCP guide" links to `MCP.md`, and a "Request early access" button appears when `VITE_EARLY_ACCESS_URL` is set.
+- **MCP.md:** has a troubleshooting section.
+- **Research cache:** it's keyed by the research **query**, not by `official_domain` as task 4 says. The queries are built from the company name and official domain, so a repeated employer reuses the cache in the same way. The per-investigation Tavily budget is the existing `research` configuration (fixed queries per investigation).
+
 **Launch checklist (owner):**
 
 1. **Migrations:** apply 0011 and 0012 to Supabase (`scripts/deploy_local.ps1`), then push M1–M6.
@@ -1113,6 +1122,6 @@ graph LR
 4. ~~**Evidence-mode Trust score:** numeric score or only bands?~~ **Decided:** both, the Trust score and the risk bands (§4.3).
 5. ~~**Plan combinations:** MCP as an add-on, or a separate plan?~~ **Decided:** the MCP plan is the highest tier (Pro + MCP, €14.99/month); Pro doesn't include MCP.
 6. **Key notifications:** email on key creation? There's no email service yet.
-7. **OAuth server choice for M7:** built in, or an external identity provider (affects ADR-015)?
+7. ~~**OAuth server choice for M7:** built in, or an external identity provider?~~ **Decided:** built in (ADR-0026).
 8. **Region and data residency:** API results live in Supabase EU (eu-west-1). Is that acceptable for non-EU customers?
 9. **Pasted LinkedIn text:** should API callers be allowed to submit LinkedIn **text** they obtained themselves (as extension users can paste)? Proposed: allowed for `description_text`, never auto-fetched, covered by the terms.

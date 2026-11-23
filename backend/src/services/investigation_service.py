@@ -196,6 +196,12 @@ async def start_evidence(  # pylint: disable=too-many-arguments
     if description is None and llm is None:
         reusable = await evidence_report_service.find_reusable(session, user.id, job.id)
         if reusable is not None:
+            await analytics_service.track(
+                "api_investigation_reused",
+                user_id=user.id,
+                is_test=user.is_test_account,
+                properties={"source": "api"},
+            )
             return reusable, True
     await mcp_quota_service.check_can_investigate(session, user)
     investigation = await InvestigationRepository(session, user.id).add(

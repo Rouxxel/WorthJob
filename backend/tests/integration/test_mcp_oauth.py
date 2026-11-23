@@ -31,6 +31,7 @@ async def api(clean_db, settings_env):
         MCP_OAUTH_ENABLED="true",
         API_KEY_PEPPER="o" * 64,
         PUBLIC_BASE_URL="https://worthjob.onrender.com",
+        ADMIN_EMAILS="boss@company.co.uk",
     )
     app = create_app()
     started, stop = asyncio.Event(), asyncio.Event()
@@ -222,3 +223,28 @@ async def test_mcp_plan_required(api, clean_db):
     _, challenge = pkce()
     response = await authorize(api, client_id, challenge)
     assert response.status_code == 200 and "MCP plan" in response.text
+
+
+async def test_admin_suspension_also_revokes_oauth_tokens(api, clean_db):
+    await account(api, clean_db)
+    _, _, _, tokens = await full_flow(api)
+    assert (await rpc(api, tokens["access_token"], "tools/list")).status_code == 200
+    admin = (
+        await api.post("/auth/register", json={"email": "boss@company.co.uk", "password": PASSWORD})
+    ).json()
+    response = await api.post(
+        "/analytics/admin/revoke-api-keys",
+        json={"email": EMAIL},
+        headers={"Authorization": f"Bearer {admin['access_token']}"},
+    )
+    assert response.json() == {"revoked": 0, "oauth_tokens_revoked": 1}
+    assert (await rpc(api, tokens["access_token"], "tools/list")).status_code == 401
+    refresh = await api.post(
+        "/oauth/token",
+        data={
+            "grant_type": "refresh_token",
+            "refresh_token": tokens["refresh_token"],
+            "client_id": "x",
+        },
+    )
+    assert refresh.status_code in (400, 401)

@@ -34,7 +34,8 @@ from src.utils.errors import AppError
 """VARIABLES-----------------------------------------------------------"""
 SERVER_NAME = "WorthJob"
 INSTRUCTIONS = (
-    "WorthJob investigates job advertisements before anyone applies: can the listing be "
+    "WorthJob (beta: an early test version; results can be wrong and the service may change) "
+    "investigates job advertisements before anyone applies: can the listing be "
     "trusted (scam and ghost-job signals, employer verification), with evidence links. "
     "Typical flow: check_job_url, then investigate_job, then apply your own criteria; skip any "
     "job with trust.critical_flags. Results are deterministic (no WorthJob AI): scores come "

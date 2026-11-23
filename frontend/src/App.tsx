@@ -1,6 +1,16 @@
 import InstallButton from './components/InstallButton';
 
 const DONATION_URL: string = import.meta.env.VITE_DONATION_URL ?? '';
+const EARLY_ACCESS_URL: string = import.meta.env.VITE_EARLY_ACCESS_URL ?? '';
+const MCP_GUIDE_URL = 'https://github.com/Rouxxel/WorthJob/blob/main/documentation/MCP.md';
+// Drafts until reviewed (documentation/legal/README.md); swap for website pages once published
+const LEGAL_BASE = 'https://github.com/Rouxxel/WorthJob/blob/main/documentation/legal';
+const LEGAL_LINKS: [string, string][] = [
+  ['Privacy', 'PRIVACY_POLICY.md'],
+  ['Terms', 'TERMS_OF_SERVICE.md'],
+  ['Cookies', 'COOKIES.md'],
+  ['Imprint', 'IMPRINT.md'],
+];
 
 const QUESTIONS = [
   {
@@ -44,10 +54,14 @@ const LABELS = [
 export default function App() {
   return (
     <div className="min-h-screen">
+      <div role="note" className="border-b border-warning/40 bg-warning/10 px-6 py-2 text-center text-sm text-text">
+        <strong className="text-warning">Beta:</strong> WorthJob is an early test version. Results can be wrong or incomplete, features and plans may change, and our privacy policy and terms are drafts under review. Please treat it as a work in progress.
+      </div>
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <a href="#top" className="flex items-center gap-3">
           <img src="/icon-48.png" alt="" width={36} height={36} className="rounded-lg" />
           <span className="font-display text-2xl tracking-wide text-ivory-strong">WorthJob</span>
+          <span title="Early test version" className="rounded-full border border-warning px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-warning">Beta</span>
         </a>
         <nav className="hidden gap-8 text-sm text-muted md:flex">
           <a href="#how" className="hover:text-ivory">How it works</a>
@@ -186,6 +200,16 @@ export default function App() {
                 <li className="flex gap-2"><span className="text-success">✓</span>A filter, never a mass-apply tool</li>
               </ul>
               <p className="mt-6 text-sm text-muted">Early access: included in the MCP plan (€14.99/month, coming soon).</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {EARLY_ACCESS_URL && (
+                  <a href={EARLY_ACCESS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-xl bg-brand px-5 py-3 font-semibold text-white transition hover:bg-brand-hover">
+                    Request early access
+                  </a>
+                )}
+                <a href={MCP_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-xl border border-ivory/40 px-5 py-3 font-semibold text-ivory transition hover:bg-ivory/10">
+                  Read the MCP guide
+                </a>
+              </div>
             </div>
             <pre aria-label="Example MCP tool call" className="overflow-x-auto rounded-2xl border border-ivory/15 bg-ink p-6 text-sm leading-relaxed text-ivory/90">
 {`investigate_job(url="https://careers.acme.com/jobs/123")
@@ -229,8 +253,15 @@ export default function App() {
       </main>
 
       <footer className="border-t border-line/60 py-8 text-center text-sm text-muted">
-        <p>© {new Date().getFullYear()} WorthJob · Guidance, not a guarantee: always confirm important details with the employer.</p>
+        <p>© {new Date().getFullYear()} WorthJob (beta) · Guidance, not a guarantee: always confirm important details with the employer.</p>
         <p className="mt-2">LinkedIn ads: paste the description (LinkedIn’s terms don’t allow extensions to read its pages).</p>
+        <nav aria-label="Legal" className="mt-3 flex flex-wrap justify-center gap-4">
+          {LEGAL_LINKS.map(([label, file]) => (
+            <a key={file} href={`${LEGAL_BASE}/${file}`} target="_blank" rel="noopener noreferrer" className="hover:text-ivory">
+              {label}
+            </a>
+          ))}
+        </nav>
       </footer>
     </div>
   );

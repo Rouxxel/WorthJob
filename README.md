@@ -1,5 +1,7 @@
 # WorthJob
 
+> **Beta:** WorthJob is an early test version, not a finished product. Results can be wrong or incomplete, features and plans may change, and the [legal documents](documentation/legal/README.md) are drafts under review.
+
 **Know if a job is worth your time.**
 
 WorthJob is a personal AI career filter. It investigates job advertisements, checks employer credibility, evaluates your qualifications, and determines whether an opportunity fits your career goals and preferences. Every investigation answers three questions — *Can I trust it? Am I a good fit? Is it right for me?* — and gives one clear conclusion. See the [PRD](documentation/PRD.md).

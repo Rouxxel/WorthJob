@@ -92,6 +92,7 @@ def _consent(
         "<button class='allow' name='decision' value='allow'>Sign in and allow</button>"
         "<button class='deny' name='decision' value='deny' formnovalidate>Deny</button></form>"
         "<p class='muted'>You can disconnect the app at any time by revoking its access.</p>"
+        "<p class='muted'><strong>Beta:</strong> WorthJob is an early test version; results can be wrong and features may change.</p>"
     )
 
 

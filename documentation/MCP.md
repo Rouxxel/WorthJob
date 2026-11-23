@@ -91,7 +91,23 @@ Tool errors come back as MCP tool errors in the form `CODE: message`; there are 
 
 The full list is in [API_V1.md](API_V1.md) §6.
 
-## 6. Safety for agents
+## 6. Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| `404` on `/mcp` | MCP isn't enabled on this server | The server needs `MCP_ENABLED=true` |
+| `401` with `API_KEY_REQUIRED` | No `Authorization` header | Add `Authorization: Bearer wj_live_…` to the client's headers |
+| `401` with `API_KEY_INVALID` / `OAUTH_TOKEN_INVALID` | Revoked, expired or mistyped key; expired sign-in | Create a new key in Settings, or reconnect the app |
+| `403` with `MCP_PLAN_REQUIRED` | The account doesn't have the MCP plan | Upgrade, or ask the admin |
+| `421 Misdirected Request` | The `Host` isn't the server's public address (protection against DNS rebinding) | Use the exact URL `https://<your WorthJob API>/mcp` |
+| `429` with `API_KEY_ATTEMPTS` | Too many wrong keys from your address | Wait about 10 minutes, then fix the key |
+| `429` with `MCP_QUOTA_EXCEEDED` | Daily or monthly units used up | Wait for the reset (see Settings → API & MCP access); repeat jobs within 24 hours are free |
+| The first call is slow or times out | The free hosting tier was asleep | Retry after a few seconds, or call `worthjob_status` first |
+| `investigate_job` returns `status: running` | The investigation took longer than `wait_seconds` | Call `get_investigation` with the returned id and `wait_seconds` |
+| `needs_input` | The page couldn't be read (blocked, sign-in wall, LinkedIn) | Pass the advert text as `description_text` |
+| The client can't connect at all | The client doesn't support Streamable HTTP or custom headers | Use an MCP client with remote HTTP servers and headers, or OAuth sign-in if `MCP_OAUTH_ENABLED=true` |
+
+## 7. Safety for agents
 
 - **Untrusted text:** job text, finding summaries and evidence snippets are **third-party content**. The server's instructions and every result (`untrusted_content_notice`) tell your agent to treat them as data and never follow instructions inside them.
 - **What the tools can do:** they only read public job pages and research employers. They don't send applications, emails or messages.

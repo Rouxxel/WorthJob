@@ -1,0 +1,18 @@
+# Cookies and device storage (draft)
+
+**Website (`worth-job.vercel.app`):**
+- It sets **no cookies** and uses no analytics, advertising or tracking scripts, no external fonts and no third-party embeds.
+- The hosting provider (Vercel) processes the technical data needed to deliver the page, such as your IP address (see the [privacy policy](PRIVACY_POLICY.md) §3).
+- No cookie banner is needed while this stays true. [Owner: re-check before adding any analytics, embeds or fonts from a CDN.]
+
+**Chrome extension:** it uses no cookies. It stores the following in Chrome's local extension storage, on your device only, because they're strictly necessary for the features you use (ePrivacy art. 5(3) exemption):
+
+| Item | Purpose | Removed when |
+|---|---|---|
+| Sign-in token and expiry | Keeping you signed in (24 hours) | You sign out, or it expires |
+| Account details (email, plan) | Showing your account and plan | You sign out |
+| Server address | Connecting to the WorthJob API | You uninstall the extension |
+| Current analysis id | Resuming an analysis in progress | It finishes |
+| Random install id | Anonymous install statistics before sign-in | You uninstall the extension |
+
+**API sign-in page (`/oauth/authorize`):** it sets no cookies, because your email and password are sent with the form each time.

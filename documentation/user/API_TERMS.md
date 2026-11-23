@@ -37,7 +37,7 @@ You may not:
 
 ## 5. Data
 
-API and MCP investigations store the job URL and advertisement text, the research evidence and the results. They **don't use your CV or preferences**, and they are **deleted after 30 days**. See the [privacy notice](PRIVACY_NOTICE.md).
+API and MCP investigations store the job URL and advertisement text, the research evidence and the results. They **don't use your CV or preferences**, and they are **deleted after 30 days**. See the [privacy policy](../legal/PRIVACY_POLICY.md).
 
 ## 6. Changes
 

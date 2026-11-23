@@ -13,7 +13,8 @@
         "host": "0.0.0.0",
         "reload": false,
         "workers": 1,
-        "proxy_headers": true
+        "proxy_headers": true,
+        "access_log": false
     },
     "health": {
         "db_check_timeout_seconds": 3
@@ -407,7 +408,8 @@
         "poll_interval_seconds": 2,
         "reclaim_interval_seconds": 30,
         "stale_grace_seconds": 60,
-        "max_attempts": 3
+        "max_attempts": 3,
+        "stall_alert_seconds": 300
     },
     "oauth": {
         "code_ttl_seconds": 300,

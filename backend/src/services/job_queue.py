@@ -187,3 +187,22 @@ async def pending_count() -> int:
             )
             or 0
         )
+
+
+async def queue_health(stall_after_seconds: float) -> str:
+    """
+    Worker health as seen from the queue: ``ok``, or ``stalled`` when a job has waited longer than
+    ``stall_after_seconds`` (no worker is claiming jobs). ``unavailable`` if the check fails.
+    """
+    try:
+        async with get_sessionmaker()() as session:
+            oldest = await session.scalar(
+                select(func.min(InvestigationJobOrm.run_after)).where(
+                    InvestigationJobOrm.status == "queued"
+                )
+            )
+    except Exception:  # pylint: disable=broad-exception-caught
+        return "unavailable"
+    if oldest is not None and (datetime.now(UTC) - oldest).total_seconds() > stall_after_seconds:
+        return "stalled"
+    return "ok"

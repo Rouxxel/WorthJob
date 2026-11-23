@@ -21,6 +21,7 @@ Phase 9 (PRD §4.1 step 6, §16, §17, §18):
 """
 
 # Native imports
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Optional
@@ -238,7 +239,7 @@ async def track_client_event(user: Optional[UserOrm], payload) -> bool:
     )
 
 
-async def admin_metrics(
+async def admin_metrics(  # pylint: disable=too-many-locals
     session: AsyncSession, include_test: bool, window_days: int
 ) -> dict[str, Any]:
     """Product metrics (PRD §18); test accounts and test events excluded unless requested."""
@@ -317,6 +318,41 @@ async def admin_metrics(
             InvestigationFeedbackOrm.useful.is_(True),
         )
     )
+    api_in_window = (
+        InvestigationOrm.source == "api",
+        InvestigationOrm.created_at >= since,
+        InvestigationOrm.user_id.in_(select(user_ids.c.id)),
+    )
+    api_created = await scalar(
+        select(func.count()).select_from(InvestigationOrm).where(*api_in_window)
+    )
+    day = func.date(InvestigationOrm.created_at)
+    units_per_day = [
+        {"date": str(row.day), "units": int(row.units)}
+        for row in await session.execute(
+            select(day.label("day"), func.count().label("units"))
+            .where(*api_in_window)
+            .group_by(day)
+            .order_by(day)
+        )
+    ]
+    top_keys = [
+        # Anonymised: a short hash of the key id, never the key, its prefix or its owner
+        {
+            "key": hashlib.sha256(str(row.api_key_id).encode()).hexdigest()[:10],
+            "units": int(row.units),
+        }
+        for row in await session.execute(
+            select(InvestigationOrm.api_key_id, func.count().label("units"))
+            .where(*api_in_window, InvestigationOrm.api_key_id.is_not(None))
+            .group_by(InvestigationOrm.api_key_id)
+            .order_by(func.count().desc())
+            .limit(5)
+        )
+    ]
+    reused = await scalar(
+        events("api_investigation_reused").where(AnalyticsEventOrm.occurred_at >= since)
+    )
     return {
         "window_days": window_days,
         "include_test_accounts": include_test,
@@ -340,15 +376,13 @@ async def admin_metrics(
             "active_api_keys": await scalar(
                 select(func.count()).select_from(ApiKeyOrm).where(ApiKeyOrm.revoked_at.is_(None))
             ),
-            "api_investigations": await scalar(
-                select(func.count())
-                .select_from(InvestigationOrm)
-                .where(
-                    InvestigationOrm.source == "api",
-                    InvestigationOrm.created_at >= since,
-                    InvestigationOrm.user_id.in_(select(user_ids.c.id)),
-                )
-            ),
+            "api_investigations": api_created,
+            "units_per_day": units_per_day,
+            "top_keys": top_keys,
+            "reused_results": reused,
+            "cache_hit_rate": round(reused / (reused + api_created), 3)
+            if reused + api_created
+            else None,
         },
     }
 

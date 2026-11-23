@@ -38,6 +38,7 @@ EVENT_NAMES = frozenset(
         "report_viewed",
         "report_shared",
         "feedback_submitted",
+        "api_investigation_reused",
     }
 )
 CLIENT_EVENT_NAMES = frozenset({"extension_installed", "report_viewed", "report_shared"})

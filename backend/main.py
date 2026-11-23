@@ -272,6 +272,8 @@ if __name__ == "__main__":
         reload=config_loader["network"]["reload"],
         workers=config_loader["network"]["workers"],
         proxy_headers=config_loader["network"]["proxy_headers"],
+        # Off: uvicorn's access log writes client IP addresses (project rule: never log IPs)
+        access_log=config_loader["network"]["access_log"],
         loop="asyncio:SelectorEventLoop",  # psycopg async needs a selector loop (Windows)
     )
     # API docs available at: http://127.0.0.1:8000/docs

@@ -215,12 +215,17 @@ async def test_admin_can_revoke_an_accounts_keys_and_sees_mcp_metrics(api, clean
     admin = await signed_in(api, "boss@company.co.uk")
     metrics = (await api.get("/analytics/admin", headers=admin)).json()["mcp"]
     assert (metrics["mcp_plan_users"], metrics["active_api_keys"]) == (1, 2)
+    assert (metrics["units_per_day"], metrics["top_keys"], metrics["cache_hit_rate"]) == (
+        [],
+        [],
+        None,
+    )
     revoked = await api.post(
         "/analytics/admin/revoke-api-keys",
         json={"email": "Agent.Owner@company.co.uk"},
         headers=admin,
     )
-    assert revoked.json() == {"revoked": 2}
+    assert revoked.json() == {"revoked": 2, "oauth_tokens_revoked": 0}
     assert all(not k["active"] for k in (await api.get("/api-keys", headers=owner)).json())
     assert (
         await api.post(
@@ -228,4 +233,4 @@ async def test_admin_can_revoke_an_accounts_keys_and_sees_mcp_metrics(api, clean
             json={"email": "nobody@company.co.uk"},
             headers=admin,
         )
-    ).json() == {"revoked": 0}
+    ).json() == {"revoked": 0, "oauth_tokens_revoked": 0}

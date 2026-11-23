@@ -13,6 +13,7 @@
   --color-success: #7fb08a;
   --color-danger: #d98471;
   --color-ivory: #e2cf9a;
+  --color-warning: #d9a441; /* beta notice */
   --color-ivory-strong: #ecdcb0;
   --font-display: "BBH Bogle", system-ui, sans-serif;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

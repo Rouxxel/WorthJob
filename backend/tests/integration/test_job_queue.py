@@ -138,3 +138,12 @@ async def test_enqueue_again_resets_the_job(api, clean_db, fake_fetch):
     assert run_sql(
         clean_db, "SELECT status, attempts, locked_by FROM worthjob.investigation_jobs"
     ) == [("queued", 0, None)]
+
+
+async def test_health_reports_a_stalled_queue(api, clean_db, fake_fetch):
+    assert (await api.get("/health")).json()["queue"] == "ok"
+    await analyses(api, 1)
+    old = datetime.now(UTC) - timedelta(minutes=30)
+    run_sql(clean_db, "UPDATE worthjob.investigation_jobs SET run_after = %s", (old,))
+    health = (await api.get("/health")).json()
+    assert (health["status"], health["queue"]) == ("degraded", "stalled")
