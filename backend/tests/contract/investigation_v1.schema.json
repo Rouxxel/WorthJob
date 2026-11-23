@@ -304,6 +304,42 @@
       "title": "QualityScore",
       "type": "object"
     },
+    "RecommendationV1": {
+      "description": "Overall recommendation (full mode only; evidence mode leaves the decision to the caller).",
+      "properties": {
+        "explanation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why.",
+          "title": "Explanation"
+        },
+        "key_concerns": {
+          "description": "Main concerns.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Key Concerns",
+          "type": "array"
+        },
+        "label": {
+          "description": "worth_applying, proceed_with_caution, verify_first, ...",
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "RecommendationV1",
+      "type": "object"
+    },
     "RiskScore": {
       "description": "A 0\u2013100 risk score (higher is worse) with its band.",
       "properties": {
@@ -528,6 +564,18 @@
       ],
       "title": "Mode",
       "type": "string"
+    },
+    "recommendation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecommendationV1"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Full mode only (your own LLM key, M8)."
     },
     "schema_version": {
       "const": "1",

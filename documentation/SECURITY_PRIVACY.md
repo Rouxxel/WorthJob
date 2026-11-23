@@ -160,6 +160,13 @@ graph LR
 - **Limits:** at most `plans.mcp.mcp.max_api_keys` active keys per user. Keys are scoped (`investigations:read` / `investigations:write`) and revocable; `last_used_at` is updated at most once a minute.
 - **Downgrades:** if the owner loses MCP access, their keys stop authenticating (`403 MCP_PLAN_REQUIRED`) but stay revocable.
 
+## 2g. Callers' own LLM keys (MCP plan phase M8)
+
+- **How the key arrives:** only in the `X-LLM-Api-Key` header, never in bodies, tool arguments or URLs.
+- **How long it's kept:** in process memory (`byok_service`) until the investigation's pipeline picks it up, or at most 15 minutes. It's never written to the database or the queue, never logged, and never returned. Provider errors carry status codes only. Tests check the logs and the stored investigation row.
+- **Custom endpoints:** `base_url` must be `https` and pass the SSRF guard, both before the request and on every connection (`GuardedTransport`).
+- **Restarts:** because the key never leaves memory, a restart fails the investigation (`LLM_KEY_UNAVAILABLE`) instead of keeping the key.
+
 ## 3. Supabase posture (ADR-015)
 
 - The backend is the only client. The extension holds no Supabase URL or key; the anon/publishable and service_role keys aren't used at all.

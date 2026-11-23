@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0–M7 engineering done (2026-11-23). M6 launch items are with the owner; M8 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** All phases M0–M8 engineering done (2026-11-23). M6 launch items and the real-host check (G-133) are with the owner. Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -396,7 +396,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 | M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | **Done** (2026-11-23; shared rate limits deferred, G-134) |
 | M6 | Developer experience, hardening, launch | P1 | Docs, landing section, abuse controls, load test, terms, launch checklist | **Engineering done** (2026-11-23); launch checklist with the owner |
 | M7 | OAuth 2.1 authorization | P2 | Spec-compliant auth (Protected Resource Metadata, `WWW-Authenticate`) | **Done** (2026-11-23; built-in OAuth server, real-host check pending, G-133) |
-| M8 | Bring your own LLM key | P2 | Full Trust (LLM signals) + Fit/Alignment on the caller's key | Not started |
+| M8 | Bring your own LLM key | P2 | Full Trust (LLM signals) + Fit/Alignment on the caller's key | **Done** (2026-11-23; Fit/Alignment from the request deferred, G-135) |
 
 Dependency graph:
 
@@ -1044,6 +1044,31 @@ graph LR
 
 - With a test key on a real provider, full-mode results match the extension's Trust output for the eval fixtures, within tolerance.
 - The log audit proves caller keys never appear in logs or the database.
+
+
+### Completion notes (Phase M8)
+
+> **Status: Done (2026-11-23), Trust and recommendation only.** Fit and Alignment from a profile sent in the request are deferred (G-135). Tested with fake and mock providers. A run with a real provider key against the eval fixtures is with the owner, since it needs a paid key.
+
+**Delivered:**
+
+- **`OpenAICompatibleProvider`** (`/chat/completions`): tries `json_schema` first, falls back to `json_object`, and does one repair with the same validation as Gemini. The key goes in the `Authorization` header only, and its `repr` never shows the key. Gemini calls reuse `GeminiProvider` with the caller's key.
+- **`byok_service`:**
+  - `validate()`: needs the key, a sane model name, and a public `https` `base_url` (openai_compatible only).
+  - Keys are held in memory per investigation (15-minute expiry) and taken once by the pipeline.
+  - `provider_for()` builds the provider, routing custom `base_url`s through `GuardedTransport`.
+- **Request:** `InvestigationRequestV1.mode` (`evidence` | `full`) and `llm {provider, model, base_url}`. The key comes only from the `X-LLM-Api-Key` header, on REST and on MCP (`investigate_job(mode, llm_provider, llm_model, llm_base_url)`).
+- **Pipeline:** full-mode API investigations (`analysis_mode='full'`, `source='api'`, `engine_versions.mode='full_byok'`) run the full pipeline (normalisation, evidence analysis, Trust with AI signals, narrative) on the caller's LLM. A missing key fails as `LLM_KEY_UNAVAILABLE`. Full mode skips the 24-hour cache and costs one unit.
+- **Contract (additive):** `EvidenceReportV1.recommendation {label, explanation, key_concerns}`; the snapshot has been regenerated.
+- **Tests:**
+  - Provider unit tests (5): bearer key, `json_schema` → `json_object` fallback with repair, errors without the key.
+  - `test_byok.py` (3): the caller's key is used and never appears in logs or the investigation row, and is dropped after use; settings validation (missing key, `http` or private `base_url`, mismatched settings); a lost key fails cleanly.
+- **Docs:** API_V1 (full mode and errors), MCP.md, SECURITY_PRIVACY §2g.
+
+**Limits:**
+
+1. **Same process only:** full mode runs in the API process (`RUN_MODE=all`). A separate `worker.py` can't see the key, by design.
+2. **Fit and Alignment:** they need a stateless profile in the request (validated with the existing models). Recorded as G-135.
 
 ---
 

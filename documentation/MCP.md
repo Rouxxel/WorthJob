@@ -66,6 +66,12 @@ Results use the same `EvidenceReportV1` format as the REST API, described in [AP
 - **No WorthJob AI is involved:** scores come from deterministic rules, so `trust.basis` is `deterministic` and `confidence` is at most `medium`. Your agent's own LLM makes the final decision.
 - **LinkedIn:** WorthJob never reads LinkedIn pages, so pass the advert text as `description_text`.
 
+### Full mode on your own LLM key
+
+`investigate_job(..., mode="full", llm_provider="openai_compatible" | "gemini", llm_model?, llm_base_url?)` runs the full AI-assisted Trust analysis, adding a `recommendation`, on **your** LLM key.
+- **The key:** add it to your MCP client's configuration as a second header, `X-LLM-Api-Key`, never as a tool argument. It's used in memory for that investigation only.
+- **Cost:** one unit per investigation, plus your own LLM cost.
+
 ## 4. Resources and prompt
 
 | Name | Type | Content |

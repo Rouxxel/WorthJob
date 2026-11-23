@@ -16,6 +16,7 @@ visible here; extension reports, with their profile snapshots, never are (ADR-00
 import asyncio
 import time
 import uuid
+from typing import Optional
 
 # Third-party imports
 from sqlalchemy import select
@@ -32,7 +33,7 @@ from src.models.public_models import (
     InvestigationRequestV1,
 )
 from src.resources.db.orm import InvestigationOrm, JobOrm
-from src.services import evidence_report_service, investigation_service
+from src.services import byok_service, evidence_report_service, investigation_service
 from src.services.investigation_pipeline import is_manual_only
 from src.services.investigation_runner import InvestigationRunner
 from src.services.retrieval.url_guard import UrlBlockedError, check_url_shape
@@ -72,13 +73,25 @@ async def create(
     caller: ApiCaller,
     body: InvestigationRequestV1,
     runner: InvestigationRunner,
+    llm_api_key: Optional[str] = None,
 ) -> tuple[InvestigationAcceptedV1, int]:
     """
-    Start (or reuse) an evidence-mode investigation.
+    Start (or reuse) an evidence-mode investigation, or a full-mode one on the caller's own LLM
+    key (``mode="full"``, key from the ``X-LLM-Api-Key`` header; M8).
 
     Returns:
         tuple[InvestigationAcceptedV1, int]: The response and its HTTP status (202 new, 200 reused).
     """
+    llm = None
+    if body.mode == "full":
+        settings = body.llm
+        if settings is None:
+            raise AppError(400, "LLM_SETTINGS_INVALID", "mode=full needs llm.provider.")
+        llm = byok_service.validate(
+            settings.provider, llm_api_key, settings.model, settings.base_url
+        )
+    elif body.llm is not None:
+        raise AppError(400, "LLM_SETTINGS_INVALID", "llm settings are only used with mode=full.")
     investigation, reused = await investigation_service.start_evidence(
         session,
         caller.user,
@@ -86,6 +99,7 @@ async def create(
         description_text=body.description_text,
         api_key_id=caller.key.id if caller.key else None,
         runner=runner,
+        llm=llm,
     )
     if reused:
         report = await evidence_report_service.load_evidence_report(session, investigation)

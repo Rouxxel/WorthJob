@@ -12,7 +12,7 @@ Starting investigations, reporting their status and returning reports.
 * URLs are normalized so the same advertisement maps to one shared job.
 * Candidate-profile and preference **snapshots** are frozen into the
   investigation when it is created (PRD §5.3).
-* A daily per-user quota (``ANALYZE_DAILY_QUOTA_PER_USER``) caps expensive
+* A daily per-user quota (the account's plan, ``config_file.json → plans``) caps expensive
   analysis on top of the per-user rate limit (PRD §17).
 * Another user's investigation is indistinguishable from a missing one (404).
 """
@@ -47,7 +47,7 @@ from src.resources.db.repositories.investigation_repository import (
     SnapshotRepository,
 )
 from src.services.investigation_pipeline import is_manual_only
-from src.services import evidence_report_service, mcp_quota_service, plan_service
+from src.services import byok_service, evidence_report_service, mcp_quota_service, plan_service
 from src.services import analytics_service, report_service
 from src.services.investigation_pipeline import STAGE_LABELS
 from src.services.investigation_runner import InvestigationRunner
@@ -152,6 +152,7 @@ async def start_evidence(  # pylint: disable=too-many-arguments
     description_text: Optional[str],
     api_key_id: Optional[uuid.UUID],
     runner: InvestigationRunner,
+    llm: Optional["byok_service.LLMConfig"] = None,
 ) -> tuple[InvestigationOrm, bool]:
     """
     Create an evidence-mode investigation for the public API / MCP (ADR-0019, ADR-0021).
@@ -192,7 +193,7 @@ async def start_evidence(  # pylint: disable=too-many-arguments
             "description as text instead.",
         )
     job = await JobRepository(session).get_or_create(normalized)
-    if description is None:
+    if description is None and llm is None:
         reusable = await evidence_report_service.find_reusable(session, user.id, job.id)
         if reusable is not None:
             return reusable, True
@@ -202,23 +203,29 @@ async def start_evidence(  # pylint: disable=too-many-arguments
         status="queued",
         progress_pct=0,
         source="api",
-        analysis_mode="evidence",
+        analysis_mode="full" if llm else "evidence",
         api_key_id=api_key_id,
         manual_job_description=description,
         engine_versions={
             "plan": plan_service.effective_plan_id(user),
             "features": ["trust"],
-            "mode": "evidence",
+            "mode": "full_byok" if llm else "evidence",
         },
     )
     await runner.prepare(session, investigation.id)
     await session.commit()
+    if llm is not None:
+        byok_service.hold(investigation.id, llm)  # in memory only, never stored
     runner.schedule(investigation.id)
     await analytics_service.track(
         "job_scan_started",
         user_id=user.id,
         is_test=user.is_test_account,
-        properties={"domain": normalized.domain, "source": "api", "mode": "evidence"},
+        properties={
+            "domain": normalized.domain,
+            "source": "api",
+            "mode": "full_byok" if llm else "evidence",
+        },
     )
     return investigation, False
 

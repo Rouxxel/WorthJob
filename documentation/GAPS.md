@@ -125,6 +125,7 @@ Last updated: 2026-11-22 (Phase 10 in progress).
 
 | G-130 | "Analyze this page" is covered by unit tests (fake DOM, mock `chrome`) and backend integration tests, but not yet checked in a real Chrome on InfoJobs, StepStone and Indeed pages. | Medium | Owner + Dev | Next manual test |
 
+| G-135 | **Full mode (BYO key) covers Trust and the recommendation only:** Fit and Alignment from a candidate profile and preferences sent in the request aren't implemented yet (MCP plan M8 task 3). | Low | Dev | When an MCP customer asks for it |
 | G-134 | **Rate limits aren't shared across API instances** (slowapi keeps counters in each process). Database quotas (MCP units, daily analyses, concurrency) are exact; per-minute limits are per instance. Configure slowapi's Redis storage before running more than one API instance. | Low | Dev | Before scaling out |
 | G-133 | **MCP host compatibility not checked by a person:** the MCP endpoint is verified with the official SDK client (in memory and over Streamable HTTP), but not yet in MCP Inspector or a real MCP host (static bearer headers, revision 2026-07-28 support). | Medium | Owner | MCP M4 |
 | G-132 | **MCP tier** (€9.99/month, Free plus MCP/API access with a separate quota) and **donations** are planned, not built; see [ROADMAP.md](ROADMAP.md) and [MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md). | Medium | Owner + Dev | MCP M0–M6 |

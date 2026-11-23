@@ -14,7 +14,7 @@ errors become MCP tool errors (``CODE: message``), never stack traces.
 
 # Native imports
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
 # Third-party imports
 from mcp.server import MCPServer
@@ -31,6 +31,7 @@ from src.models.public_models import (
     EvidenceReportV1,
     InvestigationAcceptedV1,
     InvestigationRequestV1,
+    LLMSettingsV1,
 )
 from src.resources.db.engine import get_sessionmaker
 from src.services import oauth_service, public_api_service
@@ -108,7 +109,7 @@ def register(server: MCPServer) -> None:
         )
 
     @server.tool(annotations={"readOnlyHint": False, "openWorldHint": True, "idempotentHint": True})
-    async def investigate_job(
+    async def investigate_job(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         ctx: Context,
         url: str = Field(..., description="Job advertisement URL."),
         description_text: Optional[str] = Field(
@@ -120,6 +121,17 @@ def register(server: MCPServer) -> None:
             le=MAX_TOOL_WAIT_SECONDS,
             description="Seconds to wait for the result.",
         ),
+        mode: Literal["evidence", "full"] = Field(
+            default="evidence",
+            description="full: AI-assisted Trust with your own LLM key (X-LLM-Api-Key header).",
+        ),
+        llm_provider: Optional[Literal["gemini", "openai_compatible"]] = Field(
+            default=None, description="mode=full: your LLM API type."
+        ),
+        llm_model: Optional[str] = Field(default=None, description="mode=full: model name."),
+        llm_base_url: Optional[str] = Field(
+            default=None, description="mode=full, openai_compatible: https API root."
+        ),
     ) -> InvestigationAcceptedV1:
         """
         Investigate a job advertisement: read the advert, research the employer, and score
@@ -128,10 +140,20 @@ def register(server: MCPServer) -> None:
         `wait_seconds` and includes the full result in `report` when it's ready; otherwise call
         get_investigation with the returned investigation_id.
         """
-        body = InvestigationRequestV1(url=url, description_text=description_text)
+        llm = (
+            LLMSettingsV1(provider=llm_provider, model=llm_model, base_url=llm_base_url)
+            if mode == "full" and llm_provider
+            else None
+        )
+        body = InvestigationRequestV1(
+            url=url, description_text=description_text, mode=mode, llm=llm
+        )
+        llm_key = {k.lower(): v for k, v in (ctx.headers or {}).items()}.get("x-llm-api-key")
 
         async def action(session, caller):
-            accepted, _ = await public_api_service.create(session, caller, body, get_runner())
+            accepted, _ = await public_api_service.create(
+                session, caller, body, get_runner(), llm_key
+            )
             if accepted.report is None and wait_seconds > 0:
                 report = await public_api_service.get(
                     session, caller, accepted.investigation_id, wait_seconds, MAX_TOOL_WAIT_SECONDS

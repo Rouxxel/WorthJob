@@ -121,6 +121,14 @@ class PublicError(BaseModel):
     message: str = Field(..., description="Plain-language explanation.")
 
 
+class RecommendationV1(BaseModel):
+    """Overall recommendation (full mode only; evidence mode leaves the decision to the caller)."""
+
+    label: str = Field(..., description="worth_applying, proceed_with_caution, verify_first, ...")
+    explanation: Optional[str] = Field(default=None, description="Why.")
+    key_concerns: list[str] = Field(default_factory=list, description="Main concerns.")
+
+
 class EvidenceReportV1(BaseModel):
     """Public API / MCP investigation result (schema_version 1)."""
 
@@ -137,8 +145,23 @@ class EvidenceReportV1(BaseModel):
     verification_steps: list[str] = Field(default_factory=list, description="What to check next.")
     degradations: list[str] = Field(default_factory=list, description="Steps that ran degraded.")
     error: Optional[PublicError] = Field(default=None, description="Failure or input needed.")
+    recommendation: Optional[RecommendationV1] = Field(
+        default=None, description="Full mode only (your own LLM key, M8)."
+    )
     untrusted_content_notice: str = Field(
         default=UNTRUSTED_CONTENT_NOTICE, description="Prompt-injection guidance for agents."
+    )
+
+
+class LLMSettingsV1(BaseModel):
+    """Your own LLM for full mode. The key goes in the X-LLM-Api-Key header, never here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Literal["gemini", "openai_compatible"] = Field(..., description="LLM API type.")
+    model: Optional[str] = Field(default=None, max_length=100, description="Model name.")
+    base_url: Optional[str] = Field(
+        default=None, max_length=300, description="openai_compatible only: https API root."
     )
 
 
@@ -146,6 +169,12 @@ class InvestigationRequestV1(BaseModel):
     """Body of POST /v1/investigations."""
 
     model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["evidence", "full"] = Field(
+        default="evidence",
+        description="evidence: no LLM (default). full: AI-assisted Trust with your own LLM key.",
+    )
+    llm: Optional[LLMSettingsV1] = Field(default=None, description="Required for mode=full.")
 
     url: str = Field(..., min_length=1, max_length=2048, description="Job advertisement URL.")
     description_text: Optional[str] = Field(

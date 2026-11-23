@@ -60,7 +60,7 @@ from src.resources.db.orm import (
 from src.resources.db.repositories.investigation_repository import PipelineRepository
 from src.models.llm.analysis_schemas import EvidenceAnalysis, JobNormalization
 from src.models.llm.engine_schemas import AlignmentSignals, FitMapping
-from src.services import analytics_service, prompt_service, research_service
+from src.services import analytics_service, byok_service, prompt_service, research_service
 from src.services.findings import validate_findings
 from src.services.narrative_service import narrate
 from src.services.recommendation_service import (
@@ -401,6 +401,25 @@ async def _none():
 EVIDENCE_CONFIDENCE_CAP = "medium"
 
 
+async def _llm_for(investigation: InvestigationOrm):
+    """
+    WorthJob's LLM, or for full-mode API investigations the caller's own (M8). A full-mode
+    investigation whose key isn't in this process's memory fails as ``LLM_KEY_UNAVAILABLE``.
+    """
+    if investigation.source != "api" or investigation.analysis_mode != "full":
+        return providers.get_llm_provider()
+    config = byok_service.take(investigation.id)
+    if config is not None:
+        return byok_service.provider_for(config)
+    async with get_sessionmaker()() as session:
+        await PipelineRepository(session).mark_failed(
+            investigation.id,
+            "LLM_KEY_UNAVAILABLE",
+            "The LLM key for this investigation is no longer available. Please send it again.",
+        )
+    raise _StopPipeline()
+
+
 async def _complete_evidence_mode(
     investigation: InvestigationOrm, trust, stored_analysis: dict, extracted, is_test: bool
 ) -> None:
@@ -603,7 +622,7 @@ async def run(investigation_id: uuid.UUID) -> None:
                 await _needs_manual_input(investigation_id, "manual_too_short")
         else:
             extracted = await _fetch_and_extract(investigation)
-        llm = providers.get_llm_provider()
+        llm = await _llm_for(investigation)
         degradations: list[str] = []
         # Evidence mode (public API / MCP, ADR-0019): no WorthJob LLM calls at any stage
         evidence_mode = investigation.analysis_mode == "evidence"

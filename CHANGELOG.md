@@ -6,6 +6,11 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M8:** full mode on the caller's own LLM key (`mode=full`, key in the `X-LLM-Api-Key` header, REST and MCP).
+  - **Providers:** Gemini, or any OpenAI-compatible API (a new provider; custom `base_url` must be public `https` and goes through the SSRF guard).
+  - **Key handling:** held in memory only, never stored or logged.
+  - **Result:** AI-assisted Trust and a `recommendation` block (additive to `EvidenceReportV1`).
+  - **Deferred:** Fit and Alignment from the request (G-135).
 - **MCP layer, phase M7:** a built-in OAuth 2.1 authorization server for MCP apps (ADR-0026, migration 0013).
   - **Discovery:** RFC 8414 and RFC 9728 documents, plus a `WWW-Authenticate` challenge with `resource_metadata`.
   - **Clients:** dynamic client registration.

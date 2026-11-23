@@ -40,6 +40,20 @@ Usage: `GET /api-keys/usage` (from the extension; it needs the account's sign-in
 
 Only investigations created through the API are visible. Another account's id, or an extension report's id, returns `404 INVESTIGATION_NOT_FOUND`.
 
+### Full mode: your own LLM key (M8)
+
+By default every investigation runs in evidence mode, with no AI. To get the **full analysis** (AI-assisted Trust signals and an overall `recommendation`), run it on **your own LLM key**:
+
+```bash
+curl -s -X POST "$API/v1/investigations" -H "Authorization: Bearer $KEY"   -H "X-LLM-Api-Key: $YOUR_LLM_KEY" -H "Content-Type: application/json"   -d '{"url": "https://careers.acme.com/jobs/123", "mode": "full", "llm": {"provider": "openai_compatible", "model": "gpt-4o-mini"}}'
+```
+
+- **Providers:** `llm.provider` is `gemini` or `openai_compatible`. The latter covers OpenAI and any compatible API through `llm.base_url`, which must be a public `https` address.
+- **The key:** it goes **only** in the `X-LLM-Api-Key` header. It's held in memory for that investigation and never stored, logged or returned.
+- **Cost:** one MCP unit per investigation; the LLM cost is billed to your provider account. Full mode is never served from the 24-hour cache.
+- **Result:** `trust.basis` is `llm` and `recommendation` is filled in.
+- **Restarts:** if WorthJob restarts mid-run, the investigation fails with `LLM_KEY_UNAVAILABLE`; send it again.
+
 ## 4. Example
 
 ```bash
@@ -86,6 +100,10 @@ All errors are `{"error_code", "message"}`, with plain-language messages:
 | `MCP_CONCURRENCY_LIMIT` | 429 | Too many investigations running at once |
 | `RATE_LIMITED` | 429 | Too many requests per minute |
 | `API_KEY_ATTEMPTS` | 429 | Too many invalid keys from your address; wait a few minutes |
+| `LLM_KEY_REQUIRED` | 400 | `mode=full` without an `X-LLM-Api-Key` header |
+| `LLM_BASE_URL_BLOCKED` | 400 | `llm.base_url` isn't a public `https` address |
+| `LLM_SETTINGS_INVALID` | 400 | Missing `llm.provider`, `llm` sent without `mode=full`, or an invalid model or key format |
+| `LLM_KEY_UNAVAILABLE` | Result `error` | The key was lost (WorthJob restarted mid-run); send the request again |
 | `VALIDATION_ERROR` | 422 | Malformed body (unknown fields are rejected) |
 
 ## 7. Policy

@@ -67,7 +67,8 @@ async def create_investigation(
     """Start or reuse an investigation."""
     from src.services.investigation_runner import get_runner  # pylint: disable=import-outside-toplevel
 
-    del request
-    result, status = await public_api_service.create(session, caller, body, get_runner())
+    result, status = await public_api_service.create(
+        session, caller, body, get_runner(), request.headers.get("x-llm-api-key")
+    )
     response.status_code = status
     return result

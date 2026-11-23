@@ -30,6 +30,7 @@ from src.models.public_models import (
     JobDetails,
     PublicError,
     QualityScore,
+    RecommendationV1,
     RiskScore,
     TrustFinding,
     TrustResult,
@@ -114,6 +115,17 @@ def _trust(investigation: InvestigationOrm, risk: RiskReportOrm) -> TrustResult:
     )
 
 
+def _recommendation(investigation: InvestigationOrm) -> Optional[RecommendationV1]:
+    if investigation.analysis_mode == "evidence" or not investigation.recommendation_label:
+        return None
+    record = (investigation.analysis or {}).get("recommendation") or {}
+    return RecommendationV1(
+        label=investigation.recommendation_label,
+        explanation=record.get("explanation"),
+        key_concerns=[str(c) for c in (record.get("key_concerns") or [])][:5],
+    )
+
+
 def build_evidence_report(
     investigation: InvestigationOrm,
     job: JobOrm,
@@ -167,6 +179,7 @@ def build_evidence_report(
         verification_steps=list((risk.verification_steps if risk else None) or []),
         degradations=list((investigation.analysis or {}).get("degradations") or []),
         error=error,
+        recommendation=_recommendation(investigation) if status == "completed" else None,
     )
 
 
