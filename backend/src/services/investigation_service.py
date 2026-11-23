@@ -19,6 +19,7 @@ Starting investigations, reporting their status and returning reports.
 
 # Native imports
 import uuid
+from typing import Optional
 
 # Third-party imports
 from sqlalchemy import select
@@ -46,7 +47,7 @@ from src.resources.db.repositories.investigation_repository import (
     SnapshotRepository,
 )
 from src.services.investigation_pipeline import is_manual_only
-from src.services import plan_service
+from src.services import evidence_report_service, mcp_quota_service, plan_service
 from src.services import analytics_service, report_service
 from src.services.investigation_pipeline import STAGE_LABELS
 from src.services.investigation_runner import InvestigationRunner
@@ -140,6 +141,84 @@ async def start(
         },
     )
     return InvestigationCreated(investigation_id=investigation.id, status="queued")
+
+
+async def start_evidence(  # pylint: disable=too-many-arguments
+    session: AsyncSession,
+    user: UserOrm,
+    *,
+    url: str,
+    description_text: Optional[str],
+    api_key_id: Optional[uuid.UUID],
+    runner: InvestigationRunner,
+) -> tuple[InvestigationOrm, bool]:
+    """
+    Create an evidence-mode investigation for the public API / MCP (ADR-0019, ADR-0021).
+
+    No profile snapshots (ADR-0024), separate MCP quota, and a recent completed result for the
+    same job is reused at no cost when no description is supplied.
+
+    Parameters:
+        session (AsyncSession): Open session (committed here).
+        user (UserOrm): The API key's owner.
+        url (str): Job advertisement URL.
+        description_text (str | None): The advert text, if the caller already has it.
+        api_key_id (uuid.UUID | None): The key that made the request.
+        runner (InvestigationRunner): Background runner.
+
+    Returns:
+        tuple[InvestigationOrm, bool]: The investigation and whether it was reused (0 units).
+
+    Raises:
+        AppError: 400 ``URL_INVALID`` / ``URL_BLOCKED`` / ``RETRIEVAL_MANUAL_ONLY``,
+            403 ``MCP_PLAN_REQUIRED``, 429 ``MCP_QUOTA_EXCEEDED`` / ``MCP_CONCURRENCY_LIMIT``.
+    """
+    normalized = normalize_job_url(url)
+    try:
+        check_url_shape(normalized.normalized_url)
+    except UrlBlockedError:
+        raise AppError(
+            400,
+            "URL_BLOCKED",
+            "This address can't be analysed (local or private network, or a non-standard port).",
+        ) from None
+    description = (description_text or "").strip() or None
+    if description is None and is_manual_only(normalized.normalized_url):
+        raise AppError(
+            400,
+            "RETRIEVAL_MANUAL_ONLY",
+            "This site's terms don't allow automatic reading of its job pages. Send the job "
+            "description as text instead.",
+        )
+    job = await JobRepository(session).get_or_create(normalized)
+    if description is None:
+        reusable = await evidence_report_service.find_reusable(session, user.id, job.id)
+        if reusable is not None:
+            return reusable, True
+    await mcp_quota_service.check_can_investigate(session, user)
+    investigation = await InvestigationRepository(session, user.id).add(
+        job_id=job.id,
+        status="queued",
+        progress_pct=0,
+        source="api",
+        analysis_mode="evidence",
+        api_key_id=api_key_id,
+        manual_job_description=description,
+        engine_versions={
+            "plan": plan_service.effective_plan_id(user),
+            "features": ["trust"],
+            "mode": "evidence",
+        },
+    )
+    await session.commit()
+    runner.schedule(investigation.id)
+    await analytics_service.track(
+        "job_scan_started",
+        user_id=user.id,
+        is_test=user.is_test_account,
+        properties={"domain": normalized.domain, "source": "api", "mode": "evidence"},
+    )
+    return investigation, False
 
 
 async def submit_manual_input(

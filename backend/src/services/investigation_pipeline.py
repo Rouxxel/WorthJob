@@ -398,6 +398,64 @@ async def _none():
     return None
 
 
+EVIDENCE_CONFIDENCE_CAP = "medium"
+
+
+async def _complete_evidence_mode(
+    investigation: InvestigationOrm, trust, stored_analysis: dict, extracted, is_test: bool
+) -> None:
+    """
+    Finish an evidence-mode investigation: deterministic Trust only, no label, no narrative.
+
+    Trust confidence is capped at ``medium`` because no LLM evidence analysis ran (ADR-0019).
+    """
+    if trust.confidence == "high":
+        trust.confidence = EVIDENCE_CONFIDENCE_CAP
+    async with get_sessionmaker()() as session:
+        session.add(
+            RiskReportOrm(
+                investigation_id=investigation.id,
+                scam_risk=trust.scam_risk,
+                ghost_job_risk=trust.ghost_job_risk,
+                transparency=trust.transparency,
+                trust_score=trust.trust_score,
+                confidence=trust.confidence,
+                critical_flags=trust.critical_flags,
+                findings=trust.findings,
+                verification_steps=trust.verification_steps,
+            )
+        )
+        await session.commit()
+    await _set(
+        investigation.id,
+        "completed",
+        100,
+        stage=None,
+        completed_at=datetime.now(UTC),
+        recommendation_label=None,
+        overall_score=None,
+        confidence=trust.confidence,
+        weights_used={"trust": trust.weights},
+        analysis={**stored_analysis, "mode": "evidence", "trust_basis": "deterministic"},
+        engine_versions={
+            **(investigation.engine_versions or {}),
+            "pipeline": PIPELINE_VERSION,
+            "extraction": EXTRACTION_VERSION,
+            "llm": "none",
+            "research": providers.get_research_provider().name,
+            "trust": TRUST_ENGINE_VERSION,
+            "mode": "evidence",
+        },
+    )
+    log_handler.info("Investigation %s completed (evidence mode)", investigation.id)
+    await analytics_service.track(
+        "job_scan_completed",
+        user_id=investigation.user_id,
+        is_test=is_test,
+        properties={"pipeline": PIPELINE_VERSION, "source": extracted.source, "mode": "evidence"},
+    )
+
+
 def combine_engines(trust, fit, alignment, excluded: Optional[set[str]] = None) -> Recommendation:
     """Feed the three engine outputs to the recommendation service (the only place they meet)."""
     positives = [f["statement"] for f in trust.findings if f["direction"] == "reassurance"]
@@ -547,7 +605,13 @@ async def run(investigation_id: uuid.UUID) -> None:
             extracted = await _fetch_and_extract(investigation)
         llm = providers.get_llm_provider()
         degradations: list[str] = []
-        normalized = await _normalize(llm, extracted, degradations)
+        # Evidence mode (public API / MCP, ADR-0019): no WorthJob LLM calls at any stage
+        evidence_mode = investigation.analysis_mode == "evidence"
+        normalized = (
+            _normalization_fallback(extracted)
+            if evidence_mode
+            else await _normalize(llm, extracted, degradations)
+        )
         await _set(investigation_id, "extracting", 40, extracted_job=extracted.to_dict())
 
         research = None
@@ -565,7 +629,7 @@ async def run(investigation_id: uuid.UUID) -> None:
                 )
                 if research.coverage == "none":
                     degradations.append("research:unavailable")
-            elif status == "analyzing":
+            elif status == "analyzing" and not evidence_mode:
                 candidate_snapshot = investigation.candidate_profile_snapshot
                 career_direction = ((candidate_snapshot or {}).get("data") or {}).get(
                     "career_direction"
@@ -613,7 +677,9 @@ async def run(investigation_id: uuid.UUID) -> None:
             "scoring",
             95,
             analysis=stored_analysis,
-            prompt_versions={
+            prompt_versions={}
+            if evidence_mode
+            else {
                 "job_normalization": f"v{prompt_service.ACTIVE_VERSIONS['job_normalization']}",
                 "evidence_analysis": f"v{prompt_service.ACTIVE_VERSIONS['evidence_analysis']}",
                 "fit_mapping": f"v{prompt_service.ACTIVE_VERSIONS['fit_mapping']}",
@@ -636,6 +702,9 @@ async def run(investigation_id: uuid.UUID) -> None:
         evidence=research.evidence,
         research_coverage=research.coverage,
     )
+    if evidence_mode:
+        await _complete_evidence_mode(investigation, trust, stored_analysis, extracted, is_test)
+        return
     features = _features(investigation)
     fit = (
         assess_fit(

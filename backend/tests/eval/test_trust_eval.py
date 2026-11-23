@@ -120,3 +120,34 @@ def test_agreement_summary(capsys):
                 f"  {status} {fixture_id:28} {scores} {actual['label']:22} {actual['confidence']}"
             )
     assert agreed == len(rows)
+
+
+def evaluate_evidence_mode(fixture):
+    """Same fixture with no LLM evidence analysis (public API / MCP evidence mode, ADR-0019)."""
+    return assess_trust(
+        extracted={
+            "source": "fetched",
+            "description_text": fixture["text"],
+            **fixture.get("extracted", {}),
+        },
+        normalized={"work_mode": "unknown", **fixture["normalized"]},
+        evidence_analysis={},
+        evidence=_evidence(fixture),
+        research_coverage=fixture["research"]["coverage"],
+        today=TODAY,
+    )
+
+
+def test_evidence_mode_never_raises_false_critical_flags(capsys):
+    """Deterministic-only Trust may miss LLM-detected signals, but must not invent critical ones."""
+    rows = [(f, evaluate_evidence_mode(f)) for f in DATA["fixtures"]]
+    expected_critical = [f["id"] for f, _ in rows if f["expected"]["critical"]]
+    caught = [f["id"] for f, r in rows if f["expected"]["critical"] and r.critical_flags]
+    false_critical = [
+        f["id"] for f, r in rows if r.critical_flags and not f["expected"]["critical"]
+    ]
+    with capsys.disabled():
+        print(f"\nEvidence mode: critical caught {len(caught)}/{len(expected_critical)} {caught}")
+    assert not false_critical, false_critical
+    for _, result in rows:
+        assert all(flag["evidence_ids"] for flag in result.critical_flags)

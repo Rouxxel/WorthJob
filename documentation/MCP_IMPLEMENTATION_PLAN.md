@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0 and M1 done (2026-11-23); M2 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0, M1 and M2 done (2026-11-23); M3 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -231,7 +231,7 @@ Implementation: one `analysis_mode` branch at the top of `investigation_pipeline
   },
   "trust": {
     "basis": "deterministic",
-    "trust_score": 0, "trust_band": "low | moderate | good",
+    "trust_score": { "score": 0, "band": "limited | moderate | good" },
     "scam_risk": { "score": 0, "band": "low | moderate | high" },
     "ghost_job_risk": { "score": 0, "band": "low | moderate | high" },
     "transparency": { "score": 0, "band": "limited | moderate | good" },
@@ -390,7 +390,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 |---|---|---|---|---|
 | M0 | Spike, compatibility and decisions | P1 | SDK v2 mounted in FastAPI on a branch, deps resolve, ADRs written, open questions answered | **Done** (2026-11-23) |
 | M1 | MCP plan, API keys, separate quota | P1 | `mcp` plan, key create/list/revoke in Settings, quota service | **Done** (2026-11-23) |
-| M2 | Evidence-mode investigations | P1 | `analysis_mode = evidence` with 0 LLM calls, `EvidenceReportV1` contract | Not started |
+| M2 | Evidence-mode investigations | P1 | `analysis_mode = evidence` with 0 LLM calls, `EvidenceReportV1` contract | **Done** (2026-11-23) |
 | M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | Not started |
 | M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | Not started |
 | M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | Not started |
@@ -633,6 +633,49 @@ graph LR
 
 - 12 of 12 eval fixtures produce a valid `EvidenceReportV1` with 0 LLM calls.
 - Critical scam fixtures still raise critical flags from the deterministic signals. Any that don't are recorded as known limits of evidence mode.
+
+
+### Completion notes (Phase M2)
+
+> **Status: Done (2026-11-23).** Exit criteria met:
+> - All 12 eval fixtures run through deterministic-only Trust.
+> - Both critical scam fixtures (`scam_training_fee`, `scam_starter_kit`) still raise evidence-backed critical flags, with no false critical flags.
+> - An end-to-end integration test proves **zero LLM calls**: the LLM provider is replaced by one that fails the test if called.
+
+**Delivered:**
+
+- **Pipeline:** `investigations.analysis_mode = "evidence"` makes `run()` use deterministic normalisation (`_normalization_fallback`), skip evidence analysis, Fit, Alignment and the narrative, and finish through `_complete_evidence_mode()`. That function:
+  - stores the deterministic Trust result and caps its confidence at `medium`;
+  - sets no recommendation label;
+  - records `engine_versions.llm = "none"` and `analysis.trust_basis = "deterministic"`.
+- **Contract:** `src/models/public_models.py → EvidenceReportV1` (schema version 1).
+  - Every score is a number plus a band: `RiskScore` (low/moderate/high) and `QualityScore` (limited/moderate/good), with the extension's thresholds.
+  - Critical flags and findings cite evidence ids, snippets are capped at 300 characters, and `untrusted_content_notice` is included.
+- **Mapping:** `src/services/evidence_report_service.py`: `build_evidence_report()` / `load_evidence_report()` (any status, with `error` for failed or needs-input) and `find_reusable()`.
+- **Service:** `investigation_service.start_evidence()`, the entry point for M3 and M4:
+  - Applies the SSRF guard.
+  - `RETRIEVAL_MANUAL_ONLY` for LinkedIn URLs without text. Text the caller already has is accepted and never fetched.
+  - Reuses a recent completed result for the same user and job at **0 units**, and checks the MCP quota otherwise.
+  - Takes no profile snapshots (ADR-0024) and records the API key.
+- **Config:** `api.cache_hours` (24) and `api.retention_days` (30). The retention purge now also deletes API investigations older than 30 days.
+- **Tests:**
+  - `tests/integration/test_evidence_mode.py`: zero LLM calls, contract, reuse, policy, quota gating, expiry.
+  - `tests/unit/test_evidence_contract.py`: additive-only check against `tests/contract/investigation_v1.schema.json`, snapshot freshness, bands.
+  - An evidence-mode eval check.
+  - Backend: 560 pass, 96% coverage.
+- **No migration:** M1's 0011 already added the columns.
+
+**Findings:**
+
+1. **Deterministic signals catch the critical scams in the fixture set** (fee requests, starter kits). LLM-only signals, such as subtle impersonation, are the known limit of evidence mode; bring-your-own-key full mode (M8) covers them.
+2. **Reuse is per user,** not across users, so investigation ownership stays simple (another user's id is still a 404).
+3. **Updating the contract:** after an additive change, regenerate the snapshot:
+
+   ```bash
+   python -c "import json; from src.models.public_models import EvidenceReportV1 as M; open('tests/contract/investigation_v1.schema.json','w').write(json.dumps(M.model_json_schema(), indent=2, sort_keys=True) + chr(10))"
+   ```
+
+   Removing or renaming a field fails CI.
 
 ---
 

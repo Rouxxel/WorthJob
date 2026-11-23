@@ -220,6 +220,20 @@ Contract for PRD §11, stable from Phase 2. **From Phase 5:** `trust.availabilit
 
 `POST /jobs/analyze` returns `429 ANALYZE_QUOTA_EXCEEDED` once today's analyses are used up; deleted reports still count. There's no payment endpoint yet. `users.plan` is set by an admin: `UPDATE worthjob.users SET plan = 'plus' WHERE email = '…';`.
 
+### Public result contract: `EvidenceReportV1` (MCP plan, phase M2)
+
+The public API (M3) and MCP tools (M4) return `EvidenceReportV1`, defined in `src/models/public_models.py` with its JSON Schema snapshot in `backend/tests/contract/investigation_v1.schema.json`. Its fields:
+- `schema_version` (`"1"`), `investigation_id`, `status` (`queued`, `running`, `completed`, `needs_input`, `failed`), `mode`, `created_at`, `completed_at`.
+- `job` (title, company, location, work mode, employment type, salary, dates, official domain, source URL).
+- `trust`:
+  - `basis` (`deterministic` in evidence mode) and `confidence`;
+  - `trust_score` and `transparency` as `{score, band: limited|moderate|good}`;
+  - `scam_risk` and `ghost_job_risk` as `{score, band: low|moderate|high}`;
+  - `critical_flags` and `findings`, each citing evidence ids.
+- `evidence` (`ev_0` is the advert; snippets of 300 characters or fewer), `unknowns`, `verification_steps`, `degradations`, `error` (`{code, message}`), `untrusted_content_notice`.
+
+Within version 1, fields are only ever added.
+
 ### API keys and MCP usage (MCP plan, phase M1)
 
 Owner endpoints, authenticated with the user's JWT (`Authorization: Bearer <access_token>`). The API keys they create are for the public API and the MCP server (phases M3–M4), not for these endpoints.

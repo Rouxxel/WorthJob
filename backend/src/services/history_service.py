@@ -184,7 +184,8 @@ async def submit_feedback(
 
 async def purge_expired(now: Optional[datetime] = None) -> int:
     """
-    Hard-delete soft-deleted reports and old failed investigations (retention policy).
+    Hard-delete soft-deleted reports, old failed investigations and expired public API / MCP
+    investigations (``api.retention_days``, ADR-0024).
 
     Returns:
         int: Number of investigations purged (0 without a database).
@@ -196,6 +197,7 @@ async def purge_expired(now: Optional[datetime] = None) -> int:
     now = now or datetime.now(UTC)
     deleted_before = now - timedelta(days=cfg["deleted_report_days"])
     failed_before = now - timedelta(days=cfg["failed_investigation_days"])
+    api_before = now - timedelta(days=int(config_loader["api"]["retention_days"]))
     async with sessionmaker() as session:
         result = await session.execute(
             delete(InvestigationOrm).where(
@@ -204,6 +206,10 @@ async def purge_expired(now: Optional[datetime] = None) -> int:
                     and_(
                         InvestigationOrm.status == "failed",
                         InvestigationOrm.created_at < failed_before,
+                    ),
+                    and_(
+                        InvestigationOrm.source == "api",
+                        InvestigationOrm.created_at < api_before,
                     ),
                 )
             )

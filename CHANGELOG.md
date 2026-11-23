@@ -6,6 +6,11 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M2:** evidence-mode investigations (`analysis_mode = "evidence"`) for the public API and MCP.
+  - **No LLM:** zero LLM calls; deterministic Trust with confidence capped at medium and no label.
+  - **Contract:** `EvidenceReportV1` (scores with bands, evidence-cited flags, 300-character snippets, untrusted-content notice), snapshot-tested for additive-only changes.
+  - **Reuse:** a recent result for the same job costs 0 units.
+  - **Policy:** LinkedIn URLs need the caller's text; API results expire after 30 days.
 - **MCP layer, phase M1** ([MCP_IMPLEMENTATION_PLAN.md](documentation/MCP_IMPLEMENTATION_PLAN.md)):
   - **MCP plan:** everything in Pro plus MCP access, €14.99/month, the highest tier. `config_file.json → plans.mcp` holds its separate quota (100 units a day, 2,000 a month, 3 at once and 5 keys; placeholders). Pro now upgrades to MCP, and admins get MCP as the highest tier.
   - **API keys:** `POST/GET /api-keys`, `DELETE /api-keys/{key_id}`. Keys are HMAC-hashed with `API_KEY_PEPPER`, shown once, scoped and revocable.

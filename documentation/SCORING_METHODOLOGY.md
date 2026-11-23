@@ -237,6 +237,16 @@ The **only** component that combines the engines. It's pure and deterministic.
   - at most 6 sentences.
 - Anything invalid falls back to the template explanation (unit-tested).
 
+## 11b. Evidence mode (public API / MCP, ADR-0019)
+
+Public API and MCP investigations run **without any LLM call**:
+- Job fields come from deterministic extraction (JSON-LD, page text).
+- The Trust engine runs on its deterministic signals only (`evidence_analysis = {}`): fee and payment requests, contact channels, dates and listing age, official-domain and careers-page evidence, research coverage.
+- **Confidence is capped at `medium`**, because no evidence interpretation ran.
+- There's **no recommendation label;** the caller's own LLM decides.
+- Results return each score as a number and a band: risk (scam, ghost job) is low below 35, moderate 35–64 and high from 65; quality (trust, transparency) is limited, moderate or good with the same thresholds. `trust.basis = "deterministic"`.
+- **Eval:** both critical scam fixtures are still flagged in evidence mode, with no false critical flags (`test_evidence_mode_never_raises_false_critical_flags`).
+
 ## 12. Evaluation
 
 `backend/tests/eval/trust_fixtures.json` holds 12 labelled synthetic ads (legitimate, scam, ghost-like, sparse) with expected bands, labels, critical flags and confidence. `pytest -m eval -s` prints per-fixture scores and the agreement (currently **12/12**). It runs in CI (`ci-backend` unit job), nightly (`eval.yml`) and in `scripts/ci_local`. Labelling guide: [TESTING.md](TESTING.md#eval-harness).

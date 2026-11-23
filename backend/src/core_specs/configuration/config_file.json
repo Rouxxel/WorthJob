@@ -322,5 +322,9 @@
                 "max_api_keys": 5
             }
         }
+    },
+    "api": {
+        "cache_hours": 24,
+        "retention_days": 30
     }
 }
