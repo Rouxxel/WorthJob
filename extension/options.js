@@ -11,11 +11,13 @@ import { completenessHint } from './lib/profile.js';
 import { isUpgrade, keyActivity, mcpClientConfig, mcpUsageText, planSummary, UPGRADE_COMING_SOON } from './lib/plan.js';
 import { el, labelText } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
+import { initBetaNotice } from './lib/beta_notice.js';
 import { friendlyMessage, setAdminMode } from './lib/errors.js';
 import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
 
 const storage = createStorage();
 attachSilentHealthPing(document, createSilentHealthPing({ getBaseUrl: () => getBackendBaseUrl(storage) }));
+initBetaNotice(document, storage);
 let auth;
 const api = createApiClient({
   getBaseUrl: () => getBackendBaseUrl(storage),

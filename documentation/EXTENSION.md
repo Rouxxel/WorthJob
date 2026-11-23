@@ -97,6 +97,14 @@ npm run package    # dist/worthjob-extension-<version>.zip
 
 Load unpacked from `chrome://extensions`, then reload the extension after code changes (the side panel reloads when reopened). Inspect the panel with right-click → **Inspect**, and the service worker from the extension card.
 
+## Beta notice
+
+Every page shows a **Beta** badge next to its title. It can't be hidden, because WorthJob is an early test version.
+
+Below the header, a banner explains what beta means:
+- **Hiding it:** its **×** button hides it on every WorthJob page for good. The choice is saved as `betaNoticeDismissed` in local extension storage and survives sign-out.
+- **No flash:** the banner starts hidden in the HTML and `lib/beta_notice.js` shows it only if it wasn't dismissed.
+
 ## API & MCP access (Settings, MCP plan)
 
 Shown when `plan.mcp_access` is true (the MCP plan; admins).

@@ -21,11 +21,13 @@ import {
 } from './lib/profile.js';
 import { el } from './lib/render.js';
 import { createStorage } from './lib/storage.js';
+import { initBetaNotice } from './lib/beta_notice.js';
 import { friendlyMessage, setAdminMode } from './lib/errors.js';
 import { attachSilentHealthPing, createSilentHealthPing } from './lib/health_ping.js';
 
 const storage = createStorage();
 attachSilentHealthPing(document, createSilentHealthPing({ getBaseUrl: () => getBackendBaseUrl(storage) }));
+initBetaNotice(document, storage);
 let auth;
 const api = createApiClient({
   getBaseUrl: () => getBackendBaseUrl(storage),

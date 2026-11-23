@@ -21,6 +21,7 @@ export const STORAGE_KEYS = Object.freeze({
   authExpiresAt: 'authExpiresAt',
   authUser: 'authUser',
   currentInvestigationId: 'currentInvestigationId',
+  betaNoticeDismissed: 'betaNoticeDismissed',
 });
 
 /** Storage keys left behind by earlier builds that are removed on install/update. */

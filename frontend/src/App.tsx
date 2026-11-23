@@ -1,7 +1,20 @@
+import { useState } from 'react';
 import InstallButton from './components/InstallButton';
 
 const DONATION_URL: string = import.meta.env.VITE_DONATION_URL ?? '';
 const EARLY_ACCESS_URL: string = import.meta.env.VITE_EARLY_ACCESS_URL ?? '';
+// Remembers that the visitor hid the beta notice (the "Beta" badge always stays). Local storage
+// on this device only, set only when the visitor asks (see documentation/legal/COOKIES.md).
+const BETA_NOTICE_KEY = 'worthjob.betaNoticeDismissed';
+
+function betaNoticeDismissed(): boolean {
+  try {
+    return window.localStorage.getItem(BETA_NOTICE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 const MCP_GUIDE_URL = 'https://github.com/Rouxxel/WorthJob/blob/main/documentation/MCP.md';
 // Drafts until reviewed (documentation/legal/README.md); swap for website pages once published
 const LEGAL_BASE = 'https://github.com/Rouxxel/WorthJob/blob/main/documentation/legal';
@@ -52,11 +65,27 @@ const LABELS = [
 ];
 
 export default function App() {
+  const [showBetaNotice, setShowBetaNotice] = useState(() => !betaNoticeDismissed());
+  const hideBetaNotice = () => {
+    setShowBetaNotice(false);
+    try {
+      window.localStorage.setItem(BETA_NOTICE_KEY, '1');
+    } catch {
+      // Storage unavailable (private mode): hidden for this visit only
+    }
+  };
   return (
     <div className="min-h-screen">
-      <div role="note" className="border-b border-warning/40 bg-warning/10 px-6 py-2 text-center text-sm text-text">
-        <strong className="text-warning">Beta:</strong> WorthJob is an early test version. Results can be wrong or incomplete, features and plans may change, and our privacy policy and terms are drafts under review. Please treat it as a work in progress.
-      </div>
+      {showBetaNotice && (
+        <div role="note" className="flex items-start justify-center gap-3 border-b border-warning/40 bg-warning/10 px-6 py-2 text-sm text-text">
+          <p className="text-center">
+            <strong className="text-warning">Beta:</strong> WorthJob is an early test version. Results can be wrong or incomplete, features and plans may change, and our privacy policy and terms are drafts under review. Please treat it as a work in progress.
+          </p>
+          <button type="button" onClick={hideBetaNotice} aria-label="Hide this notice" title="Hide this notice (the Beta label stays)" className="shrink-0 px-1 text-lg leading-none text-muted hover:text-text">
+            ×
+          </button>
+        </div>
+      )}
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <a href="#top" className="flex items-center gap-3">
           <img src="/icon-48.png" alt="" width={36} height={36} className="rounded-lg" />

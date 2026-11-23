@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Dismissible beta notice:** the Beta banner in the extension (side panel, Settings, onboarding) and on the landing page has a × button that hides it for good on that device. The **Beta** badge always stays. The choice is stored locally (extension storage / `localStorage`) and documented in COOKIES.md.
 - **MCP plan audit follow-ups:**
   - **Suspension covers OAuth:** the admin suspension endpoint also revokes OAuth tokens (`oauth_tokens_revoked`).
   - **Admin metrics:** MCP figures gain units per day, anonymised top keys and the result-cache hit rate.

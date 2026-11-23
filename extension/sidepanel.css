@@ -685,6 +685,9 @@ h1, h2, h3, .card-title, summary.card-title, .score-title, .recommendation .labe
   vertical-align: middle;
 }
 .beta-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0 12px 10px;
   padding: 8px 10px;
   border: 1px solid var(--warning);
@@ -694,4 +697,24 @@ h1, h2, h3, .card-title, summary.card-title, .score-title, .recommendation .labe
   font-size: 12px;
   line-height: 1.45;
 }
-
+.beta-banner[hidden] {
+  display: none;
+}
+.beta-banner p {
+  flex: 1;
+  margin: 0;
+}
+.beta-dismiss {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.beta-dismiss:hover,
+.beta-dismiss:focus-visible {
+  color: var(--text);
+}

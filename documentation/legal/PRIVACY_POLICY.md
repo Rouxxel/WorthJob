@@ -85,7 +85,8 @@ The extension keeps these in Chrome's local extension storage, on your device on
 - a copy of your account details (email, plan);
 - the server address;
 - the analysis currently in progress;
-- a random install id for statistics.
+- a random install id for statistics;
+- whether you hid the beta notice.
 
 It uses no cookies and no trackers. Signing out removes the token and account details. The website sets no cookies (see [COOKIES.md](COOKIES.md)).
 
