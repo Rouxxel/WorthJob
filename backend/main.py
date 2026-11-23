@@ -17,12 +17,13 @@ import asyncio
 import os
 import sys
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 # Third-party imports
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.routing import Route
 from slowapi.errors import RateLimitExceeded
 
 # Configuration (validated first: the app refuses to start on invalid settings)
@@ -69,6 +70,7 @@ from src.api_endpoints.routers.profile.upload_cv import router as profile_upload
 from src.api_endpoints.routers.profile.get_cv import router as profile_get_cv_router
 from src.api_endpoints.routers.profile.delete_cv import router as profile_delete_cv_router
 from src.api_endpoints.routers.users.get_me import router as users_me_router
+from src.mcp_server.server import ExactPathApp, build_mcp_app, build_mcp_server
 
 # psycopg's async mode cannot run on Windows' default ProactorEventLoop
 if sys.platform == "win32":
@@ -97,7 +99,13 @@ async def lifespan(_app: FastAPI):
             log_handler.warning("Startup recovery skipped: %s", type(exc).__name__)
     await check_storage_on_startup()
     purge_task = asyncio.create_task(purge_loop(), name="retention-purge")
-    yield
+    async with AsyncExitStack() as stack:
+        mcp_server = getattr(_app.state, "mcp_server", None)
+        if mcp_server is not None:
+            # A mounted app's own lifespan never runs: the host must start the MCP session manager
+            await stack.enter_async_context(mcp_server.session_manager.run())
+            log_handler.info("MCP server enabled at /mcp")
+        yield
     purge_task.cancel()
     await get_runner().shutdown()
     await dispose_engine()
@@ -159,6 +167,14 @@ def create_app() -> FastAPI:
     application.include_router(profile_upload_cv_router)
     application.include_router(profile_get_cv_router)
     application.include_router(profile_delete_cv_router)
+
+    # MCP server (Streamable HTTP) at /mcp, only when enabled (MCP_IMPLEMENTATION_PLAN.md)
+    if settings.mcp_enabled:
+        mcp_server = build_mcp_server()
+        application.state.mcp_server = mcp_server
+        mcp_app = build_mcp_app(mcp_server)
+        application.router.routes.append(Route("/mcp", endpoint=ExactPathApp(mcp_app, "/mcp")))
+        application.mount("/mcp", mcp_app)
     return application
 
 

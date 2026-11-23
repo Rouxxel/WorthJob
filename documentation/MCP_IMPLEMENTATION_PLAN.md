@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** Not started. Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0 done (2026-11-23); M1 next. Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -388,7 +388,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 
 | Phase | Name | Priority | Outcome | Status |
 |---|---|---|---|---|
-| M0 | Spike, compatibility and decisions | P1 | SDK v2 mounted in FastAPI on a branch, deps resolve, ADRs written, open questions answered | Not started |
+| M0 | Spike, compatibility and decisions | P1 | SDK v2 mounted in FastAPI on a branch, deps resolve, ADRs written, open questions answered | **Done** (2026-11-23) |
 | M1 | MCP plan, API keys, separate quota | P1 | `mcp` plan, key create/list/revoke in Settings, quota service | Not started |
 | M2 | Evidence-mode investigations | P1 | `analysis_mode = evidence` with 0 LLM calls, `EvidenceReportV1` contract | Not started |
 | M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | Not started |
@@ -441,6 +441,53 @@ graph LR
 - A `/mcp` hello tool works from MCP Inspector against a local `python main.py`.
 - Dependencies resolve and `pip-audit` is clean (or exceptions are documented).
 - Quota numbers are decided.
+
+### Completion notes (Phase M0)
+
+> **Status: Done (2026-11-23).** The SDK runs inside the API, dependencies are pinned and audited, ADR-0017 to ADR-0025 are written. Two items move to the owner or later phases: the MCP Inspector and real-host check, and the quota numbers (see findings 5 and 6).
+
+**Delivered:**
+
+- **Dependencies:** `mcp==2.3.0` plus three transitive pins (`httpx2==2.16.0`, `httpcore2==2.16.0`, `sse-starlette==3.7.0`). The newest releases of those three were under 7 days old, so older compatible versions are pinned. Everything resolves with no changes to existing pins (FastAPI 0.163.0, Starlette 1.10.0, pydantic 2.14.3), `pip check` is clean, and `pip-audit -r requirements.txt` finds no vulnerabilities.
+- **`src/mcp_server/server.py`:**
+  - `build_mcp_server()` creates an `MCPServer` with server instructions (job text is untrusted data) and one read-only tool, `worthjob_status`.
+  - `build_mcp_app()` builds a Streamable HTTP app: stateless, JSON responses, DNS-rebinding protection for localhost plus `PUBLIC_BASE_URL`'s host.
+  - `ExactPathApp` serves `/mcp` without a redirect.
+- **`main.py`:** mounts the server at `/mcp` only when `MCP_ENABLED=true`. The lifespan runs the MCP session manager.
+- **Settings:** `MCP_ENABLED` (default `false`), `PUBLIC_BASE_URL` (required in production when MCP is enabled), and the derived `mcp_allowed_hosts`. Documented in `.env.example`, `DEVELOPMENT.md` and `render.yaml`; Render keeps MCP off.
+- **Tests:** `tests/unit/test_mcp_server.py` (6 tests):
+  - the tool surface and annotations, in memory;
+  - disabled by default (404);
+  - served at `/mcp` and `/mcp/` with no redirect;
+  - the rest of the API unaffected;
+  - a foreign `Host` gets 421 and the public host is allowed;
+  - the production rule for `PUBLIC_BASE_URL`.
+
+  The full backend suite passes (533 tests, 96% coverage).
+- **Docs:** ADR-0017 to ADR-0025.
+
+**Findings:**
+
+1. **Verified over real Streamable HTTP:** with `python main.py` and `MCP_ENABLED=true`, the SDK `Client` connects to `http://127.0.0.1:<port>/mcp`, negotiates **protocol 2026-07-28** and calls the tool.
+2. **Mounting pitfalls:**
+   - A mounted MCP app's own lifespan never runs, so the host lifespan must enter `session_manager.run()`.
+   - `Mount("/mcp")` answers `POST /mcp` with a **307** to `/mcp/`, which some hosts don't follow for POST, hence `ExactPathApp`.
+   - Without a host allowlist, every request on a real hostname gets **421**, hence `PUBLIC_BASE_URL`.
+3. **New per-request requirements in revision 2026-07-28:**
+   - Requests must carry `params._meta` with `io.modelcontextprotocol/protocolVersion` and `clientCapabilities`.
+   - An `Mcp-Method` header must match the body's method, or the server returns `400` (`-32020`).
+   - SDK clients do this automatically; hand-written HTTP clients (REST-style automation) must not use `/mcp`, which is one more reason REST v1 exists (ADR-0017).
+4. **Tasks extension:** its wire types exist in `mcp_types` for 2026-07-28, but **SDK 2.3.0 has no server-side Tasks helper.** M4 uses the start-and-poll baseline (`wait_seconds` and `get_investigation`); Tasks waits for SDK support.
+5. **Cost per investigation (from configuration, not yet billed live):**
+   - Up to **6 Tavily basic searches** (`TAVILY_MAX_QUERIES_PER_INVESTIGATION`), plus up to **2 Tavily extract** calls when a page blocks direct reading.
+   - Evidence mode skips the LLM-suggested research queries, so it usually uses fewer.
+   - Gemini: 0 in evidence mode.
+   - **Open Question 1 (quota numbers) stays open for the owner:** it depends on the Tavily plan price per credit and on the plan's included Pro usage.
+6. **Not done in M0:**
+   - The interactive **MCP Inspector** check.
+   - Checking which real MCP hosts accept static bearer headers and the 2026-07-28 revision.
+
+   Both need a person at the UI; they're folded into M4's exit criteria (at least one real host) and recorded as GAPS G-133.
 
 ---
 

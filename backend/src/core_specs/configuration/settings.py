@@ -114,6 +114,12 @@ class Settings(BaseSettings):
     # --- CORS ---
     allowed_origins: str = "http://localhost:8000"
 
+    # --- MCP server and public API (MCP_IMPLEMENTATION_PLAN.md) ---
+    mcp_enabled: bool = False
+    # Public URL the API is served at (e.g. https://worthjob.onrender.com); its host is allowed by
+    # the MCP transport's DNS-rebinding protection. Localhost is always allowed.
+    public_base_url: Optional[str] = Field(default=None, pattern=r"^https?://[^/\s]+/?$")
+
     # --- AI provider ---
     llm_provider: Literal["gemini", "fake"] = "fake"
     gemini_api_key: Optional[SecretStr] = None
@@ -192,6 +198,8 @@ class Settings(BaseSettings):
             value = getattr(self, name)
             if value is not None and "<" in value.get_secret_value():
                 problems.append(f"{name.upper()} still contains a <placeholder>")
+        if self.mcp_enabled and self.app_env == "production" and not self.public_base_url:
+            problems.append("PUBLIC_BASE_URL is required when MCP_ENABLED=true in production")
         if problems:
             raise ValueError("; ".join(problems))
         return self
@@ -206,6 +214,14 @@ class Settings(BaseSettings):
     def allowed_origins_list(self) -> list[str]:
         """CORS origins as a list."""
         return _split_csv(self.allowed_origins)
+
+    @property
+    def mcp_allowed_hosts(self) -> list[str]:
+        """Host headers the MCP endpoint accepts: localhost plus PUBLIC_BASE_URL's host."""
+        hosts = ["localhost", "127.0.0.1"]
+        if self.public_base_url:
+            hosts.append(self.public_base_url.split("://", 1)[1].rstrip("/").split(":")[0].lower())
+        return [h for host in dict.fromkeys(hosts) for h in (host, f"{host}:*")]
 
     @property
     def admin_emails_list(self) -> list[str]:

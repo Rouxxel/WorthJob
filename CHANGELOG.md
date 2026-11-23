@@ -6,6 +6,11 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M0** ([MCP_IMPLEMENTATION_PLAN.md](documentation/MCP_IMPLEMENTATION_PLAN.md)):
+  - **Server:** the official MCP Python SDK v2 (`mcp==2.3.0`), with pinned transitive packages that are each at least 7 days old, is mounted in the API at `/mcp`. It uses Streamable HTTP and protocol 2026-07-28, and is off unless `MCP_ENABLED=true`.
+  - **Preview tool:** `worthjob_status`.
+  - **Host protection:** requests are accepted only for localhost and `PUBLIC_BASE_URL`'s host.
+  - **Decisions:** ADR-0017 to ADR-0025.
 - **MCP plan price:** €14.99/month (was €11.99), still everything in Pro plus MCP access, the highest tier.
 - **Side-panel results:** after an analysis, the side panel shows the recommendation plus **Trust, Candidate Fit and Personal Alignment**, each with its score and a one-line takeaway.
   - Trust shows scam and ghost-job risk, or the number of critical warnings.

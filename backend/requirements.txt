@@ -18,3 +18,8 @@ pypdf==7.1.0
 httpx==0.28.1
 boto3==1.44.3
 python-multipart==0.0.33
+# MCP server (official SDK v2; MCP_IMPLEMENTATION_PLAN.md M0). Transitive pins keep every release >= 7 days old
+mcp==2.3.0
+httpx2==2.16.0
+httpcore2==2.16.0
+sse-starlette==3.7.0

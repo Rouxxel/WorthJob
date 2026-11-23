@@ -39,6 +39,8 @@ Or run `start.bat` / `start.sh`, which do the same and then start the server.
 | `STORAGE_BACKEND` / `LOCAL_STORAGE_ROOT` / `SUPABASE_STORAGE_S3_*` | Phase 6 | `local` (default) keeps CVs in `backend/data/storage/` (gitignored, excluded from Docker images). `supabase` needs the private `cv-documents` bucket and S3 keys from Storage → S3 configuration; the API logs at startup whether storage is reachable |
 | `SUPABASE_STORAGE_S3_*` | From Phase 6 | Supabase → Storage → S3 configuration |
 | `ALLOWED_ORIGINS` | Yes | Add `chrome-extension://<your extension id>` (from `chrome://extensions`) |
+| `MCP_ENABLED` | No (default `false`) | Serve the MCP server at `/mcp` ([MCP_IMPLEMENTATION_PLAN.md](MCP_IMPLEMENTATION_PLAN.md)) |
+| `PUBLIC_BASE_URL` | When MCP is enabled in production | Public URL of the API, for example `https://worthjob.onrender.com`. Requests to `/mcp` with any other host get `421` |
 
 Connection strings can be pasted as `postgresql://…`; the API converts them to `postgresql+psycopg://`, and adds `sslmode=require` for Supabase hosts. Percent-encode special characters in the password (`@` → `%40`, `#` → `%23`, `&` → `%26`).
 
