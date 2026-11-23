@@ -165,6 +165,12 @@ def _failure_window(client: str) -> deque:
     return window
 
 
+def record_auth_failure(client: Optional[str]) -> None:
+    """Count a failed authentication for ``client`` (shared by API keys and OAuth tokens)."""
+    if client:
+        _failure_window(client).append(time.monotonic())
+
+
 def reset_auth_failures() -> None:
     """Forget failed-attempt counters (tests)."""
     _failures.clear()

@@ -1,58 +1,36 @@
-"""OAuth 2.1 for MCP with Supabase Auth as the authorization server (MCP plan phase M7)."""
+"""Built-in OAuth 2.1 authorization server for MCP clients (MCP plan phase M7, ADR-0026)."""
 
 import asyncio
-import time
+import base64
+import hashlib
+import secrets
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
-import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec
 
-from src.services import oauth_service
-from src.services.investigation_runner import get_runner
 from tests.integration.conftest import run_sql
-from tests.integration.test_mcp_tools import call_tool, rpc
+from tests.integration.test_mcp_tools import rpc
 
 pytestmark = pytest.mark.integration
 
-ISSUER = "https://abcdefghijklmnopqrst.supabase.co/auth/v1"
-PRIVATE_KEY = ec.generate_private_key(ec.SECP256R1())
 EMAIL = "oauth.agent@company.co.uk"
-
-
-def token(email=EMAIL, **overrides):
-    claims = {
-        "iss": ISSUER,
-        "aud": "authenticated",
-        "sub": "5b1c5a0e-1111-4c5a-9f00-000000000001",
-        "email": email,
-        "role": "authenticated",
-        "client_id": "mcp-client-1",
-        "exp": int(time.time()) + 600,
-        **overrides,
-    }
-    return jwt.encode(claims, PRIVATE_KEY, algorithm="ES256", headers={"kid": "test-key"})
+PASSWORD = "Str0ng!Passw0rd"
+REDIRECT = "http://127.0.0.1:33418/callback"
 
 
 @pytest.fixture
-async def api(clean_db, settings_env, monkeypatch):
-    """MCP with OAuth on; the Supabase JWKS lookup returns the test key."""
+async def api(clean_db, settings_env):
     from main import create_app  # pylint: disable=import-outside-toplevel
     from src.resources.db import engine as db_engine  # pylint: disable=import-outside-toplevel
 
-    async def signing_key(_token):
-        return PRIVATE_KEY.public_key()
-
-    monkeypatch.setattr(oauth_service, "_signing_key", signing_key)
     await db_engine.dispose_engine()
     settings_env(
         DATABASE_URL=clean_db,
         MCP_ENABLED="true",
         MCP_OAUTH_ENABLED="true",
-        SUPABASE_AUTH_URL=ISSUER,
         API_KEY_PEPPER="o" * 64,
         PUBLIC_BASE_URL="https://worthjob.onrender.com",
-        TEST_ACCOUNT_DOMAINS="example.com",
     )
     app = create_app()
     started, stop = asyncio.Event(), asyncio.Event()
@@ -72,75 +50,175 @@ async def api(clean_db, settings_env, monkeypatch):
     await db_engine.dispose_engine()
 
 
-async def account(api, clean_db, email=EMAIL, plan="mcp"):
+def pkce():
+    verifier = secrets.token_urlsafe(48)
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
+    return verifier, challenge
+
+
+async def account(api, clean_db, plan="mcp"):
+    await api.post("/auth/register", json={"email": EMAIL, "password": PASSWORD})
+    run_sql(clean_db, "UPDATE worthjob.users SET plan = %s WHERE email = %s", (plan, EMAIL))
+
+
+async def register(api):
     response = await api.post(
-        "/auth/register", json={"email": email, "password": "Str0ng!Passw0rd"}
+        "/oauth/register", json={"client_name": "Test Agent", "redirect_uris": [REDIRECT]}
     )
-    run_sql(clean_db, "UPDATE worthjob.users SET plan = %s WHERE email = %s", (plan, email))
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    assert response.status_code == 201, response.text
+    return response.json()["client_id"]
 
 
-async def test_protected_resource_metadata_and_challenge(api):
-    for path in (
-        "/.well-known/oauth-protected-resource",
-        "/.well-known/oauth-protected-resource/mcp",
-    ):
-        document = (await api.get(path)).json()
-        assert document["resource"] == "https://worthjob.onrender.com/mcp"
-        assert document["authorization_servers"] == [ISSUER]
-    challenge = await rpc(api, None, "tools/list")
-    assert challenge.status_code == 401
-    assert (
-        'resource_metadata="https://worthjob.onrender.com/.well-known/oauth-protected-resource/mcp"'
-        in (challenge.headers["www-authenticate"])
-    )
-
-
-async def test_oauth_token_runs_tools_as_the_matching_account(api, clean_db, fake_fetch):
-    await account(api, clean_db)
-    listed = await rpc(api, token(), "tools/list")
-    assert listed.status_code == 200
-    result = await call_tool(
-        api,
-        token(email=EMAIL.upper()),
-        "investigate_job",
-        {"url": "https://jobs.example.com/oauth/1", "wait_seconds": 15},
-    )
-    assert not result.get("isError"), result
-    assert result["structuredContent"]["report"]["status"] == "completed"
-    await get_runner().wait_idle()
-    assert run_sql(clean_db, "SELECT source, api_key_id FROM worthjob.investigations") == [
-        ("api", None)
-    ]
-
-
-async def test_rejected_tokens(api, clean_db):
-    await account(api, clean_db)
-    await account(api, clean_db, email="pro.only@company.co.uk", plan="pro")
-    hs256 = jwt.encode(
-        {
-            "iss": ISSUER,
-            "aud": "authenticated",
-            "sub": "x",
-            "email": EMAIL,
-            "exp": int(time.time()) + 600,
-        },
-        "s" * 64,
-    )
-    cases = {
-        "expired": (token(exp=int(time.time()) - 10), 401, "OAUTH_TOKEN_INVALID"),
-        "wrong issuer": (token(iss="https://evil.supabase.co/auth/v1"), 401, "OAUTH_TOKEN_INVALID"),
-        "wrong audience": (token(aud="anon"), 401, "OAUTH_TOKEN_INVALID"),
-        "symmetric": (hs256, 401, "OAUTH_TOKEN_INVALID"),
-        "unknown account": (token(email="stranger@company.co.uk"), 403, "OAUTH_ACCOUNT_NOT_FOUND"),
-        "no MCP plan": (token(email="pro.only@company.co.uk"), 403, "MCP_PLAN_REQUIRED"),
+async def authorize(api, client_id, challenge, decision="allow", password=PASSWORD):
+    params = {
+        "response_type": "code",
+        "client_id": client_id,
+        "redirect_uri": REDIRECT,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "state": "xyz",
     }
-    for name, (bearer, status, code) in cases.items():
-        response = await rpc(api, bearer, "tools/list")
-        assert (response.status_code, response.json()["error_code"]) == (status, code), name
+    page = await api.get("/oauth/authorize", params=params)
+    assert page.status_code == 200 and "Test Agent" in page.text
+    assert page.headers["x-frame-options"] == "DENY"
+    return await api.post(
+        "/oauth/authorize",
+        data={**params, "email": EMAIL, "password": password, "decision": decision},
+    )
 
 
-async def test_api_keys_still_work_with_oauth_on(api, clean_db):
-    jwt_headers = await account(api, clean_db)
-    secret = (await api.post("/api-keys", json={"name": "k"}, headers=jwt_headers)).json()["secret"]
-    assert (await rpc(api, secret, "tools/list")).status_code == 200
+async def full_flow(api):
+    client_id = await register(api)
+    verifier, challenge = pkce()
+    redirect = await authorize(api, client_id, challenge)
+    assert redirect.status_code == 302
+    query = parse_qs(urlsplit(redirect.headers["location"]).query)
+    assert query["state"] == ["xyz"]
+    tokens = await api.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": query["code"][0],
+            "redirect_uri": REDIRECT,
+            "client_id": client_id,
+            "code_verifier": verifier,
+        },
+    )
+    assert tokens.status_code == 200, tokens.text
+    return client_id, query["code"][0], verifier, tokens.json()
+
+
+async def test_discovery(api):
+    server = (await api.get("/.well-known/oauth-authorization-server")).json()
+    assert server["issuer"] == "https://worthjob.onrender.com"
+    assert server["code_challenge_methods_supported"] == ["S256"]
+    resource = (await api.get("/.well-known/oauth-protected-resource/mcp")).json()
+    assert resource["authorization_servers"] == ["https://worthjob.onrender.com"]
+    challenge = await rpc(api, None, "tools/list")
+    assert (
+        challenge.status_code == 401
+        and "resource_metadata=" in challenge.headers["www-authenticate"]
+    )
+
+
+async def test_full_pkce_flow_refresh_and_revoke(api, clean_db):
+    await account(api, clean_db)
+    client_id, code, verifier, tokens = await full_flow(api)
+    assert tokens["access_token"].startswith("wj_oat_") and tokens["refresh_token"].startswith(
+        "wj_ort_"
+    )
+    assert (await rpc(api, tokens["access_token"], "tools/list")).status_code == 200
+    # Codes are single-use
+    reused = await api.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": REDIRECT,
+            "client_id": client_id,
+            "code_verifier": verifier,
+        },
+    )
+    assert reused.json()["error"] == "invalid_grant"
+    # Refresh rotates: the old pair stops working
+    refreshed = (
+        await api.post(
+            "/oauth/token",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": tokens["refresh_token"],
+                "client_id": client_id,
+            },
+        )
+    ).json()
+    assert (await rpc(api, tokens["access_token"], "tools/list")).status_code == 401
+    again = await api.post(
+        "/oauth/token",
+        data={
+            "grant_type": "refresh_token",
+            "refresh_token": tokens["refresh_token"],
+            "client_id": client_id,
+        },
+    )
+    assert again.json()["error"] == "invalid_grant"
+    assert (await rpc(api, refreshed["access_token"], "tools/list")).status_code == 200
+    # Revocation
+    assert (
+        await api.post("/oauth/revoke", data={"token": refreshed["access_token"]})
+    ).status_code == 200
+    assert (await rpc(api, refreshed["access_token"], "tools/list")).status_code == 401
+    assert run_sql(
+        clean_db, "SELECT count(*) FROM worthjob.oauth_tokens WHERE revoked_at IS NULL"
+    ) == [(0,)]
+
+
+async def test_rejections(api, clean_db):
+    await account(api, clean_db)
+    client_id = await register(api)
+    verifier, challenge = pkce()
+    # Wrong verifier
+    redirect = await authorize(api, client_id, challenge)
+    code = parse_qs(urlsplit(redirect.headers["location"]).query)["code"][0]
+    wrong = await api.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": REDIRECT,
+            "client_id": client_id,
+            "code_verifier": "x" * 50,
+        },
+    )
+    assert wrong.json()["error"] == "invalid_grant"
+    # Unregistered redirect URI: an error page, never a redirect
+    bad = await api.get(
+        "/oauth/authorize",
+        params={
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": "https://evil.example/cb",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+    )
+    assert bad.status_code == 400 and "location" not in bad.headers
+    # Deny
+    denied = await authorize(api, client_id, challenge, decision="deny")
+    assert parse_qs(urlsplit(denied.headers["location"]).query)["error"] == ["access_denied"]
+    # Wrong password: the page again, no code
+    failed = await authorize(api, client_id, challenge, password="Wrong!Passw0rd")
+    assert failed.status_code == 200 and "match a WorthJob account" in failed.text
+    # Non-https redirect URIs can't be registered
+    insecure = await api.post("/oauth/register", json={"redirect_uris": ["http://evil.example/cb"]})
+    assert insecure.json()["error"] == "invalid_redirect_uri"
+    assert verifier
+
+
+async def test_mcp_plan_required(api, clean_db):
+    await account(api, clean_db, plan="pro")
+    client_id = await register(api)
+    _, challenge = pkce()
+    response = await authorize(api, client_id, challenge)
+    assert response.status_code == 200 and "MCP plan" in response.text

@@ -43,8 +43,8 @@ Requests without a valid key get `401` with `WWW-Authenticate: Bearer`. Revoking
 
 When `MCP_OAUTH_ENABLED=true`, MCP apps that support OAuth can connect with just the URL (`https://<your WorthJob API>/mcp`):
 1. The app finds WorthJob's sign-in server automatically.
-2. It opens WorthJob's page, where you enter the email of your WorthJob account and a one-time code.
-3. You approve the app.
+2. It opens WorthJob's sign-in page, where you enter your WorthJob email and password.
+3. You allow the app.
 
 The app then acts as your account, which needs the MCP plan. It can't see your CV, preferences or extension reports.
 

@@ -290,6 +290,34 @@
             "endpoint_prefix": "/analytics",
             "endpoint_tag": "analytics",
             "endpoint_route": "/admin/revoke-api-keys"
+        },
+        "oauth_register": {
+            "request_limit": 10,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/oauth",
+            "endpoint_tag": "oauth",
+            "endpoint_route": "/register"
+        },
+        "oauth_authorize": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/oauth",
+            "endpoint_tag": "oauth",
+            "endpoint_route": "/authorize"
+        },
+        "oauth_token": {
+            "request_limit": 60,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/oauth",
+            "endpoint_tag": "oauth",
+            "endpoint_route": "/token"
+        },
+        "oauth_revoke": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/oauth",
+            "endpoint_tag": "oauth",
+            "endpoint_route": "/revoke"
         }
     },
     "retention": {
@@ -380,5 +408,10 @@
         "reclaim_interval_seconds": 30,
         "stale_grace_seconds": 60,
         "max_attempts": 3
+    },
+    "oauth": {
+        "code_ttl_seconds": 300,
+        "access_token_ttl_seconds": 3600,
+        "refresh_token_ttl_days": 30
     }
 }

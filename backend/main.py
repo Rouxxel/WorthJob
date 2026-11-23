@@ -83,6 +83,11 @@ from src.api_endpoints.routers.public_v1.get_investigation import router as v1_g
 from src.api_endpoints.routers.public_v1.get_schema import router as v1_schema_router
 from src.api_endpoints.routers.analytics.revoke_api_keys import router as admin_revoke_keys_router
 from src.mcp_server.server import ExactPathApp, build_mcp_app, build_mcp_server
+from src.api_endpoints.routers.oauth.authorize import router as oauth_authorize_router
+from src.api_endpoints.routers.oauth.register import router as oauth_register_router
+from src.api_endpoints.routers.oauth.revoke import router as oauth_revoke_router
+from src.api_endpoints.routers.oauth.token import router as oauth_token_router
+from src.api_endpoints.routers.oauth.well_known import router as oauth_well_known_router
 from src.services import oauth_service
 
 # psycopg's async mode cannot run on Windows' default ProactorEventLoop
@@ -205,17 +210,15 @@ def create_app() -> FastAPI:
         application.state.mcp_server = mcp_server
         mcp_app = build_mcp_app(mcp_server)
         if oauth_service.enabled():
-            # OAuth Protected Resource Metadata (RFC 9728) for MCP clients (ADR-0026)
-            for path in (
-                "/.well-known/oauth-protected-resource",
-                "/.well-known/oauth-protected-resource/mcp",
+            # Built-in OAuth 2.1 authorization server for MCP clients (ADR-0026)
+            for oauth_router in (
+                oauth_well_known_router,
+                oauth_register_router,
+                oauth_authorize_router,
+                oauth_token_router,
+                oauth_revoke_router,
             ):
-                application.add_api_route(
-                    path,
-                    oauth_service.protected_resource_metadata,
-                    methods=["GET"],
-                    include_in_schema=False,
-                )
+                application.include_router(oauth_router)
         application.router.routes.append(Route("/mcp", endpoint=ExactPathApp(mcp_app, "/mcp")))
         application.mount("/mcp", mcp_app)
     return application

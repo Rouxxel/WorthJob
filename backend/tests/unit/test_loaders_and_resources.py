@@ -58,6 +58,10 @@ def test_config_has_only_worthjob_endpoints():
         "v1_check_url",
         "v1_schema",
         "analytics_admin_revoke_keys",
+        "oauth_register",
+        "oauth_authorize",
+        "oauth_token",
+        "oauth_revoke",
     }
 
 

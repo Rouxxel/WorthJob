@@ -159,3 +159,55 @@ class ApiKeyOrm(IdMixin, TimestampMixin, Base):
     last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthClientOrm(IdMixin, TimestampMixin, Base):
+    """
+    OAuth 2.1 public client (an MCP host), registered dynamically (RFC 7591) or by an admin.
+    ``id`` is the ``client_id``. Built-in authorization server, ADR-0026.
+    """
+
+    __tablename__ = "oauth_clients"
+
+    client_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    redirect_uris: Mapped[list[str]] = mapped_column(ARRAY(String(2048)), nullable=False)
+
+
+class OAuthCodeOrm(IdMixin, TimestampMixin, Base):
+    """Single-use authorization code (PKCE S256), stored as an HMAC, valid for minutes."""
+
+    __tablename__ = "oauth_codes"
+    __table_args__ = (Index("uq_oauth_codes_code_hash", "code_hash", unique=True),)
+
+    client_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("oauth_clients.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    code_hash: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False)
+    redirect_uri: Mapped[str] = mapped_column(String(2048), nullable=False)
+    code_challenge: Mapped[str] = mapped_column(String(128), nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthTokenOrm(IdMixin, TimestampMixin, Base):
+    """Access + refresh token pair (both stored as HMACs). Refresh tokens rotate on use."""
+
+    __tablename__ = "oauth_tokens"
+    __table_args__ = (
+        Index("uq_oauth_tokens_access_hash", "access_hash", unique=True),
+        Index("uq_oauth_tokens_refresh_hash", "refresh_hash", unique=True),
+        Index("ix_oauth_tokens_user_id", "user_id"),
+    )
+
+    client_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("oauth_clients.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    access_hash: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False)
+    refresh_hash: Mapped[bytes] = mapped_column(LargeBinary(32), nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False)
+    access_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    refresh_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
