@@ -52,6 +52,11 @@ def test_config_has_only_worthjob_endpoints():
         "api_keys_list",
         "api_keys_revoke",
         "api_keys_usage",
+        "v1_investigations_create",
+        "v1_investigations_get",
+        "v1_evidence_get",
+        "v1_check_url",
+        "v1_schema",
     }
 
 

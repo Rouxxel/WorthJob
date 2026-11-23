@@ -248,6 +248,41 @@
             "endpoint_prefix": "/api-keys",
             "endpoint_tag": "api-keys",
             "endpoint_route": "/usage"
+        },
+        "v1_investigations_create": {
+            "request_limit": 20,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/v1",
+            "endpoint_tag": "public-v1",
+            "endpoint_route": "/investigations"
+        },
+        "v1_investigations_get": {
+            "request_limit": 120,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/v1",
+            "endpoint_tag": "public-v1",
+            "endpoint_route": "/investigations/{investigation_id}"
+        },
+        "v1_evidence_get": {
+            "request_limit": 60,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/v1",
+            "endpoint_tag": "public-v1",
+            "endpoint_route": "/investigations/{investigation_id}/evidence"
+        },
+        "v1_check_url": {
+            "request_limit": 60,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/v1",
+            "endpoint_tag": "public-v1",
+            "endpoint_route": "/check-url"
+        },
+        "v1_schema": {
+            "request_limit": 30,
+            "unit_of_time_for_limit": "minute",
+            "endpoint_prefix": "/v1",
+            "endpoint_tag": "public-v1",
+            "endpoint_route": "/schema/investigation.json"
         }
     },
     "retention": {

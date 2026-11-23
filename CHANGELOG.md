@@ -6,6 +6,9 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **MCP layer, phase M3:** the public REST API v1 ([API_V1.md](documentation/API_V1.md)), served when `MCP_ENABLED=true`.
+  - **Endpoints:** `POST /v1/investigations` (evidence mode; reuse at 0 units), `GET /v1/investigations/{id}` (long-poll), `.../evidence`, `POST /v1/check-url` and the public `GET /v1/schema/investigation.json`.
+  - **Access:** scoped API keys, rate limits per key, and the separate MCP quota. Only investigations created through the API are visible.
 - **MCP layer, phase M2:** evidence-mode investigations (`analysis_mode = "evidence"`) for the public API and MCP.
   - **No LLM:** zero LLM calls; deterministic Trust with confidence capped at medium and no label.
   - **Contract:** `EvidenceReportV1` (scores with bands, evidence-cited flags, 300-character snippets, untrusted-content notice), snapshot-tested for additive-only changes.

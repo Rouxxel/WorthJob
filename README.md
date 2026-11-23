@@ -70,6 +70,7 @@ Run every CI check locally: `scripts/ci_local.ps1` (Windows) or `scripts/ci_loca
 | [Analytics](documentation/ANALYTICS.md) | Event dictionary, metrics, privacy guarantees |
 | [Roadmap](documentation/ROADMAP.md) | Planned: MCP tier (Pro + MCP, €14.99), Stripe payments, donations |
 | [MCP implementation plan](documentation/MCP_IMPLEMENTATION_PLAN.md) | Phases M0–M8 for the MCP layer and public API |
+| [Public API v1](documentation/API_V1.md) | REST API for automated workflows (MCP plan) |
 | [Data model](documentation/DATA_MODEL.md) | Tables, constraints, migration history |
 | [Security & privacy](documentation/SECURITY_PRIVACY.md) | Auth design, Supabase posture, logging and secrets rules |
 | [Migrations](migrations/README.md) | Schema-change workflow and SQL rules |

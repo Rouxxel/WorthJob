@@ -15,6 +15,7 @@ the endpoints in the server, plus key functions:
   (127.0.0.1 by default), so clients cannot spoof their IP.
 * ``user_or_ip_key``: limits authenticated routes per user (plan issue T5),
   falling back to the IP for anonymous or invalid tokens.
+* ``api_key_or_ip_key``: limits public API routes per API key (MCP plan M3).
 """
 
 # Third party libraries
@@ -47,4 +48,24 @@ def user_or_ip_key(request: Request) -> str:
             return f"user:{decode_access_token(token.strip())['sub']}"
         except AppError:
             pass
+    return f"ip:{get_remote_address(request)}"
+
+
+def api_key_or_ip_key(request: Request) -> str:
+    """
+    Rate-limit key for the public API: ``apikey:<digest>`` for a ``wj_live_`` bearer key, otherwise
+    ``ip:<address>``. The digest is an unkeyed SHA-256 prefix, never the key itself.
+
+    Parameters:
+        request (Request): Incoming request.
+
+    Returns:
+        str: The limiter bucket key.
+    """
+    import hashlib  # pylint: disable=import-outside-toplevel
+
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    token = token.strip()
+    if scheme.lower() == "bearer" and token.startswith("wj_live_"):
+        return f"apikey:{hashlib.sha256(token.encode()).hexdigest()[:24]}"
     return f"ip:{get_remote_address(request)}"

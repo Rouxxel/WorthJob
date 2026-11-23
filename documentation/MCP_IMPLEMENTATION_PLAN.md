@@ -1,7 +1,7 @@
 # WorthJob — MCP Layer Implementation Plan
 
 **Version:** 1.2 (2026-11-22: MCP plan price €14.99; 1.1 MCP plan = Pro + MCP, the highest tier; evidence mode returns Trust scores and risk bands. 1.0 initial plan)
-**Status:** In progress: M0, M1 and M2 done (2026-11-23); M3 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
+**Status:** In progress: M0–M3 done (2026-11-23); M4 next (waits for the owner's go-ahead). Planned work; see [ROADMAP.md](ROADMAP.md) §2 for the product summary and [GAPS.md](GAPS.md) G-132.
 **Based on:** [ROADMAP.md](ROADMAP.md) §2 (MCP tier), the current WorthJob backend (v0.10.0), the MCP specification revision **2026-07-28**, and the official MCP Python SDK **v2** (`mcp` 2.3.0).
 **Audience:** Everyone building WorthJob's MCP / public API layer (backend, extension, frontend, product).
 **Companion to:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Same conventions, Definition of Done and documentation rules apply. Phases here are numbered **M0–M8** to avoid clashing with the main plan's phases.
@@ -391,7 +391,7 @@ Same as main plan [§5.4](IMPLEMENTATION_PLAN.md#54-definition-of-done-every-tas
 | M0 | Spike, compatibility and decisions | P1 | SDK v2 mounted in FastAPI on a branch, deps resolve, ADRs written, open questions answered | **Done** (2026-11-23) |
 | M1 | MCP plan, API keys, separate quota | P1 | `mcp` plan, key create/list/revoke in Settings, quota service | **Done** (2026-11-23) |
 | M2 | Evidence-mode investigations | P1 | `analysis_mode = evidence` with 0 LLM calls, `EvidenceReportV1` contract | **Done** (2026-11-23) |
-| M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | Not started |
+| M3 | Public REST API v1 | P1 | `/v1/*` with API keys, quota, rate limits, schema endpoint | **Done** (2026-11-23) |
 | M4 | MCP server | P1 | `/mcp` (Streamable HTTP): 4 tools, 2 resources, 1 prompt; Tasks if supported | Not started |
 | M5 | Durable job queue and scaling | P1 | Postgres queue + worker process, shared rate limits, multi-instance safe | Not started |
 | M6 | Developer experience, hardening, launch | P1 | Docs, landing section, abuse controls, load test, terms, launch checklist | Not started |
@@ -719,6 +719,38 @@ graph LR
 
 - A curl script with an API key creates an investigation, polls it, and receives a schema-valid `EvidenceReportV1`.
 - Quota and authorization tests are green.
+
+
+### Completion notes (Phase M3)
+
+> **Status: Done (2026-11-23).** Exit criteria met by `tests/integration/test_public_v1.py` (8 tests): create → long-poll → schema-valid `EvidenceReportV1`, quota and authorization green. Reference: [API_V1.md](API_V1.md).
+
+**Delivered:**
+
+- **`api_key_auth.require_api_key(scope)`:** parses `Authorization: Bearer wj_live_…`, authenticates through `api_key_service`, and checks the scope (`403 API_KEY_SCOPE`). A missing header gets `401 API_KEY_REQUIRED`; a JWT gets `401 API_KEY_INVALID`.
+- **`limiter.api_key_or_ip_key`:** rate limits per API key, using an unkeyed SHA-256 prefix of the key, never the key itself.
+- **`public_api_service`** (the MCP tools in M4 call the same functions):
+  - `create()`: `202` new, or `200` reused with the report at 0 units.
+  - `get()`: long-poll up to 25 s.
+  - `evidence()` and `check_url()`: invalid, blocked, manual-only, or a cached result.
+  - Only `source = 'api'` investigations of the key's owner are visible.
+- **Endpoints** (config-driven, `public-v1` tag): `POST /v1/investigations`, `GET /v1/investigations/{id}`, `GET /v1/investigations/{id}/evidence`, `POST /v1/check-url`, `GET /v1/schema/investigation.json`. Included **only when `MCP_ENABLED=true`**.
+- **Models:** `InvestigationRequestV1`, `InvestigationAcceptedV1`, `EvidenceListV1`, `CheckUrlRequestV1`, `CheckUrlResultV1` (unknown body fields are rejected).
+- **Tests:**
+  - lifecycle and reuse;
+  - credential separation: no key, JWT on `/v1`, key on the extension, revoked key;
+  - scopes and downgrade;
+  - ownership: another account, extension reports;
+  - URL pre-check;
+  - errors and quota;
+  - the public schema;
+  - the log audit (keys never logged).
+- **Docs:** [API_V1.md](API_V1.md) (access, quota, endpoints, curl example, using results, errors, policy).
+
+**Findings:**
+
+1. **Quota versus reuse:** a reused result is returned even when the daily quota is used up, because the reuse check runs before the quota check. This is intended: it costs 0 units.
+2. **Not in the default authorization matrix:** `/v1` only exists when MCP is enabled, so `test_authz_matrix.py` (default app) is unchanged. `test_public_v1.py` holds the API-key matrix.
 
 ---
 

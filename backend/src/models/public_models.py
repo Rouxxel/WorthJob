@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Any, Literal, Optional
 
 # Third-party imports
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 """VARIABLES-----------------------------------------------------------"""
 SCHEMA_VERSION = "1"
@@ -139,4 +139,62 @@ class EvidenceReportV1(BaseModel):
     error: Optional[PublicError] = Field(default=None, description="Failure or input needed.")
     untrusted_content_notice: str = Field(
         default=UNTRUSTED_CONTENT_NOTICE, description="Prompt-injection guidance for agents."
+    )
+
+
+class InvestigationRequestV1(BaseModel):
+    """Body of POST /v1/investigations."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(..., min_length=1, max_length=2048, description="Job advertisement URL.")
+    description_text: Optional[str] = Field(
+        default=None,
+        max_length=50000,
+        description="The advert text, if you already have it (required for LinkedIn).",
+    )
+
+
+class InvestigationAcceptedV1(BaseModel):
+    """Response of POST /v1/investigations."""
+
+    investigation_id: uuid.UUID = Field(..., description="Poll GET /v1/investigations/{id}.")
+    status: PublicStatus = Field(..., description="Current status.")
+    reused: bool = Field(..., description="A recent result for the same job was returned.")
+    units_charged: int = Field(..., description="MCP units used by this request (0 if reused).")
+    poll_after_ms: int = Field(..., description="Suggested wait before polling.")
+    report: Optional[EvidenceReportV1] = Field(
+        default=None, description="The full result when it was reused."
+    )
+
+
+class EvidenceListV1(BaseModel):
+    """Response of GET /v1/investigations/{id}/evidence."""
+
+    investigation_id: uuid.UUID = Field(..., description="Investigation id.")
+    status: PublicStatus = Field(..., description="Current status.")
+    evidence: list[EvidenceSource] = Field(default_factory=list, description="Sources read.")
+
+
+class CheckUrlRequestV1(BaseModel):
+    """Body of POST /v1/check-url."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(..., min_length=1, max_length=2048, description="Job advertisement URL.")
+
+
+class CheckUrlResultV1(BaseModel):
+    """Response of POST /v1/check-url: a fast pre-check (no research, no quota)."""
+
+    url: str = Field(..., description="The URL as sent.")
+    normalized_url: Optional[str] = Field(default=None, description="Canonical form.")
+    domain: Optional[str] = Field(default=None, description="Host name.")
+    allowed: bool = Field(..., description="True when POST /v1/investigations can read the URL.")
+    code: Optional[str] = Field(
+        default=None, description="URL_INVALID, URL_BLOCKED or RETRIEVAL_MANUAL_ONLY when not."
+    )
+    message: str = Field(..., description="Plain-language explanation.")
+    cached_investigation_id: Optional[uuid.UUID] = Field(
+        default=None, description="A recent completed result you can fetch at no cost."
     )
