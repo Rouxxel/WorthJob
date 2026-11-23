@@ -11,6 +11,20 @@ npm run dev      # http://localhost:5173
 npm run build    # type-check + production build into dist/
 ```
 
+## Environment variables
+
+All are optional and public by design: they're compiled into the page. The full list with explanations is in [`.env.example`](.env.example).
+
+| Variable | Effect when set |
+|---|---|
+| `VITE_CHROME_WEB_STORE_URL` | "Add to Chrome" opens the Chrome Web Store listing |
+| `VITE_DONATION_URL` | The Donate button appears |
+| `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` | The MCP sign-in consent page at `/oauth/consent` works |
+
+- **Locally:** copy `.env.example` to `.env.local`.
+- **On Vercel:** add the variables under Project → Settings → Environment Variables, then redeploy.
+- **Never** put secrets in `VITE_` variables. Use only Supabase's publishable key, never the secret or service_role key.
+
 ## Deploy on Vercel
 
 1. Import the repository in Vercel and set **Root Directory** to `frontend`. Vercel detects Vite through `vercel.json`.
