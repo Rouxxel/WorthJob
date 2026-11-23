@@ -19,18 +19,16 @@ All are optional and public by design: they're compiled into the page. The full 
 |---|---|
 | `VITE_CHROME_WEB_STORE_URL` | "Add to Chrome" opens the Chrome Web Store listing |
 | `VITE_DONATION_URL` | The Donate button appears |
-| `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` | The MCP sign-in consent page at `/oauth/consent` works |
 
 - **Locally:** copy `.env.example` to `.env.local`.
 - **On Vercel:** add the variables under Project → Settings → Environment Variables, then redeploy.
-- **Never** put secrets in `VITE_` variables. Use only Supabase's publishable key, never the secret or service_role key.
+- **Never** put secrets in `VITE_` variables.
 
 ## Deploy on Vercel
 
 1. Import the repository in Vercel and set **Root Directory** to `frontend`. Vercel detects Vite through `vercel.json`.
 2. **Optional:** once the Chrome Web Store listing is approved, add the environment variable `VITE_CHROME_WEB_STORE_URL=https://chromewebstore.google.com/detail/<id>` and redeploy.
-3. **MCP sign-in (OAuth, optional):** set `VITE_SUPABASE_URL` (`https://<ref>.supabase.co`) and `VITE_SUPABASE_PUBLISHABLE_KEY` (the project's publishable key, which is public by design) to enable the consent page at `/oauth/consent`.
-4. **Optional:** set `VITE_DONATION_URL` (for example a Stripe Payment Link or Ko-fi page) to turn on the **Donate** button; without it the page shows "Donations coming soon".
+3. **Optional:** set `VITE_DONATION_URL` (for example a Stripe Payment Link or Ko-fi page) to turn on the **Donate** button; without it the page shows "Donations coming soon".
 
 ## "Add to Chrome" button
 
