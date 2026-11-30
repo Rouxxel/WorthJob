@@ -31,8 +31,8 @@ def get_llm_provider() -> LLMProvider:
             api_key=settings.gemini_api_key.get_secret_value(),
             model=settings.gemini_model,
             base_url=settings.gemini_api_base_url,
-            timeout_seconds=settings.gemini_timeout_seconds,
-            max_retries=settings.gemini_max_retries,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
         )
     return FakeLLMProvider()
 
@@ -44,6 +44,6 @@ def get_research_provider() -> ResearchProvider:
         return TavilyProvider(
             api_key=settings.tavily_api_key.get_secret_value(),
             base_url=settings.tavily_api_base_url,
-            timeout_seconds=settings.tavily_timeout_seconds,
+            timeout_seconds=settings.research_timeout_seconds,
         )
     return FakeResearchProvider()

@@ -86,7 +86,7 @@ The Trust Engine adds **no new prompt**. It consumes `evidence_analysis` finding
 
 | Setting | Provider | Notes |
 |---|---|---|
-| `LLM_PROVIDER=gemini` | Gemini REST `models/{GEMINI_MODEL}:generateContent` | Key in the `x-goog-api-key` header; retries on 429/5xx/timeouts (`GEMINI_MAX_RETRIES`); a persistent 429 becomes `PROVIDER_QUOTA_EXCEEDED` |
+| `LLM_PROVIDER=gemini` | Gemini REST `models/{GEMINI_MODEL}:generateContent` | Key in the `x-goog-api-key` header; retries on 429/5xx/timeouts (`LLM_MAX_RETRIES`); a persistent 429 becomes `PROVIDER_QUOTA_EXCEEDED` |
 | `LLM_PROVIDER=fake` | `FakeLLMProvider` | Deterministic; reads only the `context_json` block |
 | `RESEARCH_PROVIDER=tavily` | Tavily REST `/search` | Bearer key; basic depth; no raw page content; snippets ≤ 500 characters |
 | `RESEARCH_PROVIDER=fake` | `FakeResearchProvider` | Synthetic `*.example` results |

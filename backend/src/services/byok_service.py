@@ -114,13 +114,13 @@ def provider_for(config: LLMConfig):
             api_key=config.api_key,
             model=config.model or settings.gemini_model,
             base_url=settings.gemini_api_base_url,
-            timeout_seconds=settings.gemini_timeout_seconds,
+            timeout_seconds=settings.llm_timeout_seconds,
             max_retries=1,
         )
     return OpenAICompatibleProvider(
         api_key=config.api_key,
         model=config.model or DEFAULT_MODELS["openai_compatible"],
         base_url=config.base_url or DEFAULT_BASE_URL,
-        timeout_seconds=settings.gemini_timeout_seconds,
+        timeout_seconds=settings.llm_timeout_seconds,
         transport=GuardedTransport() if config.base_url else None,
     )

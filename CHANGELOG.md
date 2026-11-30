@@ -6,6 +6,7 @@ All notable changes to WorthJob are documented here. The format follows [Keep a 
 
 ### Added (Phase 10, in progress)
 
+- **Generic provider tuning names:** `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES`, `RESEARCH_TIMEOUT_SECONDS` and `RESEARCH_MAX_QUERIES_PER_INVESTIGATION` replace the provider-specific names, since they tune whichever provider is active. `GEMINI_TIMEOUT_SECONDS`, `GEMINI_MAX_RETRIES`, `TAVILY_TIMEOUT_SECONDS` and `TAVILY_MAX_QUERIES_PER_INVESTIGATION` still work as deprecated aliases, so existing deployments don't break.
 - **Wake on install (landing page):** clicking "Add to Chrome" (download or store listing) silently sends `GET /health` to the API, so a sleeping Render server is awake by the time the visitor signs up. It uses `no-cors`, sends no credentials and ignores errors. The address is set with `VITE_API_BASE_URL` (default Render; empty turns it off).
 - **Wake on open:** the extension's side panel, Settings and onboarding send a silent `GET /health` as soon as they open, so Render's free tier starts waking up straight away. The logo-click ping stays, and both share the 5-second throttle. Errors are never shown.
 - **Dismissible beta notice:** the Beta banner in the extension (side panel, Settings, onboarding) and on the landing page has a × button that hides it for good on that device. The **Beta** badge always stays. The choice is stored locally (extension storage / `localStorage`) and documented in COOKIES.md.

@@ -9,7 +9,7 @@
 
 Independent research for an investigation (PRD §14 steps 6–7, §13.2).
 
-* Builds a **bounded query plan** (``TAVILY_MAX_QUERIES_PER_INVESTIGATION``)
+* Builds a **bounded query plan** (``RESEARCH_MAX_QUERIES_PER_INVESTIGATION``)
   from the normalized job: official website, careers page, scam reports,
   duplicate postings, then model-suggested queries.
 * Runs searches in parallel; a failing query is skipped, and a fully failing
@@ -161,7 +161,7 @@ async def research(
     """
     settings = get_settings()
     outcome = ResearchOutcome(
-        queries=build_query_plan(job, settings.tavily_max_queries_per_investigation)
+        queries=build_query_plan(job, settings.research_max_queries_per_investigation)
     )
     official_domain = _domain(job.company_website)
     job_domain = _domain(job_url)

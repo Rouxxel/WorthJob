@@ -479,7 +479,7 @@ graph LR
    - SDK clients do this automatically; hand-written HTTP clients (REST-style automation) must not use `/mcp`, which is one more reason REST v1 exists (ADR-0017).
 4. **Tasks extension:** its wire types exist in `mcp_types` for 2026-07-28, but **SDK 2.3.0 has no server-side Tasks helper.** M4 uses the start-and-poll baseline (`wait_seconds` and `get_investigation`); Tasks waits for SDK support.
 5. **Cost per investigation (from configuration, not yet billed live):**
-   - Up to **6 Tavily basic searches** (`TAVILY_MAX_QUERIES_PER_INVESTIGATION`), plus up to **2 Tavily extract** calls when a page blocks direct reading.
+   - Up to **6 Tavily basic searches** (`RESEARCH_MAX_QUERIES_PER_INVESTIGATION`), plus up to **2 Tavily extract** calls when a page blocks direct reading.
    - Evidence mode skips the LLM-suggested research queries, so it usually uses fewer.
    - Gemini: 0 in evidence mode.
    - **Open Question 1 (quota numbers) stays open for the owner:** it depends on the Tavily plan price per credit and on the plan's included Pro usage.

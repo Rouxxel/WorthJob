@@ -26,7 +26,7 @@ from typing import Literal, Optional
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 # Third-party imports
-from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic import AliasChoices, Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 """VARIABLES-----------------------------------------------------------"""
@@ -128,15 +128,38 @@ class Settings(BaseSettings):
     llm_provider: Literal["gemini", "fake"] = "fake"
     gemini_api_key: Optional[SecretStr] = None
     gemini_model: str = "gemini-2.5-flash"
-    gemini_timeout_seconds: int = Field(default=60, ge=1)
-    gemini_max_retries: int = Field(default=2, ge=0, le=10)
+    # Generic tuning for whichever LLM provider is active; the GEMINI_* names are still
+    # accepted as deprecated aliases so existing deployments don't break.
+    llm_timeout_seconds: int = Field(
+        default=60,
+        ge=1,
+        validation_alias=AliasChoices("LLM_TIMEOUT_SECONDS", "GEMINI_TIMEOUT_SECONDS"),
+    )
+    llm_max_retries: int = Field(
+        default=2,
+        ge=0,
+        le=10,
+        validation_alias=AliasChoices("LLM_MAX_RETRIES", "GEMINI_MAX_RETRIES"),
+    )
     gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
 
     # --- Research provider ---
     research_provider: Literal["tavily", "fake"] = "fake"
     tavily_api_key: Optional[SecretStr] = None
-    tavily_timeout_seconds: int = Field(default=20, ge=1)
-    tavily_max_queries_per_investigation: int = Field(default=6, ge=1, le=20)
+    # Same here: generic research tuning, with the TAVILY_* names as deprecated aliases.
+    research_timeout_seconds: int = Field(
+        default=20,
+        ge=1,
+        validation_alias=AliasChoices("RESEARCH_TIMEOUT_SECONDS", "TAVILY_TIMEOUT_SECONDS"),
+    )
+    research_max_queries_per_investigation: int = Field(
+        default=6,
+        ge=1,
+        le=20,
+        validation_alias=AliasChoices(
+            "RESEARCH_MAX_QUERIES_PER_INVESTIGATION", "TAVILY_MAX_QUERIES_PER_INVESTIGATION"
+        ),
+    )
     tavily_api_base_url: str = "https://api.tavily.com"
     tavily_max_results_per_query: int = Field(default=5, ge=1, le=10)
 

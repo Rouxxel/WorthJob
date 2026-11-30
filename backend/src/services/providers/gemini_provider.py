@@ -15,7 +15,7 @@ client with explicit timeouts and no hidden retries.
   ``responseJsonSchema``. If the API rejects the schema (HTTP 400), the call
   is retried once in plain JSON mode; Pydantic validation is authoritative.
 * Retries with jittered exponential backoff on 429/5xx/timeouts
-  (``GEMINI_MAX_RETRIES``). A 429 that persists becomes ``PROVIDER_QUOTA_EXCEEDED``.
+  (``LLM_MAX_RETRIES``). A 429 that persists becomes ``PROVIDER_QUOTA_EXCEEDED``.
 * Invalid JSON: one *repair* request quoting the validation error, then
   ``LLMOutputError``.
 * The API key travels in the ``x-goog-api-key`` header (never in URLs or logs).
